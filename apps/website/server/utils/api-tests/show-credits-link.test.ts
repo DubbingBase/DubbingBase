@@ -271,6 +271,8 @@ describe("PATCH /shows/{id}/credits/{workId}", () => {
     game_character_id: null,
     movie_character_id: null,
     show_character_id: showCharacterId,
+    // The credit's position in the game cast order; always null for films and shows.
+    cast_rank: null,
   });
 
   beforeEach(() => {
