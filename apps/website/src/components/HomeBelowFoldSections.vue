@@ -1,6 +1,7 @@
 <template>
   <div class="space-y-8 md:space-y-12">
     <!-- Trending Games -->
+    <!-- Card links use document navigation so the browser can restore Home on Back. -->
     <section v-if="!errorGames">
       <h2 class="text-xl md:text-2xl font-bold mb-4 md:mb-6 theme-text tracking-wide">
         {{ $t("game.trendingGames", "Jeux du moment") }}
@@ -12,13 +13,10 @@
           class="w-48 h-72 theme-surface-muted animate-pulse rounded-xl flex-shrink-0"
         ></div>
       </div>
-      <div
-        v-else
-        ref="gamesScrollRef"
-        class="home-card-rail flex gap-4 overflow-x-auto snap-x snap-mandatory pb-4 custom-scrollbar"
-      >
+      <HomeScrollRail v-else id="home-games" :label="$t('game.trendingGames')">
         <div v-for="game in trendingGames" :key="game.id" class="w-48 flex-shrink-0 snap-start">
           <NuxtLink
+            external
             :to="localePath('/game/' + game.id)"
             class="group transition-transform hover:-translate-y-1 block"
           >
@@ -40,7 +38,7 @@
             </h3>
           </NuxtLink>
         </div>
-      </div>
+      </HomeScrollRail>
     </section>
 
     <!-- Trending Voice Actors -->
@@ -57,13 +55,15 @@
           <div class="h-4 w-20 theme-surface-muted rounded animate-pulse"></div>
         </div>
       </div>
-      <div
+      <HomeScrollRail
         v-else
-        ref="vaScrollRef"
-        class="home-actor-rail flex gap-6 overflow-x-auto snap-x snap-mandatory pb-4 pt-4 px-2 custom-scrollbar"
+        id="home-trending-actors"
+        :label="$t('home.trendingVoiceActors')"
+        variant="actor"
       >
         <div v-for="va in trendingVoiceActors" :key="va.id" class="w-36 flex-shrink-0 snap-start">
           <NuxtLink
+            external
             :to="localePath('/voice-actor/' + va.id)"
             class="flex flex-col items-center gap-3 group transition-transform hover:-translate-y-1 relative"
           >
@@ -98,7 +98,7 @@
             </h3>
           </NuxtLink>
         </div>
-      </div>
+      </HomeScrollRail>
     </section>
 
     <!-- Top Voice Actors -->
@@ -115,12 +115,15 @@
           <div class="h-4 w-20 theme-surface-muted rounded animate-pulse"></div>
         </div>
       </div>
-      <div
+      <HomeScrollRail
         v-else
-        class="home-actor-rail flex gap-6 overflow-x-auto snap-x snap-mandatory pb-4 pt-4 px-2 custom-scrollbar"
+        id="home-top-actors"
+        :label="$t('home.topVoiceActors')"
+        variant="actor"
       >
         <div v-for="va in topVoiceActors" :key="va.id" class="w-36 flex-shrink-0 snap-start">
           <NuxtLink
+            external
             :to="localePath('/voice-actor/' + va.id)"
             class="flex flex-col items-center gap-3 group transition-transform hover:-translate-y-1"
           >
@@ -150,7 +153,7 @@
             </h3>
           </NuxtLink>
         </div>
-      </div>
+      </HomeScrollRail>
     </section>
   </div>
 </template>
@@ -158,7 +161,6 @@
 <script setup lang="ts">
 import type { HomeDataPayload } from "@app/shared-logic";
 import { toRefs } from "vue";
-import { useDragScroll } from "../composables/useDragScroll";
 import { useMediaImage } from "~/composables/useMediaImage";
 
 const mediaImage = useMediaImage();
@@ -190,12 +192,6 @@ const {
   isLoadingTopVoiceActors,
   errorTopVoiceActors,
 } = toRefs(props);
-
-const gamesScrollRef = ref<HTMLElement | null>(null);
-const vaScrollRef = ref<HTMLElement | null>(null);
-
-useDragScroll(gamesScrollRef);
-useDragScroll(vaScrollRef);
 </script>
 
 <style scoped>
@@ -207,20 +203,5 @@ useDragScroll(vaScrollRef);
 .home-actor-rail {
   content-visibility: auto;
   contain-intrinsic-size: auto 12rem;
-}
-
-.custom-scrollbar::-webkit-scrollbar {
-  height: 6px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(31, 41, 55, 0.5);
-  border-radius: 4px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(75, 85, 99, 0.8);
-  border-radius: 4px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(107, 114, 128, 1);
 }
 </style>
