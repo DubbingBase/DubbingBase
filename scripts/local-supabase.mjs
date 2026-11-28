@@ -10,7 +10,9 @@ export function localSupabaseStatus() {
       cwd: new URL("../packages/database/", import.meta.url),
       encoding: "utf8",
       env: Object.fromEntries(
-        Object.entries(process.env).filter(([name]) => !name.startsWith("SUPABASE_")),
+        Object.entries(process.env).filter(
+          ([name]) => name === "SUPABASE_HOME" || !name.startsWith("SUPABASE_"),
+        ),
       ),
     },
   );
@@ -57,13 +59,23 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         NUXT_PUBLIC_SUPABASE_COOKIE_PREFIX: `sb-local-${url.port}-auth-token`,
         NUXT_PUBLIC_DEV_SUPABASE_PROXY: "true",
       };
+      const useProcessGroup = process.platform !== "win32";
       const website = spawn("pnpm", ["dev", "--host", "0.0.0.0", ...process.argv.slice(3)], {
         cwd: new URL("../apps/website/", import.meta.url),
         env,
         stdio: "inherit",
+        detached: useProcessGroup,
       });
       for (const signal of ["SIGINT", "SIGTERM"]) {
-        process.on(signal, () => website.kill(signal));
+        process.on(signal, () => {
+          if (!website.pid) return;
+          try {
+            // pnpm and Nuxt can each spawn children in this process group.
+            process.kill(useProcessGroup ? -website.pid : website.pid, signal);
+          } catch (error) {
+            if (error.code !== "ESRCH") throw error;
+          }
+        });
       }
       website.on("exit", (code, signal) => {
         process.exitCode = code ?? (signal === "SIGINT" ? 130 : 143);
