@@ -8,7 +8,7 @@
 
 ## Scale
 
-89 API routes · 30 database models · 147 UI components · 150 library files · 15 middleware layers · 53 environment variables
+89 API routes · 30 database models · 148 UI components · 149 library files · 15 middleware layers · 53 environment variables
 
 ## Subsystems
 
@@ -79,9 +79,9 @@
 
 **Database:** unknown, 30 models — see [database.md](./database.md)
 
-**UI:** 147 components (vue) — see [ui.md](./ui.md)
+**UI:** 148 components (vue) — see [ui.md](./ui.md)
 
-**Libraries:** 150 files — see [libraries.md](./libraries.md)
+**Libraries:** 149 files — see [libraries.md](./libraries.md)
 
 ## High-Impact Files
 
@@ -111,4 +111,4 @@ Changes to these files have the widest blast radius across the codebase:
 - _...25 more_
 
 ---
-_Back to [index.md](./index.md) · Generated 2026-11-26_
+_Back to [index.md](./index.md) · Generated 2026-11-28_

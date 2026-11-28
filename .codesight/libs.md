@@ -326,7 +326,6 @@
   - type ContributionClaim
 - `apps/website/src/composables/useCrewRefs.ts` — function useCrewRefs
 - `apps/website/src/composables/useDisplayLanguage.ts` — function useDisplayLanguage
-- `apps/website/src/composables/useDragScroll.ts` — function useDragScroll: (scrollRef) => void
 - `apps/website/src/composables/useDubbingLanguageLabel.ts` — function useDubbingLanguageLabel: () => void
 - `apps/website/src/composables/useDubbingProjectTabs.ts` — function useDubbingProjectTabs: () => void, type ProjectTabRow
 - `apps/website/src/composables/useEditorFormState.ts`

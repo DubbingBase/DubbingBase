@@ -12,6 +12,7 @@
 - **HeaderPreferenceSelects** [client] — props: initialOpen — `apps/website/src/components/HeaderPreferenceSelects.vue`
 - **HeaderPreferences** [client] — `apps/website/src/components/HeaderPreferences.vue`
 - **HomeBelowFoldSections** [client] — `apps/website/src/components/HomeBelowFoldSections.vue`
+- **HomeScrollRail** [client] — props: id — `apps/website/src/components/HomeScrollRail.vue`
 - **HomeSearchTypeSelect** [client] — props: modelValue — `apps/website/src/components/HomeSearchTypeSelect.vue`
 - **IgdbIcon** [client] — `apps/website/src/components/IgdbIcon.vue`
 - **ImageCropperDialog** [client] — props: file, outputSize, title — `apps/website/src/components/ImageCropperDialog.vue`

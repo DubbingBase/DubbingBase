@@ -2,7 +2,7 @@
 
 > **Navigation aid.** Component inventory and prop signatures extracted via AST. Read the source files before adding props or modifying component logic.
 
-**147 components** (vue)
+**148 components** (vue)
 
 ## Client Components
 
@@ -18,6 +18,7 @@
 - **HeaderPreferenceSelects** — props: initialOpen — `apps/website/src/components/HeaderPreferenceSelects.vue`
 - **HeaderPreferences** — `apps/website/src/components/HeaderPreferences.vue`
 - **HomeBelowFoldSections** — `apps/website/src/components/HomeBelowFoldSections.vue`
+- **HomeScrollRail** — props: id — `apps/website/src/components/HomeScrollRail.vue`
 - **HomeSearchTypeSelect** — props: modelValue — `apps/website/src/components/HomeSearchTypeSelect.vue`
 - **IgdbIcon** — `apps/website/src/components/IgdbIcon.vue`
 - **ImageCropperDialog** — props: file, outputSize, title — `apps/website/src/components/ImageCropperDialog.vue`
