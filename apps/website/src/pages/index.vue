@@ -90,6 +90,7 @@
     <div class="max-w-7xl mx-auto p-4 md:p-6 mt-4">
       <div class="space-y-8 md:space-y-12">
         <!-- Trending Movies -->
+        <!-- Card links use document navigation so the browser can restore Home on Back. -->
         <section v-if="!errorMovies">
           <h2 class="text-xl md:text-2xl font-bold mb-4 md:mb-6 theme-text tracking-wide">
             {{ $t("home.trendingMovies") }}
@@ -101,17 +102,14 @@
               class="w-48 h-72 theme-surface-muted animate-pulse rounded-xl flex-shrink-0"
             ></div>
           </div>
-          <div
-            v-else
-            ref="moviesScrollRef"
-            class="home-card-rail flex gap-4 overflow-x-auto snap-x snap-mandatory pb-4 custom-scrollbar"
-          >
+          <HomeScrollRail v-else id="home-movies" :label="$t('home.trendingMovies')">
             <div
               v-for="(movie, index) in trendingMovies"
               :key="movie.id"
               class="w-48 flex-shrink-0 snap-start"
             >
               <NuxtLink
+                external
                 :to="localePath('/movie/' + movie.id)"
                 class="group transition-transform hover:-translate-y-1 block"
               >
@@ -137,7 +135,7 @@
                 </h3>
               </NuxtLink>
             </div>
-          </div>
+          </HomeScrollRail>
         </section>
 
         <!-- Trending Series -->
@@ -152,17 +150,14 @@
               class="w-48 h-72 theme-surface-muted animate-pulse rounded-xl flex-shrink-0"
             ></div>
           </div>
-          <div
-            v-else
-            ref="seriesScrollRef"
-            class="home-card-rail flex gap-4 overflow-x-auto snap-x snap-mandatory pb-4 custom-scrollbar"
-          >
+          <HomeScrollRail v-else id="home-series" :label="$t('home.trendingSeries')">
             <div
               v-for="show in trendingSeries"
               :key="show.id"
               class="w-48 flex-shrink-0 snap-start"
             >
               <NuxtLink
+                external
                 :to="localePath('/show/' + show.id)"
                 class="group transition-transform hover:-translate-y-1 block"
               >
@@ -187,7 +182,7 @@
                 </h3>
               </NuxtLink>
             </div>
-          </div>
+          </HomeScrollRail>
         </section>
 
         <LazyHomeBelowFoldSections
@@ -220,10 +215,11 @@
               <div class="h-4 w-20 theme-surface-muted rounded animate-pulse"></div>
             </div>
           </div>
-          <div
+          <HomeScrollRail
             v-else
-            ref="contributorsScrollRef"
-            class="home-actor-rail flex gap-6 overflow-x-auto snap-x snap-mandatory pb-4 pt-4 px-2 custom-scrollbar"
+            id="home-contributors"
+            :label="$t('home.topContributorsAdmin')"
+            variant="actor"
           >
             <div
               v-for="(contributor, index) in topContributors"
@@ -268,7 +264,7 @@
                 </div>
               </div>
             </div>
-          </div>
+          </HomeScrollRail>
         </section>
       </div>
     </div>
@@ -280,7 +276,6 @@ import { resolveMediaImage, getTmdbImagePath, resolveLocaleLanguage } from "@app
 import type { HomeDataPayload } from "@app/shared-logic";
 import HomeSearchTypeSelect from "../components/HomeSearchTypeSelect.vue";
 import type { SearchMediaType as HomeSearchType } from "../utils/search-type-display";
-import { useDragScroll } from "../composables/useDragScroll";
 import { ref, computed, watch, type MaybeRefOrGetter } from "vue";
 
 const { isAdmin } = useClientUser();
@@ -321,14 +316,6 @@ const ogLocale = computed(() => {
 });
 
 const supabase = useSupabaseClient();
-
-const moviesScrollRef = ref<HTMLElement | null>(null);
-const seriesScrollRef = ref<HTMLElement | null>(null);
-const contributorsScrollRef = ref<HTMLElement | null>(null);
-
-useDragScroll(moviesScrollRef);
-useDragScroll(seriesScrollRef);
-useDragScroll(contributorsScrollRef);
 
 useHead({
   titleTemplate: null, // Override global titleTemplate to avoid duplicated DubbingBase
@@ -607,20 +594,5 @@ const errorTopContributors = computed(() => topContributorsData.error.value?.mes
 .home-actor-rail {
   content-visibility: auto;
   contain-intrinsic-size: auto 12rem;
-}
-
-.custom-scrollbar::-webkit-scrollbar {
-  height: 6px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(31, 41, 55, 0.5);
-  border-radius: 4px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(75, 85, 99, 0.8);
-  border-radius: 4px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(107, 114, 128, 1);
 }
 </style>
