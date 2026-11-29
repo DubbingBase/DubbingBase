@@ -11,7 +11,8 @@ export function localSupabaseStatus() {
       encoding: "utf8",
       env: Object.fromEntries(
         Object.entries(process.env).filter(
-          ([name]) => name === "SUPABASE_HOME" || !name.startsWith("SUPABASE_"),
+          ([name]) =>
+            name === "SUPABASE_HOME" || name === "SUPABASE_STACK" || !name.startsWith("SUPABASE_"),
         ),
       ),
     },
