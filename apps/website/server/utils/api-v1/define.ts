@@ -43,6 +43,7 @@ export interface ApiRouteDefinition<
   /** Accepts an optional UUID `Idempotency-Key` header; one is generated when it is absent. */
   idempotent?: boolean;
   notFound?: string;
+  conflict?: string;
   response: TResponse;
   handler: (input: {
     event: H3Event;
@@ -66,6 +67,7 @@ export interface ApiRouteDocs {
   body?: v.GenericSchema;
   idempotent?: boolean;
   notFound?: string;
+  conflict?: string;
   response: v.GenericSchema;
 }
 
@@ -272,8 +274,8 @@ export function operationFor(docs: ApiRouteDocs, components: SchemaComponents) {
       401: errorResponse("Missing, invalid, expired or revoked token"),
       403: errorResponse("The token lacks the required scope"),
       ...(docs.notFound ? { 404: errorResponse(docs.notFound) } : {}),
-      ...(docs.idempotent
-        ? { 409: errorResponse("The request conflicts with an earlier operation") }
+      ...(docs.conflict || docs.idempotent
+        ? { 409: errorResponse(docs.conflict ?? "The request conflicts with an earlier operation") }
         : {}),
     },
   };

@@ -37,6 +37,14 @@ export function buildOpenApiSpec() {
           "This returns an existing project for the same language or creates one, registering the external media reference if needed. " +
           "The API stores provider IDs as supplied without contacting providers. Toys and advertisements must already exist. " +
           "Follow the returned path to `GET /projects/{projectId}` for its details or `PATCH /projects/{projectId}` to set its status or studio.",
+        "## Maintaining project crew",
+        "Use `GET /jobs` for job IDs and `GET /voice-actors?q=` for person IDs. " +
+          "Use `GET /projects/{projectId}/crew` to read assignments, including names. " +
+          'Send `{"assignments":[{"job_id":1,"person_id":123}]}` to `POST /projects/{projectId}/crew/sync`. ' +
+          "Add `?dry_run=true` to preview the batch. Each assignment returns `create` or `unchanged` in request order. " +
+          "If a requested job already has a different person or multiple crew members, the whole batch returns " +
+          "`409 crew_assignment_conflict` with the current assignments in `error.conflicts`. " +
+          "Reads require `credits:read`. Sync and preview require `credits:create`.",
         "## Maintaining credits",
         "1. Find the voice actor with `GET /voice-actors?q=` (name search). If they are missing, create them with `POST /voice-actors`: " +
           "a name matching an existing actor (ignoring case, accents and hyphens) is refused with `409 duplicate_candidate` and the matches, " +
