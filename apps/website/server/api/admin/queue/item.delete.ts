@@ -19,17 +19,13 @@ export default defineAdminHandler(async (event) => {
     throw createError({ statusCode: 400, message: "Invalid queue item ID" });
   }
 
-  if (
-    queueName !== undefined &&
-    queueName !== null &&
-    (typeof queueName !== "string" || !validQueueNames.includes(queueName))
-  ) {
+  if (typeof queueName !== "string" || !validQueueNames.includes(queueName)) {
     throw createError({ statusCode: 400, message: "Invalid queue name" });
   }
 
   const { data, error } = await useSupabaseAdmin(event).rpc("delete_media_queue_item", {
     p_id: id,
-    p_queue_name: typeof queueName === "string" ? queueName : undefined,
+    p_queue_name: queueName,
   });
 
   if (error) {
