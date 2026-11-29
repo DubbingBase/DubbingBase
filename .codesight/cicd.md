@@ -16,7 +16,7 @@
 - **detect** on `ubuntu-latest` — 2 steps
   - `actions/checkout@v4`
   - `dorny/paths-filter@v3`
-- **database-checks** on `ubuntu-latest` — 11 steps (needs: detect)
+- **database-checks** on `ubuntu-latest` — 12 steps (needs: detect)
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`
@@ -52,12 +52,11 @@
 - **manual-website-guard** on `ubuntu-latest` — 2 steps (needs: detect)
   - `actions/checkout@v4`
 - **release-validation** on `ubuntu-latest` — 1 steps
-- **deploy-supabase** on `ubuntu-latest` — 8 steps (needs: detect, release-validation)
+- **deploy-supabase** on `ubuntu-latest` — 7 steps (needs: detect, release-validation)
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`
   - `denoland/setup-deno@v2.0.5`
-  - `supabase/setup-cli@v3`
 - **deploy-website** on `ubuntu-latest` — 6 steps (needs: detect, release-validation, deploy-supabase) → **cloudflare**
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`

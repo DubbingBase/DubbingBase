@@ -2,7 +2,7 @@
 
 > **Navigation aid.** Library inventory extracted via AST. Read the source files listed here before modifying exported functions.
 
-**149 library files** across 3 modules
+**150 library files** across 4 modules
 
 ## Website (125 files)
 
@@ -62,6 +62,10 @@
 ## E2e (1 files)
 
 - `e2e/helpers/mock-api.ts` — waitForVueHydration, mockSeasonPageResponse, mockEpisodePageResponse, setupMockApi, MockApiOptions
+
+## Scripts (1 files)
+
+- `scripts/local-supabase.mjs` — localSupabaseStatus, localDatabaseUrl
 
 ---
 _Back to [overview.md](./overview.md)_

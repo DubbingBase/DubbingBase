@@ -545,3 +545,4 @@
   - type VoiceActorWorkGroup
   - type VoiceActorWorksPageItem
 - `packages/shared-logic/src/wikipedia-language.ts` — function isWikipediaLanguage: (value) => value is string
+- `scripts/local-supabase.mjs` — function localSupabaseStatus: () => void, function localDatabaseUrl: () => void

@@ -3,9 +3,9 @@
 > **Stack:** nuxt | none | vue | typescript
 > **Monorepo:** @app/website, @app/supabase, @app/locales, @app/shared-logic
 
-> 89 routes | 30 models | 148 components | 149 lib files | 53 env vars | 15 middleware | 47% test coverage
-> **Token savings:** this file is ~20,200 tokens. Without it, AI exploration would cost ~164,700 tokens. **Saves ~144,500 tokens per conversation.**
-> **Last scanned:** 2026-11-28 20:43 — re-run after significant changes
+> 89 routes | 30 models | 148 components | 150 lib files | 52 env vars | 15 middleware | 47% test coverage
+> **Token savings:** this file is ~20,200 tokens. Without it, AI exploration would cost ~164,800 tokens. **Saves ~144,600 tokens per conversation.**
+> **Last scanned:** 2026-11-29 09:38 — re-run after significant changes
 
 ---
 
@@ -1024,6 +1024,7 @@
   - type VoiceActorWorkGroup
   - type VoiceActorWorksPageItem
 - `packages/shared-logic/src/wikipedia-language.ts` — function isWikipediaLanguage: (value) => value is string
+- `scripts/local-supabase.mjs` — function localSupabaseStatus: () => void, function localDatabaseUrl: () => void
 
 ---
 
@@ -1052,7 +1053,6 @@
 - `GOOGLE_AI_KEY` **required** — .env.example
 - `IGDB_CLIENT_ID` **required** — .env.example
 - `IGDB_CLIENT_SECRET` **required** — .env.example
-- `JWT_SECRET` (has default) — .env.example
 - `NITRO_PRESET` (has default) — apps/website/nuxt.config.ts
 - `NODE_ENV` (has default) — .env.example
 - `NUXT_DISCORD_WEBHOOK_CHECK_URL` **required** — apps/website/server/utils/notifications/discord.ts
@@ -1078,9 +1078,9 @@
 - `ROUTE_CPU_PROFILE_DIR` **required** — apps/website/scripts/route-cpu-ssr.mjs
 - `ROUTE_CPU_PROFILE_ROOT` (has default) — apps/website/scripts/route-cpu-ssr.mjs
 - `ROUTE_CPU_ROUTES` **required** — apps/website/scripts/route-cpu-ssr.mjs
-- `SUPABASE_PUBLISHABLE_KEY` **required** — .env.example
-- `SUPABASE_SECRET_KEY` **required** — .env.example
-- `SUPABASE_URL` (has default) — .env.example
+- `SUPABASE_PUBLISHABLE_KEY` (has default) — apps/website/vitest.config.ts
+- `SUPABASE_SECRET_KEY` (has default) — apps/website/server/api/prepare-trending-media.post.ts
+- `SUPABASE_URL` (has default) — apps/website/server/utils/db/client.ts
 - `TMDB_API_KEY` **required** — .env.example
 - `TVDB_API_KEY` **required** — .env.example
 - `WIKI_LANG` (has default) — scripts/discover-media.ts
@@ -1243,7 +1243,7 @@
 - **detect** on `ubuntu-latest` — 2 steps
   - `actions/checkout@v4`
   - `dorny/paths-filter@v3`
-- **database-checks** on `ubuntu-latest` — 11 steps (needs: detect)
+- **database-checks** on `ubuntu-latest` — 12 steps (needs: detect)
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`
@@ -1279,12 +1279,11 @@
 - **manual-website-guard** on `ubuntu-latest` — 2 steps (needs: detect)
   - `actions/checkout@v4`
 - **release-validation** on `ubuntu-latest` — 1 steps
-- **deploy-supabase** on `ubuntu-latest` — 8 steps (needs: detect, release-validation)
+- **deploy-supabase** on `ubuntu-latest` — 7 steps (needs: detect, release-validation)
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`
   - `denoland/setup-deno@v2.0.5`
-  - `supabase/setup-cli@v3`
 - **deploy-website** on `ubuntu-latest` — 6 steps (needs: detect, release-validation, deploy-supabase) → **cloudflare**
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`
