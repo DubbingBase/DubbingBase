@@ -79,6 +79,9 @@
 - `GET` `/api/v1/:type/:id/index` params(type, id)
 - `POST` `/api/v1/:type/:id/projects/index` params(type, id) [auth]
 - `POST` `/api/v1/:type/index` params(type) [auth]
+- `GET` `/api/v1/jobs/index`
+- `GET` `/api/v1/projects/:projectId/crew/index` params(projectId)
+- `POST` `/api/v1/projects/:projectId/crew/sync` params(projectId) [auth]
 - `GET` `/api/v1/projects/:projectId` params(projectId)
 - `PATCH` `/api/v1/projects/:projectId` params(projectId) [auth]
 - `GET` `/api/v1/voice-actors/:id/credits` params(id)

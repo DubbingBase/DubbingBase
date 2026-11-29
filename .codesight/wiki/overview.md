@@ -8,7 +8,7 @@
 
 ## Scale
 
-89 API routes · 30 database models · 148 UI components · 150 library files · 15 middleware layers · 52 environment variables
+92 API routes · 30 database models · 148 UI components · 150 library files · 15 middleware layers · 52 environment variables
 
 ## Subsystems
 
@@ -40,7 +40,7 @@
 - **[Get-random-task.post](./get-random-task.post.md)** — 1 routes — touches: auth
 - **[Get-studio-details.get](./get-studio-details.get.md)** — 1 routes
 - **[Home-stats.get](./home-stats.get.md)** — 1 routes
-- **[Index.get](./index.get.md)** — 7 routes — touches: db, auth, cache
+- **[Index.get](./index.get.md)** — 9 routes — touches: db, auth, cache
 - **[Index.post](./index.post.md)** — 4 routes — touches: auth, db, cache, email
 - **[Internal-media-create.post](./internal-media-create.post.md)** — 1 routes — touches: auth
 - **[Internal-media-credits.get](./internal-media-credits.get.md)** — 1 routes
@@ -69,7 +69,7 @@
 - **[Sitemaps](./sitemaps.md)** — 2 routes
 - **[Submit-task.post](./submit-task.post.md)** — 1 routes — touches: auth, db, upload
 - **[Submit-user-report.post](./submit-user-report.post.md)** — 1 routes — touches: auth, db
-- **[Sync.post](./sync.post.md)** — 1 routes — touches: auth
+- **[Sync.post](./sync.post.md)** — 2 routes — touches: auth
 - **[Top-contributors.get](./top-contributors.get.md)** — 1 routes
 - **[Top-voice-actors.get](./top-voice-actors.get.md)** — 1 routes
 - **[Update-voice-actor.post](./update-voice-actor.post.md)** — 1 routes — touches: auth, cache, upload
@@ -87,12 +87,12 @@
 
 Changes to these files have the widest blast radius across the codebase:
 
-- `apps/website/server/utils/db/client.ts` — imported by **72** files
+- `apps/website/server/utils/db/client.ts` — imported by **75** files
 - `apps/website/server/utils/index.ts` — imported by **29** files
 - `apps/website/server/utils/auth-handlers.ts` — imported by **29** files
-- `apps/website/server/utils/api-v1/define.ts` — imported by **20** files
+- `apps/website/server/utils/api-v1/define.ts` — imported by **23** files
 - `apps/website/server/utils/cache/index.ts` — imported by **20** files
-- `apps/website/server/utils/api-v1/errors.ts` — imported by **15** files
+- `apps/website/server/utils/api-v1/errors.ts` — imported by **17** files
 
 ## Required Environment Variables
 

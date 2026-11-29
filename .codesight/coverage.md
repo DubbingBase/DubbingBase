@@ -1,7 +1,7 @@
 # Test Coverage
 
-> **47%** of routes and models are covered by tests
-> 182 test files found
+> **46%** of routes and models are covered by tests
+> 184 test files found
 
 ## Covered Routes
 
