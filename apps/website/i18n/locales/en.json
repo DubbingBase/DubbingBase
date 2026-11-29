@@ -423,6 +423,7 @@
     "trendingMovies": "Trending - Movies",
     "trendingSeries": "Trending - Series",
     "trendingVoiceActors": "Trending - Voice Actors",
+    "trendingVoiceActors30Days": "Trending voice actors · Last 30 days",
     "recentVoiceActors": "Recent Voice Actors",
     "topVoiceActors": "Top Voice Actors",
     "moviesError": "Unable to load popular movies. Please try again later.",

@@ -44,7 +44,7 @@
     <!-- Trending Voice Actors -->
     <section v-if="!errorTrendingVoiceActors">
       <h2 class="text-xl md:text-2xl font-bold mb-4 md:mb-6 theme-text tracking-wide">
-        {{ $t("home.trendingVoiceActors") }}
+        {{ $t("home.trendingVoiceActors30Days") }}
       </h2>
       <div
         v-if="isLoadingTrendingVoiceActors"
@@ -58,7 +58,7 @@
       <HomeScrollRail
         v-else
         id="home-trending-actors"
-        :label="$t('home.trendingVoiceActors')"
+        :label="$t('home.trendingVoiceActors30Days')"
         variant="actor"
       >
         <div v-for="va in trendingVoiceActors" :key="va.id" class="w-36 flex-shrink-0 snap-start">
