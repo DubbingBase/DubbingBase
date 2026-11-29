@@ -971,6 +971,15 @@ export type Database = {
         Args: { p_items: Json; p_operation: string; p_user_id: string };
         Returns: Json;
       };
+      api_sync_dubbing_project_crew: {
+        Args: {
+          p_actor_id: string;
+          p_assignments: Json;
+          p_dry_run: boolean;
+          p_project_id: number;
+        };
+        Returns: Json;
+      };
       api_update_dubbing_project: {
         Args: { p_actor_id: string; p_project_id: number; p_request_id: string; p_updates: Json };
         Returns: Json;
