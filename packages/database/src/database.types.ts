@@ -972,12 +972,7 @@ export type Database = {
         Returns: Json;
       };
       api_sync_dubbing_project_crew: {
-        Args: {
-          p_actor_id: string;
-          p_assignments: Json;
-          p_dry_run: boolean;
-          p_project_id: number;
-        };
+        Args: { p_actor_id: string; p_assignments: Json; p_dry_run: boolean; p_project_id: number };
         Returns: Json;
       };
       api_update_dubbing_project: {
