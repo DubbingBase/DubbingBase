@@ -67,18 +67,29 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.get_media_queue_stats() RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pgmq AS $$
-DECLARE v_old jsonb; v_scan_pending bigint; v_scan_processing bigint; v_scan_completed bigint; v_scan_error bigint; v_totals jsonb;
+DECLARE
+  v_old jsonb;
+  v_scan_pending bigint;
+  v_scan_processing bigint;
+  v_scan_completed bigint;
+  v_scan_error bigint;
+  v_totals jsonb;
+  v_pending bigint;
+  v_processing bigint;
 BEGIN
   v_old:=private.get_media_queue_stats_without_scan();
   SELECT count(*) FILTER(WHERE vt<=now()),count(*) FILTER(WHERE vt>now()) INTO v_scan_pending,v_scan_processing FROM pgmq.q_wiki_scan;
   SELECT count(*) FILTER(WHERE NULLIF(message->>'error_message','') IS NULL),count(*) FILTER(WHERE NULLIF(message->>'error_message','') IS NOT NULL)
     INTO v_scan_completed,v_scan_error FROM pgmq.a_wiki_scan;
   v_totals:=v_old->'totals';
+  v_pending := COALESCE((v_totals->>'pending')::bigint, 0) + v_scan_pending;
+  v_processing := COALESCE((v_totals->>'processing')::bigint, 0) + v_scan_processing;
   RETURN v_old || jsonb_build_object(
     'wiki_scan',jsonb_build_object('pending',v_scan_pending,'processing',v_scan_processing,'completed',v_scan_completed,'error',v_scan_error,'total_active',v_scan_pending+v_scan_processing),
     'totals',jsonb_build_object(
-      'pending',COALESCE((v_totals->>'pending')::bigint,0)+v_scan_pending,
-      'processing',COALESCE((v_totals->>'processing')::bigint,0)+v_scan_processing,
+      'pending', v_pending,
+      'processing', v_processing,
+      'total_active', v_pending + v_processing,
       'completed',COALESCE((v_totals->>'completed')::bigint,0)+v_scan_completed,
       'error',COALESCE((v_totals->>'error')::bigint,0)+v_scan_error
     ));

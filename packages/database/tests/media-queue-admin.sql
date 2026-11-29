@@ -5,6 +5,7 @@ DECLARE
   queue_name text;
   table_prefix text;
   item_count bigint;
+  stats jsonb;
   fixture_id constant bigint := 9223372036854775806;
   fixture_message constant jsonb := '{"tmdb_id":123,"media_type":"movie","wikipedia_language":"en"}';
 BEGIN
@@ -23,12 +24,15 @@ BEGIN
   END IF;
 
   SET LOCAL ROLE service_role;
+  stats := public.get_media_queue_stats();
 
   IF NOT EXISTS (SELECT 1 FROM public.get_media_queue_items('wiki_scan', 'active', NULL, 0) WHERE id = fixture_id)
     OR NOT EXISTS (SELECT 1 FROM public.get_media_queue_items(NULL, 'archived', NULL, 0)
                    WHERE id = fixture_id AND get_media_queue_items.queue_name = 'wiki_scan')
     OR NOT EXISTS (SELECT 1 FROM public.get_media_queue_items('wiki_extract', 'active', NULL, 0) WHERE id = fixture_id)
-    OR (public.get_media_queue_stats()->'wiki_scan'->>'pending')::bigint < 1 THEN
+    OR COALESCE((stats->'wiki_scan'->>'pending')::bigint, 0) < 1
+    OR (stats->'totals'->>'total_active')::bigint IS DISTINCT FROM
+      ((stats->'totals'->>'pending')::bigint + (stats->'totals'->>'processing')::bigint) THEN
     RAISE EXCEPTION 'Queue listing or stats omitted a fixture';
   END IF;
 
@@ -61,6 +65,9 @@ BEGIN
 
   SET LOCAL ROLE service_role;
   PERFORM public.clear_media_queue();
+  IF (public.get_media_queue_stats()->'totals'->>'total_active')::bigint IS DISTINCT FROM 0 THEN
+    RAISE EXCEPTION 'Cleared queues must report zero active items';
+  END IF;
   RESET ROLE;
 
   FOREACH queue_name IN ARRAY ARRAY['wiki_scan', 'wiki_extract', 'wiki_check', 'wiki_discovery'] LOOP
