@@ -22,10 +22,21 @@ export default defineEventHandler(async (event) => {
   }
   try {
     const supabase = useSupabaseAdmin();
-    const { data, error } = await supabase.rpc("get_trending_voice_actors", {
-      limit_param: limit,
-      months_param: months,
-    });
+    const useThirtyDayWindow = homeProjection && query.months === undefined;
+    const startedAt = performance.now();
+    const { data, error } = await supabase.rpc(
+      "get_trending_voice_actors",
+      useThirtyDayWindow
+        ? { limit_param: limit, since_param: new Date(Date.now() - 30 * 86_400_000).toISOString() }
+        : { limit_param: limit, months_param: months },
+    );
+
+    if (useThirtyDayWindow && !import.meta.dev) {
+      console.info("trending_voice_actors_30d", {
+        rpcMs: Math.round(performance.now() - startedAt),
+        success: !error,
+      });
+    }
 
     if (error) throw error;
 

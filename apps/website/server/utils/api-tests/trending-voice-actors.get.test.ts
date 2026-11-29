@@ -89,9 +89,20 @@ describe("trending voice actors response projection", () => {
       error: null,
     });
 
-    const response = await request("/?projection=home");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-03-15T12:00:00Z"));
+    let response: Response;
+    try {
+      response = await request("/?projection=home");
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(response.status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("get_trending_voice_actors", {
+      limit_param: 10,
+      since_param: "2026-02-13T12:00:00.000Z",
+    });
     expect(await response.json()).toEqual([
       {
         id: 1,
@@ -101,5 +112,17 @@ describe("trending voice actors response projection", () => {
         work_count: 12,
       },
     ]);
+  });
+
+  it("honors explicit month windows for the homepage projection", async () => {
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+
+    const response = await request("/?projection=home&months=2");
+
+    expect(response.status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("get_trending_voice_actors", {
+      limit_param: 10,
+      months_param: 2,
+    });
   });
 });

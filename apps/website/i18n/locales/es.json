@@ -423,6 +423,7 @@
     "trendingMovies": "Tendencias - Películas",
     "trendingSeries": "Tendencias - Series",
     "trendingVoiceActors": "Tendencias - Actores de doblaje",
+    "trendingVoiceActors30Days": "Actores de doblaje en tendencia · Últimos 30 días",
     "recentVoiceActors": "Actores de doblaje recientes",
     "topVoiceActors": "Mejores actores de doblaje",
     "moviesError": "No se pudieron cargar las películas populares. Por favor, inténtelo de nuevo más tarde.",

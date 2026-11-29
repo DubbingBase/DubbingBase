@@ -422,6 +422,7 @@
     "trendingMovies": "Tendances - Films",
     "trendingSeries": "Tendances - Séries",
     "trendingVoiceActors": "Tendances - Doubleurs",
+    "trendingVoiceActors30Days": "Doubleurs en tendance · 30 derniers jours",
     "recentVoiceActors": "Doubleurs récents",
     "topVoiceActors": "Top Doubleurs",
     "moviesError": "Impossible de charger les films populaires. Veuillez réessayer plus tard.",

@@ -423,6 +423,7 @@
     "trendingMovies": "トレンド - 映画",
     "trendingSeries": "トレンド - テレビ番組",
     "trendingVoiceActors": "トレンド - 声優",
+    "trendingVoiceActors30Days": "トレンドの声優 · 過去30日間",
     "recentVoiceActors": "最近の声優",
     "topVoiceActors": "人気の声優",
     "moviesError": "人気映画を読み込めませんでした。後でもう一度お試しください。",
