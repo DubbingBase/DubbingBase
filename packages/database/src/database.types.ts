@@ -1213,10 +1213,6 @@ export type Database = {
         Returns: boolean;
       };
       delete_media_queue_item: { Args: { p_id: number; p_queue_name?: string }; Returns: boolean };
-      delete_media_queue_item_without_scan: {
-        Args: { p_id: number; p_queue_name?: string };
-        Returns: boolean;
-      };
       delete_user_voice_actor_link_controlled: {
         Args: {
           p_actor_id: string;
@@ -1356,33 +1352,8 @@ export type Database = {
           wikipedia_language: string;
         }[];
       };
-      get_media_queue_items_without_scan: {
-        Args: { p_limit?: number; p_offset?: number; p_queue_name?: string; p_status?: string };
-        Returns: {
-          archive_details: string;
-          archive_reason: string;
-          candidate_sections: Json;
-          created_at: string;
-          detected_regions: Json;
-          dubbing_language: string;
-          episode_number: number;
-          error_message: string;
-          id: number;
-          is_manual: boolean;
-          language: string;
-          media_type: string;
-          queue_name: string;
-          read_ct: number;
-          requested_by: string;
-          season_number: number;
-          status: string;
-          tmdb_id: number;
-          wikipedia_language: string;
-        }[];
-      };
       get_media_queue_locked_count: { Args: { p_queue_name?: string }; Returns: number };
       get_media_queue_stats: { Args: Record<PropertyKey, never>; Returns: Json };
-      get_media_queue_stats_without_scan: { Args: Record<PropertyKey, never>; Returns: Json };
       get_media_queue_status: {
         Args: {
           p_dubbing_language?: string;

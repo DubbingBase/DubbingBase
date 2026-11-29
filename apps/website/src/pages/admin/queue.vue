@@ -988,7 +988,7 @@ const clearQueue = async () => {
   }
 };
 
-const deleteItem = async (id: number, queueName?: string) => {
+const deleteItem = async (id: number, queueName: string) => {
   if (!confirm(t("admin.queue.confirmDelete"))) return;
 
   deletingId.value = id;
