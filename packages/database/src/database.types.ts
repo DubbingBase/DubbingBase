@@ -956,6 +956,16 @@ export type Database = {
           replayed: boolean;
         }[];
       };
+      api_create_character_for_game_character: {
+        Args: {
+          p_actor_id: string;
+          p_expected_updated_at: string;
+          p_game_character_id: string;
+          p_name?: string;
+          p_request_id: string;
+        };
+        Returns: Json;
+      };
       api_create_dubbing_project: {
         Args: {
           p_actor_id: string;
@@ -1010,6 +1020,16 @@ export type Database = {
       };
       api_mutate_credits: {
         Args: { p_items: Json; p_operation: string; p_user_id: string };
+        Returns: Json;
+      };
+      api_set_game_character_character: {
+        Args: {
+          p_actor_id: string;
+          p_character_id: string | null;
+          p_expected_updated_at: string;
+          p_game_character_id: string;
+          p_request_id: string;
+        };
         Returns: Json;
       };
       api_sync_dubbing_project_crew: {

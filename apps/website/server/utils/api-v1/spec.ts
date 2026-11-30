@@ -54,7 +54,8 @@ export function buildOpenApiSpec() {
           "`GET /{type}/{id}/characters` (character names already used, and a game's registered characters with their IGDB links and, in `character_id`, the DubbingBase character they belong to across titles). " +
           "For a game, register a missing character with `POST /games/{id}/characters` (a name already registered is returned, not duplicated) and " +
           "link it to its IGDB character with `igdb_character_id` or `PATCH /games/{id}/characters/{characterId}`; ids are stored as given, " +
-          "so copy them from IGDB. Then reference it as `game_character_id` on credits. Characters that share an actor, such as Taylor and Tanya, are separate characters. " +
+          "so copy them from IGDB. To make a game character part of a DubbingBase character shared across titles, use `PUT /games/{id}/characters/{characterId}/character` with `character_id` (link, move, or `null` to unlink) or `create_character` (create one and link in one step). " +
+          "Then reference it as `game_character_id` on credits. Characters that share an actor, such as Taylor and Tanya, are separate characters. " +
           "Reuse existing character names exactly: a credit is identified by media, language, voice actor, cast id and character name.\n" +
           "3. Sync with `POST /{type}/{id}/credits/sync` (up to 50 credits). A credit is identified by language, voice actor, cast id and character name. " +
           "Each item comes back `create` (missing, added), `update` (it exists but `performance` or `highlight` differs, so `changes` lists `from`/`to` and it is changed) or `unchanged`. " +
