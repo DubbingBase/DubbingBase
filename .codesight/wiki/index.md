@@ -1,6 +1,6 @@
 # dubbing-base-monorepo — Wiki
 
-_Generated 2026-11-29 — re-run `npx codesight --wiki` if the codebase has changed._
+_Generated 2026-11-30 — re-run `npx codesight --wiki` if the codebase has changed._
 
 Structural map compiled from source code via AST. No LLM — deterministic, 200ms.
 
@@ -80,7 +80,7 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 ## Quick Stats
 
 - Routes: **92**
-- Models: **30**
+- Models: **31**
 - Components: **148**
 - Env vars: **35** required, **17** with defaults
 
@@ -109,4 +109,4 @@ These exist in your codebase but are **not** reflected in wiki articles:
 When in doubt, search the source. The wiki is a starting point, not a complete inventory.
 
 ---
-_Last compiled: 2026-11-29 · 69 articles · [codesight](https://github.com/Houseofmvps/codesight)_
+_Last compiled: 2026-11-30 · 69 articles · [codesight](https://github.com/Houseofmvps/codesight)_

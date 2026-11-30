@@ -8,7 +8,7 @@
 
 ## Scale
 
-92 API routes · 30 database models · 148 UI components · 150 library files · 15 middleware layers · 52 environment variables
+92 API routes · 31 database models · 148 UI components · 150 library files · 15 middleware layers · 52 environment variables
 
 ## Subsystems
 
@@ -77,7 +77,7 @@
 - **[Upload-profile-picture.post](./upload-profile-picture.post.md)** — 1 routes — touches: auth, cache, upload
 - **[Voice-actors.get](./voice-actors.get.md)** — 1 routes
 
-**Database:** unknown, 30 models — see [database.md](./database.md)
+**Database:** unknown, 31 models — see [database.md](./database.md)
 
 **UI:** 148 components (vue) — see [ui.md](./ui.md)
 
@@ -111,4 +111,4 @@ Changes to these files have the widest blast radius across the codebase:
 - _...23 more_
 
 ---
-_Back to [index.md](./index.md) · Generated 2026-11-29_
+_Back to [index.md](./index.md) · Generated 2026-11-30_

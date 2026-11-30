@@ -213,3 +213,9 @@
 ### media
 - id: bigint (pk)
 - kind: text (required)
+
+### characters
+- id: uuid (pk)
+- name: text (required)
+- created_by: uuid (required)
+- updated_by: uuid (required)

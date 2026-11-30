@@ -3,9 +3,9 @@
 > **Stack:** nuxt | none | vue | typescript
 > **Monorepo:** @app/website, @app/supabase, @app/locales, @app/shared-logic
 
-> 92 routes | 30 models | 148 components | 150 lib files | 52 env vars | 15 middleware | 46% test coverage
-> **Token savings:** this file is ~20,300 tokens. Without it, AI exploration would cost ~166,400 tokens. **Saves ~146,100 tokens per conversation.**
-> **Last scanned:** 2026-11-29 20:00 — re-run after significant changes
+> 92 routes | 31 models | 148 components | 150 lib files | 52 env vars | 15 middleware | 46% test coverage
+> **Token savings:** this file is ~20,300 tokens. Without it, AI exploration would cost ~166,800 tokens. **Saves ~146,500 tokens per conversation.**
+> **Last scanned:** 2026-11-30 09:06 — re-run after significant changes
 
 ---
 
@@ -324,6 +324,12 @@
 ### media
 - id: bigint (pk)
 - kind: text (required)
+
+### characters
+- id: uuid (pk)
+- name: text (required)
+- created_by: uuid (required)
+- updated_by: uuid (required)
 
 ---
 
@@ -1162,7 +1168,7 @@
 # Test Coverage
 
 > **46%** of routes and models are covered by tests
-> 185 test files found
+> 186 test files found
 
 ## Covered Routes
 
@@ -1225,6 +1231,7 @@
 - game_characters
 - api_tokens
 - media
+- characters
 
 ---
 

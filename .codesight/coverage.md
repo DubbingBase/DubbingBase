@@ -1,7 +1,7 @@
 # Test Coverage
 
 > **46%** of routes and models are covered by tests
-> 185 test files found
+> 186 test files found
 
 ## Covered Routes
 
@@ -64,3 +64,4 @@
 - game_characters
 - api_tokens
 - media
+- characters
