@@ -75,6 +75,7 @@
 - `POST` `/api/update-voice-actor` [auth, cache, upload] ✓
 - `POST` `/api/update_user_role` [auth]
 - `POST` `/api/upload-profile-picture` [auth, cache, upload] ✓
+- `PUT` `/api/v1/:type/:id/characters/:characterId/character` params(type, id, characterId) [auth]
 - `GET` `/api/v1/:type/:id/credits/:workId` params(type, id, workId)
 - `PATCH` `/api/v1/:type/:id/credits/:workId` params(type, id, workId) [auth]
 - `GET` `/api/v1/:type/:id/credits/index` params(type, id)

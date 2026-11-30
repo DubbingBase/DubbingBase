@@ -8,7 +8,7 @@
 
 ## Scale
 
-97 API routes · 31 database models · 150 UI components · 153 library files · 15 middleware layers · 52 environment variables
+98 API routes · 31 database models · 150 UI components · 153 library files · 15 middleware layers · 52 environment variables
 
 ## Subsystems
 
@@ -25,7 +25,7 @@
 - **[Career-grid.get](./career-grid.get.md)** — 1 routes
 - **[Character-portraits.get](./character-portraits.get.md)** — 1 routes — touches: cache
 - **[Character.post](./character.post.md)** — 1 routes — touches: auth
-- **[Character.put](./character.put.md)** — 1 routes — touches: auth
+- **[Character.put](./character.put.md)** — 2 routes — touches: auth
 - **[Characters.get](./characters.get.md)** — 2 routes
 - **[Characters.post](./characters.post.md)** — 1 routes — touches: auth
 - **[Count-voice-actor-works.post](./count-voice-actor-works.post.md)** — 1 routes
@@ -89,12 +89,12 @@
 
 Changes to these files have the widest blast radius across the codebase:
 
-- `apps/website/server/utils/db/client.ts` — imported by **80** files
+- `apps/website/server/utils/db/client.ts` — imported by **81** files
 - `apps/website/server/utils/auth-handlers.ts` — imported by **32** files
 - `apps/website/server/utils/index.ts` — imported by **30** files
-- `apps/website/server/utils/api-v1/define.ts` — imported by **23** files
+- `apps/website/server/utils/api-v1/define.ts` — imported by **24** files
 - `apps/website/server/utils/cache/index.ts` — imported by **20** files
-- `apps/website/server/utils/api-v1/errors.ts` — imported by **17** files
+- `apps/website/server/utils/api-v1/errors.ts` — imported by **18** files
 
 ## Required Environment Variables
 

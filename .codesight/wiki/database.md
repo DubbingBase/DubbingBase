@@ -321,7 +321,7 @@ pk: `id` (uuid)
 
 Read and edit these files when adding columns, creating migrations, or changing relations:
 
-- `apps/website/server/utils/db/client.ts` — imported by **80** files
+- `apps/website/server/utils/db/client.ts` — imported by **81** files
 - `apps/website/server/utils/db/queries.ts` — imported by **10** files
 
 ---
