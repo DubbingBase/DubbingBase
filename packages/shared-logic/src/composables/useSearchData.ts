@@ -5,6 +5,7 @@ export type SearchResult = {
     | "tv"
     | "person"
     | "voice_actor"
+    | "character"
     | "video_game"
     | "audiobook"
     | "advertisement"

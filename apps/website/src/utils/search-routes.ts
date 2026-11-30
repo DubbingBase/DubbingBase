@@ -7,6 +7,7 @@ const SEARCH_RESULT_ROUTE_PREFIXES: Record<SearchResult["media_type"], string> =
   tv: "show",
   person: "actor",
   voice_actor: "voice-actor",
+  character: "characters",
   video_game: "game",
   audiobook: "audiobook",
   podcast: "podcast",

@@ -180,6 +180,7 @@ const mediaTypeLabelKeys: Record<SearchResult["media_type"], string> = {
   tv: "search.tv",
   person: "search.actor",
   voice_actor: "search.voiceActor",
+  character: "search.character",
   video_game: "search.videoGame",
   audiobook: "search.audiobook",
   podcast: "search.podcast",

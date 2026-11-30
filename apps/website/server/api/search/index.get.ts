@@ -12,10 +12,12 @@ import { useSupabaseAdmin } from "../../utils/db/client";
 import { mediaRefFromEmbed, readProperty } from "@app/shared-logic";
 import {
   getTmdbLocale,
+  orderCharacterHits,
   projectSearchResult,
   rankSearchResults,
   type SearchItem,
 } from "../../utils/search-ranking";
+import { findCharacters, parseLocaleQuery } from "../../utils/character-identity";
 
 function isSearchItem(value: unknown): value is SearchItem {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
@@ -262,6 +264,23 @@ export default defineEventHandler(async (event) => {
       }
     })();
 
+    // 8. DubbingBase characters (a name or a label in the visitor's locale), read only from our database
+    const characterSearchPromise = (async () => {
+      try {
+        const hits = await findCharacters(
+          supabase,
+          providerQuery,
+          parseLocaleQuery(getQuery(event).locale),
+          20,
+        );
+        successfulTracks += 1;
+        return orderCharacterHits(hits, providerQuery);
+      } catch (e) {
+        console.error("Character search error:", e);
+        return [];
+      }
+    })();
+
     const enrichedTmdbSearchPromise = tmdbSearchPromise.then(async (tmdbResults) => {
       const tmdbIds = [
         ...new Set(
@@ -327,6 +346,7 @@ export default defineEventHandler(async (event) => {
       podcastResults,
       adResults,
       toyResults,
+      characterResults,
     ] = await Promise.all([
       enrichedTmdbSearchPromise,
       voiceActorSearchPromise,
@@ -335,6 +355,7 @@ export default defineEventHandler(async (event) => {
       podcastSearchPromise,
       adSearchPromise,
       toySearchPromise,
+      characterSearchPromise,
     ]);
 
     if (successfulTracks === 0) {
@@ -381,6 +402,17 @@ export default defineEventHandler(async (event) => {
 
     // Deduplicate Toys
     toyResults.forEach((toy, index) => resp.push({ ...toy, provider_rank: index }));
+
+    // Characters are DubbingBase rows keyed by id; the number of titles only breaks ties.
+    characterResults.forEach((character, index) =>
+      resp.push({
+        id: character.id,
+        name: character.name,
+        media_type: "character",
+        popularity: character.roleCount,
+        provider_rank: index,
+      }),
+    );
 
     const voiceActorResults = [...dbVoiceActorResults];
 

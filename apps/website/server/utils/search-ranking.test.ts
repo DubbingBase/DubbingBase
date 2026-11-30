@@ -4,6 +4,7 @@ import {
   MEDIA_TYPE_WEIGHTS,
   RRF_K,
   getTmdbLocale,
+  orderCharacterHits,
   projectSearchResult,
   rankSearchResults,
   type SearchItem,
@@ -24,6 +25,43 @@ describe("media type weights", () => {
     expect(new Set(["audiobook", "advertisement", "podcast", "toy", "unknown"].map(w)).size).toBe(
       1,
     );
+  });
+});
+
+describe("character search results", () => {
+  it("weighs a character like a person: below titles, above books and ads", () => {
+    expect(MEDIA_TYPE_WEIGHTS.character).toBe(MEDIA_TYPE_WEIGHTS.person);
+    const results = rankSearchResults([
+      item("audiobook", 1, 0),
+      item("character", 7, 0),
+      item("video_game", 2, 0),
+    ]);
+    expect(keys(results)).toEqual(["video_game:2", "character:7", "audiobook:1"]);
+  });
+
+  it("orders matches: exact name, then prefix, then the rest; more titles first; then by name", () => {
+    const hit = (name: string, roleCount: number, defaultName = name) => ({
+      name,
+      defaultName,
+      roleCount,
+    });
+    const ordered = orderCharacterHits(
+      [
+        hit("Little Ciri", 9),
+        hit("Ciri Fiona", 1),
+        hit("Ciri", 1),
+        hit("Ciri Cintra", 5),
+        hit("Cirilla", 2, "ciri"),
+      ],
+      "  CIRI ",
+    );
+    expect(ordered.map((entry) => entry.name)).toEqual([
+      "Cirilla", // the default name equals the text
+      "Ciri",
+      "Ciri Cintra", // starts with the text, more titles than "Ciri Fiona"
+      "Ciri Fiona",
+      "Little Ciri",
+    ]);
   });
 });
 
