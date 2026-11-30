@@ -1,4 +1,6 @@
 import type { H3Event } from "h3";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@app/shared-logic";
 import { defineUserHandler } from "../utils/auth-handlers";
 import { useSupabaseAdmin } from "../utils/db/client";
 import { invalidateKnownContentIds } from "../utils/db/known-content-ids";
@@ -263,6 +265,59 @@ async function validateMediaReference(event: H3Event, body: LinkBody) {
   }
 }
 
+function roleNameKey(value: string | null): string {
+  return (value ?? "").trim().toLowerCase();
+}
+
+/**
+ * A credit that has the same performer and role name but no role link is the same role as the one being
+ * linked. Linking would add a second credit next to it, so stop and name the credit: an editor links it
+ * in place and keeps its id and votes.
+ */
+async function rejectUnlinkedSameNameCredit(
+  supabase: SupabaseClient<Database>,
+  body: LinkBody,
+  dubbingLanguage: string,
+) {
+  const { data: projects, error } = await eqMediaRef(
+    supabase
+      .from("dubbing_projects")
+      .select(`id, ${MEDIA_FILTER_EMBED}`)
+      .eq("language", dubbingLanguage),
+    "video_game",
+    body.media_id,
+  );
+  if (error) throw linkError(500, "Existing credits could not be checked");
+  if (projects.length === 0) return;
+
+  const { data: credits, error: creditsError } = await supabase
+    .from("work")
+    .select("id, actor_id, character_name, game_character_id")
+    .in(
+      "dubbing_project_id",
+      projects.map((project) => project.id),
+    )
+    .eq("voice_actor_id", body.voice_actor_id);
+  if (creditsError) throw linkError(500, "Existing credits could not be checked");
+
+  if (credits.some((credit) => credit.game_character_id === body.game_character_id)) return;
+  const wanted = roleNameKey(body.character_name);
+  const twin = credits.find(
+    (credit) =>
+      credit.game_character_id === null &&
+      credit.actor_id === body.actor_id &&
+      roleNameKey(credit.character_name) === wanted,
+  );
+  if (twin) {
+    throw createError({
+      statusCode: 409,
+      statusMessage: "A credit with this role name is not linked to the character yet; link it",
+      message: "A credit with this role name is not linked to the character yet; link it",
+      data: { code: "unlinked_credit_exists", work_id: twin.id },
+    });
+  }
+}
+
 function mapRpcError(code: string) {
   if (code === "42501" || code === "28000") {
     throw linkError(403, "Voice actor work link is not authorized");
@@ -300,6 +355,9 @@ export default defineUserHandler(async (event, user) => {
   }
 
   await validateMediaReference(event, body);
+  if (body.media_type === "video_game" && body.game_character_id) {
+    await rejectUnlinkedSameNameCredit(supabase, body, dubbingLanguage);
+  }
   const { data: result, error } = await supabase.rpc("create_voice_actor_work_link", {
     p_user_id: user.id,
     p_request_id: body.request_id,

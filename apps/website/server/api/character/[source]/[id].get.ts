@@ -4,7 +4,8 @@ import { isRecord, MEDIA_EMBED, mediaRefFromEmbed, readProperty } from "@app/sha
 import { MediaService } from "../../../utils/services/media";
 import { getDubbingProjects, getGamePageDubbingProjects } from "../../../utils/db/queries";
 import { loadGameCharacterCatalog } from "../../../utils/game-characters";
-import { formatGameDetailCastCards } from "@app/shared-logic";
+import { formatGameDetailCastCards, resolveCharacterName } from "@app/shared-logic";
+import { parseLocaleQuery } from "../../../utils/character-identity";
 
 function normalizedName(value: string | null | undefined): string {
   return value?.normalize("NFKC").trim().toLocaleLowerCase() ?? "";
@@ -135,7 +136,9 @@ export default defineEventHandler(async (event) => {
     }
     const { data: character, error } = await supabase
       .from("game_characters")
-      .select(`id, name, igdb_character_id, ${MEDIA_EMBED}`)
+      .select(
+        `id, name, igdb_character_id, updated_at, global:character_id(id, name, localized_names), ${MEDIA_EMBED}`,
+      )
       .eq("id", id)
       .maybeSingle();
     if (error)
@@ -176,6 +179,13 @@ export default defineEventHandler(async (event) => {
       externalUrl: null,
       gameId: igdbGameId,
       igdbCharacterId: character.igdb_character_id,
+      updatedAt: character.updated_at,
+      globalCharacter: character.global
+        ? {
+            id: character.global.id,
+            name: resolveCharacterName(character.global, parseLocaleQuery(getQuery(event).locale)),
+          }
+        : null,
       appearances: scopedProjects.flatMap(({ project, cards }) =>
         cards.map((card) => ({
           project: {

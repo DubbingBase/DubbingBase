@@ -67,19 +67,29 @@ function validBody() {
   };
 }
 
-function query(result: { data: unknown; error: { code: string } | null }) {
+function query(result: { data: unknown; error: { code: string } | null }, list: unknown[] = []) {
   const chain = {
     select: vi.fn(() => chain),
     eq: vi.fn(() => chain),
+    in: vi.fn(() => chain),
     limit: vi.fn(() => chain),
     maybeSingle: vi.fn(async () => result),
     single: vi.fn(async () => result),
+    // Awaiting the chain itself returns a list, as for the same-name credit check.
+    then: (resolve: (value: { data: unknown[]; error: null }) => unknown) =>
+      resolve({ data: list, error: null }),
   };
   return chain;
 }
 
 function createSupabaseMock(options?: {
   ownership?: boolean;
+  existingCredits?: Array<{
+    id: number;
+    actor_id: number | null;
+    character_name: string | null;
+    game_character_id: string | null;
+  }>;
   rpcResult?: {
     data: Array<{
       work_id: number;
@@ -118,20 +128,23 @@ function createSupabaseMock(options?: {
       });
     }
     if (table === "work") {
-      return query({
-        data: {
-          id: 73,
-          dubbing_project_id: 25,
-          voice_actor_id: 41,
-          actor_id: 12,
-          character_name: " Rôle libre ",
-          performance: "dialogues",
-          status: "user",
+      return query(
+        {
+          data: {
+            id: 73,
+            dubbing_project_id: 25,
+            voice_actor_id: 41,
+            actor_id: 12,
+            character_name: " Rôle libre ",
+            performance: "dialogues",
+            status: "user",
+          },
+          error: null,
         },
-        error: null,
-      });
+        options?.existingCredits ?? [],
+      );
     }
-    return query({ data: { id: 25 }, error: null });
+    return query({ data: { id: 25 }, error: null }, [{ id: 25 }]);
   });
   routeMocks.useSupabaseAdmin.mockReturnValue({ from, rpc });
   return { from, rpc };
@@ -224,6 +237,61 @@ describe("POST /api/link-voice-actor", () => {
         p_game_character_id: body.game_character_id,
       }),
     );
+  });
+
+  describe("linking a game credit to a local character", () => {
+    const gameCharacterId = "11111111-1111-4111-8111-111111111111";
+    const gameBody = () => ({
+      ...validBody(),
+      media_type: "video_game",
+      media_id: 70,
+      actor_id: 0,
+      game_character_id: gameCharacterId,
+    });
+
+    it("stops with the unlinked credit that has the same performer and role name", async () => {
+      const { rpc } = createSupabaseMock({
+        existingCredits: [
+          { id: 9, actor_id: null, character_name: "  RÔLE libre", game_character_id: null },
+        ],
+      });
+
+      const response = await post(gameBody());
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        data: { code: "unlinked_credit_exists", work_id: 9 },
+      });
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("ignores unlinked credits with another role name", async () => {
+      const { rpc } = createSupabaseMock({
+        existingCredits: [
+          { id: 9, actor_id: null, character_name: "Autre rôle", game_character_id: null },
+        ],
+      });
+
+      expect((await post(gameBody())).status).toBe(200);
+      expect(rpc).toHaveBeenCalled();
+    });
+
+    it("lets an already linked credit through", async () => {
+      const { rpc } = createSupabaseMock({
+        existingCredits: [
+          { id: 9, actor_id: null, character_name: "Rôle libre", game_character_id: null },
+          {
+            id: 10,
+            actor_id: null,
+            character_name: "Rôle libre",
+            game_character_id: gameCharacterId,
+          },
+        ],
+      });
+
+      expect((await post(gameBody())).status).toBe(200);
+      expect(rpc).toHaveBeenCalled();
+    });
   });
 
   it("rejects impersonation and protected fields before a mutation", async () => {

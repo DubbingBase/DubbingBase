@@ -22,6 +22,10 @@ const nullableArguments = {
   update_work_review_status_controlled: {
     p_request_id: "string",
   },
+  // NULL unlinks a role from its global character.
+  set_game_character_character: {
+    p_character_id: "string",
+  },
   save_admin_credit_import: {
     p_character_name: "string",
     p_voice_actor_firstname: "string",

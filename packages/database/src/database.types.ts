@@ -1651,7 +1651,7 @@ export type Database = {
       set_game_character_character: {
         Args: {
           p_actor_id: string;
-          p_character_id: string;
+          p_character_id: string | null;
           p_expected_updated_at: string;
           p_game_character_id: string;
           p_request_id: string;

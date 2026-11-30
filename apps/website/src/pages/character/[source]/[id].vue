@@ -48,6 +48,13 @@
               >
                 #{{ character.igdbCharacterId }}
               </DetailsMetaChip>
+              <NuxtLink
+                v-if="character.source === 'game' && character.globalCharacter"
+                :to="localePath(`/characters/${character.globalCharacter.id}`)"
+                class="text-sm font-medium theme-primary-text hover:underline"
+              >
+                {{ $t("characterIdentity.viewAcrossTitles") }}
+              </NuxtLink>
             </div>
           </div>
         </div>
@@ -76,6 +83,15 @@
       </DetailsActionBar>
 
       <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 md:px-8 md:py-10">
+        <CharacterLinkPanel
+          v-if="character.source === 'game'"
+          class="mb-8 max-w-4xl"
+          :role-id="character.id"
+          :role-name="character.name"
+          :updated-at="character.updatedAt"
+          :global-character="character.globalCharacter"
+          @changed="refresh()"
+        />
         <div v-if="character.description" class="mb-8 max-w-4xl">
           <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider theme-text-muted">
             {{ $t("character.about") }}
@@ -187,6 +203,7 @@
 </template>
 
 <script setup lang="ts">
+import CharacterLinkPanel from "../../../components/character/CharacterLinkPanel.vue";
 import DetailsBackLink from "../../../components/layout/details/DetailsBackLink.vue";
 import DetailsEmptyState from "../../../components/layout/details/DetailsEmptyState.vue";
 import DetailsExternalLink from "../../../components/layout/details/DetailsExternalLink.vue";
@@ -208,15 +225,17 @@ function queryText(value: unknown): string | undefined {
 const localePath = useLocalePath();
 const source = computed(() => String(route.params.source));
 const id = computed(() => String(route.params.id));
+const { locale } = useI18n();
 const {
   data: character,
   pending,
   error,
+  refresh,
 } = await useFetch(() => `/api/character/${source.value}/${id.value}`, {
   query: () =>
     source.value === "tvdb"
       ? { mediaType: route.query.mediaType, mediaId: route.query.mediaId }
-      : undefined,
+      : { locale: locale.value },
 });
 type CharacterAppearance = NonNullable<typeof character.value>["appearances"][number];
 const appearances = computed<readonly CharacterAppearance[]>(
