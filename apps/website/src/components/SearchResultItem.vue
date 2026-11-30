@@ -63,6 +63,7 @@ import { computed } from "vue";
 import type { Component } from "vue";
 import {
   BookOpenIcon,
+  DramaIcon,
   FilmIcon,
   Gamepad2Icon,
   ImageIcon,
@@ -92,6 +93,7 @@ const mediaTypeIcons: Record<SearchResult["media_type"], Component> = {
   tv: TvIcon,
   person: UserIcon,
   voice_actor: MicIcon,
+  character: DramaIcon,
   video_game: Gamepad2Icon,
   audiobook: BookOpenIcon,
   podcast: RadioIcon,
@@ -104,6 +106,7 @@ const mediaTypeIconColors: Record<SearchResult["media_type"], string> = {
   tv: "text-[var(--app-color-search-tv)]",
   person: "text-[var(--app-color-search-person)]",
   voice_actor: "text-[var(--app-color-search-voice-actor)]",
+  character: "text-[var(--app-color-search-character)]",
   video_game: "text-[var(--app-color-search-video-game)]",
   audiobook: "text-[var(--app-color-search-audiobook)]",
   podcast: "text-[var(--app-color-search-podcast)]",

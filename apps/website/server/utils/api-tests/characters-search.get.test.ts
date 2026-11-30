@@ -104,6 +104,19 @@ describe("GET /api/characters", () => {
     expect(or).toHaveBeenCalledWith(String.raw`name.ilike."*100\\%\\_sure*"`);
   });
 
+  it("reports a database failure as a 500 instead of an empty list", async () => {
+    const chain = {
+      select: vi.fn(() => chain),
+      or: vi.fn(() => chain),
+      order: vi.fn(() => chain),
+      limit: vi.fn(async () => ({ data: null, error: { code: "XX000" } })),
+    };
+    routeMocks.useSupabaseAdmin.mockReturnValue({ from: vi.fn(() => chain) });
+    routeMocks.query = { q: "Ciri" };
+
+    expect((await search()).status).toBe(500);
+  });
+
   it.each([[undefined], ["a"], ["x".repeat(101)]])("rejects search text %j", async (text) => {
     mockDatabase();
     routeMocks.query = { q: text };

@@ -33,6 +33,54 @@ export function throwCharacterRpcError(error: { code: string }, action: string):
   throw gameCharacterError(500, `${action} failed; no changes were saved`);
 }
 
+export interface CharacterSearchHit {
+  id: string;
+  /** The label for the requested locale, else the default name. */
+  name: string;
+  defaultName: string;
+  roleCount: number;
+}
+
+/** PostgREST `or` filters matching the text in the default name or the label of the locale. */
+export function characterSearchFilters(text: string, locale: string | undefined): string[] {
+  // Match the text literally: escape the LIKE wildcards (`\`, `%`, `_`), then quote the value for PostgREST,
+  // where a double-quoted value may contain `,` `(` `)` `:` and only `\` and `"` need another backslash.
+  const likeLiteral = text.replace(/[\\%_]/g, "\\$&");
+  const pattern = `"*${likeLiteral.replace(/[\\"]/g, "\\$&")}*"`;
+
+  const filters = [`name.ilike.${pattern}`];
+  if (locale) {
+    filters.push(`localized_names->>${locale}.ilike.${pattern}`);
+    const language = locale.split("-")[0];
+    if (language && language !== locale) {
+      filters.push(`localized_names->>${language}.ilike.${pattern}`);
+    }
+  }
+  return filters;
+}
+
+/** Characters whose default name or label in the locale contains the text, alphabetical, at most `limit`. */
+export async function findCharacters(
+  supabase: ReturnType<typeof useSupabaseAdmin>,
+  text: string,
+  locale: string | undefined,
+  limit: number,
+): Promise<CharacterSearchHit[]> {
+  const { data, error } = await supabase
+    .from("characters")
+    .select("id, name, localized_names, roles:game_characters(count)")
+    .or(characterSearchFilters(text, locale).join(","))
+    .order("name")
+    .limit(limit);
+  if (error) throw new Error("Characters could not be searched");
+  return data.map((character) => ({
+    id: character.id,
+    name: resolveCharacterName(character, locale),
+    defaultName: character.name,
+    roleCount: character.roles[0]?.count ?? 0,
+  }));
+}
+
 export interface CharacterPageCredit {
   id: number;
   language: string | null;

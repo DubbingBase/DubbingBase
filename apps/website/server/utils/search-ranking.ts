@@ -34,6 +34,8 @@ export const MEDIA_TYPE_WEIGHTS: Readonly<Record<string, number>> = {
   tv: 1,
   video_game: 0.9,
   person: 0.6,
+  // DubbingBase characters sit with people: relevant when named, never ahead of titles.
+  character: 0.6,
 };
 export const DEFAULT_MEDIA_TYPE_WEIGHT = 0.4;
 
@@ -109,4 +111,26 @@ export function projectSearchResult(item: SearchItem): SearchItem {
     product_line: item.product_line,
     overview: item.overview,
   };
+}
+
+function nameKey(value: string): string {
+  return value.normalize("NFKC").trim().toLocaleLowerCase();
+}
+
+/**
+ * Orders DubbingBase character matches for the search: the name (displayed or default) that equals the
+ * text, then one that starts with it, then the rest; characters in more titles first, then by name.
+ */
+export function orderCharacterHits<
+  Hit extends { name: string; defaultName: string; roleCount: number },
+>(hits: readonly Hit[], text: string): Hit[] {
+  const wanted = nameKey(text);
+  const tier = (hit: Hit): number => {
+    const names = [nameKey(hit.name), nameKey(hit.defaultName)];
+    if (names.includes(wanted)) return 0;
+    return names.some((name) => name.startsWith(wanted)) ? 1 : 2;
+  };
+  return [...hits].sort(
+    (a, b) => tier(a) - tier(b) || b.roleCount - a.roleCount || a.name.localeCompare(b.name),
+  );
 }

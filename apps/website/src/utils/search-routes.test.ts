@@ -7,6 +7,7 @@ const routeCases: Array<[SearchResult["media_type"], string]> = [
   ["tv", "/show/42"],
   ["person", "/actor/42"],
   ["voice_actor", "/voice-actor/42"],
+  ["character", "/characters/42"],
   ["video_game", "/game/42"],
   ["audiobook", "/audiobook/42"],
   ["podcast", "/podcast/42"],
