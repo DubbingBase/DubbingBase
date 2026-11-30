@@ -5,7 +5,7 @@
 
 > 97 routes | 31 models | 150 components | 153 lib files | 52 env vars | 15 middleware | 46% test coverage
 > **Token savings:** this file is ~20,700 tokens. Without it, AI exploration would cost ~170,800 tokens. **Saves ~150,200 tokens per conversation.**
-> **Last scanned:** 2026-11-30 10:08 — re-run after significant changes
+> **Last scanned:** 2026-11-30 10:21 — re-run after significant changes
 
 ---
 
@@ -1163,10 +1163,10 @@
 - `apps/website/server/utils/auth.ts` — imported by **10** files
 - `apps/website/server/utils/api-v1/media.ts` — imported by **10** files
 - `apps/website/server/utils/cache/http.ts` — imported by **9** files
-- `apps/website/server/utils/api-v1/tokens.ts` — imported by **8** files
+- `apps/website/server/utils/api-v1/tokens.ts` — imported by **9** files
+- `apps/website/shared/api-scopes.ts` — imported by **8** files
 - `apps/website/server/utils/cache/constants.ts` — imported by **8** files
 - `e2e/helpers/mock-api.ts` — imported by **8** files
-- `apps/website/server/utils/narrow.ts` — imported by **7** files
 
 ## Import Map (who imports what)
 
@@ -1186,7 +1186,7 @@
 # Test Coverage
 
 > **46%** of routes and models are covered by tests
-> 190 test files found
+> 191 test files found
 
 ## Covered Routes
 
