@@ -1695,6 +1695,9 @@
     "projectManager": "Chargé de projet",
     "creativeSupervision": "Supervision créative",
     "projectManagement": "Gestion de projet",
-    "productionManager": "Chargé de production"
+    "productionManager": "Chargé de production",
+    "translation": "Traduction",
+    "detection": "Détection",
+    "calligraphy": "Calligraphie"
   }
 }

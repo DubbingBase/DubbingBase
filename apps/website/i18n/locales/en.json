@@ -1695,6 +1695,9 @@
     "projectManager": "Project manager",
     "creativeSupervision": "Creative supervision",
     "projectManagement": "Project management",
-    "productionManager": "Production manager"
+    "productionManager": "Production manager",
+    "translation": "Translation",
+    "detection": "Sync detection",
+    "calligraphy": "Rythmo calligraphy"
   }
 }

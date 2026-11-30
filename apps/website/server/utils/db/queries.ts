@@ -129,16 +129,28 @@ const MEDIA_PAGE_DUBBING_PROJECTS_SELECT = `id,
 const PAGE_CREW_SELECT = `crew:dubbing_project_crew(
     id,
     job:jobs(name),
-    person:voice_actors(id, firstname, lastname, profile_picture)
+    person:voice_actors(id, firstname, lastname, profile_picture, work(count))
   )`;
 
+type CrewPerson = { work?: readonly { count: number }[] | null };
+
+/**
+ * Crew are not always voice actors: `has_credits` tells the page whether the person has voiced
+ * anything, i.e. whether their voice-actor page has something to show.
+ */
+function pageCrewPerson<Person extends CrewPerson>(person: Person | null | undefined) {
+  if (!person) return null;
+  const { work, ...fields } = person;
+  return { ...fields, has_credits: (work ?? []).some((credits) => credits.count > 0) };
+}
+
 function pageCrew<
-  Member extends { id: number; job?: { name: string } | null; person?: unknown | null },
+  Member extends { id: number; job?: { name: string } | null; person?: CrewPerson | null },
 >(crew: readonly Member[] | null | undefined) {
   return (crew ?? []).map((member) => ({
     id: member.id,
     job: member.job ?? null,
-    person: member.person ?? null,
+    person: pageCrewPerson(member.person),
   }));
 }
 

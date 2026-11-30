@@ -1695,6 +1695,9 @@
     "projectManager": "プロジェクト担当",
     "creativeSupervision": "クリエイティブ監修",
     "projectManagement": "プロジェクト管理",
-    "productionManager": "制作担当"
+    "productionManager": "制作担当",
+    "translation": "翻訳",
+    "detection": "ディテクション",
+    "calligraphy": "リズモバンド書き起こし"
   }
 }

@@ -13,6 +13,9 @@ const CREW_JOB_KEYS: Readonly<Record<string, string>> = {
   "Creative Supervision": "crewJobs.creativeSupervision",
   "Gestion de projet": "crewJobs.projectManagement",
   "Chargé de production": "crewJobs.productionManager",
+  Traduction: "crewJobs.translation",
+  Détection: "crewJobs.detection",
+  Calligraphie: "crewJobs.calligraphy",
 };
 
 export function useCrewJobLabel() {
