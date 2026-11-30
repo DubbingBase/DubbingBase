@@ -113,6 +113,14 @@
   - function selectDubbingCandidateSections: (sections) => Promise<DubbingSectionCandidate[]>
   - function selectDubbingSections: (sections) => Promise<string[]>
   - _...6 more_
+- `apps/website/server/utils/character-identity.ts`
+  - function parseLocaleQuery: (value) => string | undefined
+  - function throwCharacterRpcError: (error, action) => never
+  - function loadCharacterPage: (event, characterId, locale) => Promise<CharacterPage | null>
+  - interface CharacterPageCredit
+  - interface CharacterPageRole
+  - interface CharacterPageAppearance
+  - _...1 more_
 - `apps/website/server/utils/contribution/task-submission-validation.ts`
   - function isTaskClaimId: (value) => value is string
   - function authorizeTaskContribution: (input) => void
@@ -309,6 +317,7 @@
   - function useApiTokens: () => void
   - interface CreatedApiToken
   - interface CreateApiTokenInput
+- `apps/website/src/composables/useCharacterIdentity.ts` — function useCharacterIdentity: () => void, interface CharacterSearchResult
 - `apps/website/src/composables/useCharacterImageViewport.ts` — function useCharacterImageViewport: (requests) => void
 - `apps/website/src/composables/useCharacterImages.ts`
   - function resetSharedCharacterImages: () => void
@@ -522,6 +531,10 @@
   - interface MediaRef
   - type MediaKind
   - _...3 more_
+- `packages/shared-logic/src/utils/character-identity.ts`
+  - function parseCharacterLabels: (value) => CharacterLabels
+  - function resolveCharacterName: (character, locale?) => string
+  - type CharacterLabels
 - `packages/shared-logic/src/utils/character.ts`
   - function createCharacterMatcher: (roleName) => (characterName: string) => boolean
   - function selectTvdbCharacter: (names, characters) => void

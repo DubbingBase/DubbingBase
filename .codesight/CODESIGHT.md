@@ -3,9 +3,9 @@
 > **Stack:** nuxt | none | vue | typescript
 > **Monorepo:** @app/website, @app/supabase, @app/locales, @app/shared-logic
 
-> 92 routes | 31 models | 148 components | 150 lib files | 52 env vars | 15 middleware | 46% test coverage
-> **Token savings:** this file is ~20,300 tokens. Without it, AI exploration would cost ~166,800 tokens. **Saves ~146,500 tokens per conversation.**
-> **Last scanned:** 2026-11-30 09:06 — re-run after significant changes
+> 97 routes | 31 models | 150 components | 153 lib files | 52 env vars | 15 middleware | 46% test coverage
+> **Token savings:** this file is ~20,700 tokens. Without it, AI exploration would cost ~170,800 tokens. **Saves ~150,200 tokens per conversation.**
+> **Last scanned:** 2026-11-30 10:08 — re-run after significant changes
 
 ---
 
@@ -13,6 +13,7 @@
 
 ## CRUD Resources
 
+- **`/api/characters`** GET | GET/:id | PATCH/:id → Character
 - **`/api/v1/:type/:id/characters`** GET | POST | GET/:id | PATCH/:id → Character
 
 ## Other Routes
@@ -36,6 +37,8 @@
 - `GET` `/api/episode/index`
 - `GET` `/api/find_duplicate_voice_actors` [auth] ✓
 - `GET` `/api/game/:id` params(id) [auth]
+- `POST` `/api/game-characters/:id/character` params(id) [auth]
+- `PUT` `/api/game-characters/:id/character` params(id) [auth]
 - `PUT` `/api/game-characters/:id` params(id) [auth]
 - `POST` `/api/game-characters` [auth] ✓
 - `GET` `/api/get-random-task` ✓
@@ -394,6 +397,7 @@
 - **ShowProjectEditor** [client] — `apps/website/src/components/admin/editors/ShowProjectEditor.vue`
 - **TmdbProjectEditor** [client] — props: kind — `apps/website/src/components/admin/editors/TmdbProjectEditor.vue`
 - **ToyProjectEditor** [client] — `apps/website/src/components/admin/editors/ToyProjectEditor.vue`
+- **CharacterLinkPanel** [client] — props: roleId, roleName, updatedAt, globalCharacter — `apps/website/src/components/character/CharacterLinkPanel.vue`
 - **MediaDetailsLayout** [client] — props: shareDub, title, backdropUrl, posterUrl, loading — `apps/website/src/components/layout/MediaDetailsLayout.vue`
 - **PersonDetailsLayout** [client] — props: name, profileUrl, backdropUrl, loading — `apps/website/src/components/layout/PersonDetailsLayout.vue`
 - **DetailsActionBar** [client] — `apps/website/src/components/layout/details/DetailsActionBar.vue`
@@ -436,6 +440,7 @@
 - **[id]** [client] — `apps/website/src/pages/audiobook/[id].vue`
 - **audiobooks** [client] — `apps/website/src/pages/audiobooks.vue`
 - **[id]** [client] — `apps/website/src/pages/character/[source]/[id].vue`
+- **[id]** [client] — `apps/website/src/pages/characters/[id].vue`
 - **index** [client] — `apps/website/src/pages/contribute/index.vue`
 - **play** [client] — `apps/website/src/pages/contribute/task/play.vue`
 - **discussions** [client] — `apps/website/src/pages/discussions.vue`
@@ -601,6 +606,14 @@
   - function selectDubbingCandidateSections: (sections) => Promise<DubbingSectionCandidate[]>
   - function selectDubbingSections: (sections) => Promise<string[]>
   - _...6 more_
+- `apps/website/server/utils/character-identity.ts`
+  - function parseLocaleQuery: (value) => string | undefined
+  - function throwCharacterRpcError: (error, action) => never
+  - function loadCharacterPage: (event, characterId, locale) => Promise<CharacterPage | null>
+  - interface CharacterPageCredit
+  - interface CharacterPageRole
+  - interface CharacterPageAppearance
+  - _...1 more_
 - `apps/website/server/utils/contribution/task-submission-validation.ts`
   - function isTaskClaimId: (value) => value is string
   - function authorizeTaskContribution: (input) => void
@@ -797,6 +810,7 @@
   - function useApiTokens: () => void
   - interface CreatedApiToken
   - interface CreateApiTokenInput
+- `apps/website/src/composables/useCharacterIdentity.ts` — function useCharacterIdentity: () => void, interface CharacterSearchResult
 - `apps/website/src/composables/useCharacterImageViewport.ts` — function useCharacterImageViewport: (requests) => void
 - `apps/website/src/composables/useCharacterImages.ts`
   - function resetSharedCharacterImages: () => void
@@ -1010,6 +1024,10 @@
   - interface MediaRef
   - type MediaKind
   - _...3 more_
+- `packages/shared-logic/src/utils/character-identity.ts`
+  - function parseCharacterLabels: (value) => CharacterLabels
+  - function resolveCharacterName: (character, locale?) => string
+  - type CharacterLabels
 - `packages/shared-logic/src/utils/character.ts`
   - function createCharacterMatcher: (roleName) => (characterName: string) => boolean
   - function selectTvdbCharacter: (names, characters) => void
@@ -1129,9 +1147,9 @@
 
 ## Most Imported Files (change these carefully)
 
-- `apps/website/server/utils/db/client.ts` — imported by **75** files
-- `apps/website/server/utils/index.ts` — imported by **29** files
-- `apps/website/server/utils/auth-handlers.ts` — imported by **29** files
+- `apps/website/server/utils/db/client.ts` — imported by **80** files
+- `apps/website/server/utils/auth-handlers.ts` — imported by **32** files
+- `apps/website/server/utils/index.ts` — imported by **30** files
 - `apps/website/server/utils/api-v1/define.ts` — imported by **23** files
 - `apps/website/server/utils/cache/index.ts` — imported by **20** files
 - `apps/website/server/utils/api-v1/errors.ts` — imported by **17** files
@@ -1141,6 +1159,7 @@
 - `apps/website/server/utils/db/queries.ts` — imported by **10** files
 - `apps/website/server/utils/media-request.ts` — imported by **10** files
 - `apps/website/server/utils/services/media.ts` — imported by **10** files
+- `apps/website/server/utils/game-character-validation.ts` — imported by **10** files
 - `apps/website/server/utils/auth.ts` — imported by **10** files
 - `apps/website/server/utils/api-v1/media.ts` — imported by **10** files
 - `apps/website/server/utils/cache/http.ts` — imported by **9** files
@@ -1148,13 +1167,12 @@
 - `apps/website/server/utils/cache/constants.ts` — imported by **8** files
 - `e2e/helpers/mock-api.ts` — imported by **8** files
 - `apps/website/server/utils/narrow.ts` — imported by **7** files
-- `apps/website/server/utils/dubbing-language.ts` — imported by **7** files
 
 ## Import Map (who imports what)
 
-- `apps/website/server/utils/db/client.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +70 more
-- `apps/website/server/utils/index.ts` ← `apps/website/server/api/actor/[id].get.ts`, `apps/website/server/api/advertisement/[id].get.ts`, `apps/website/server/api/audiobook/[id].get.ts`, `apps/website/server/api/career-grid.get.ts`, `apps/website/server/api/character/[source]/[id].get.ts` +24 more
-- `apps/website/server/utils/auth-handlers.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +24 more
+- `apps/website/server/utils/db/client.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +75 more
+- `apps/website/server/utils/auth-handlers.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +27 more
+- `apps/website/server/utils/index.ts` ← `apps/website/server/api/actor/[id].get.ts`, `apps/website/server/api/advertisement/[id].get.ts`, `apps/website/server/api/audiobook/[id].get.ts`, `apps/website/server/api/career-grid.get.ts`, `apps/website/server/api/character/[source]/[id].get.ts` +25 more
 - `apps/website/server/utils/api-v1/define.ts` ← `apps/website/server/api/v1/[type]/[id]/characters/[characterId].patch.ts`, `apps/website/server/api/v1/[type]/[id]/characters.get.ts`, `apps/website/server/api/v1/[type]/[id]/characters.post.ts`, `apps/website/server/api/v1/[type]/[id]/credits/[workId].get.ts`, `apps/website/server/api/v1/[type]/[id]/credits/[workId].patch.ts` +18 more
 - `apps/website/server/utils/cache/index.ts` ← `apps/website/server/utils/api/igdb.test.ts`, `apps/website/server/utils/api/igdb.ts`, `apps/website/server/utils/api/openlibrary.test.ts`, `apps/website/server/utils/api/openlibrary.ts`, `apps/website/server/utils/api/podcast.test.ts` +15 more
 - `apps/website/server/utils/api-v1/errors.ts` ← `apps/website/server/api/v1/[type]/[id]/characters/[characterId].patch.ts`, `apps/website/server/api/v1/[type]/[id]/characters.post.ts`, `apps/website/server/api/v1/[type]/[id]/credits/[workId].patch.ts`, `apps/website/server/api/v1/[type]/[id]/credits/sync.post.ts`, `apps/website/server/api/v1/[type]/[id]/projects/index.post.ts` +12 more
@@ -1168,12 +1186,13 @@
 # Test Coverage
 
 > **46%** of routes and models are covered by tests
-> 186 test files found
+> 190 test files found
 
 ## Covered Routes
 
 - GET:/api/career-grid
 - GET:/api/character-portraits
+- GET:/api/characters
 - POST:/api/count-voice-actor-works
 - GET:/api/detail-collections
 - GET:/api/entity-history
@@ -1201,6 +1220,7 @@
 - GET:/api/trending/movies
 - POST:/api/update-voice-actor
 - POST:/api/upload-profile-picture
+- GET:/api/v1/:type/:id/characters
 
 ## Covered Models
 

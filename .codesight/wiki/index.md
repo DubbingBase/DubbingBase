@@ -22,6 +22,8 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 - [Admin](./admin.md)
 - [Career-grid.get](./career-grid.get.md)
 - [Character-portraits.get](./character-portraits.get.md)
+- [Character.post](./character.post.md)
+- [Character.put](./character.put.md)
 - [Characters.get](./characters.get.md)
 - [Characters.post](./characters.post.md)
 - [Count-voice-actor-works.post](./count-voice-actor-works.post.md)
@@ -79,9 +81,9 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 
 ## Quick Stats
 
-- Routes: **92**
+- Routes: **97**
 - Models: **31**
-- Components: **148**
+- Components: **150**
 - Env vars: **35** required, **17** with defaults
 
 ## How to Use
@@ -109,4 +111,4 @@ These exist in your codebase but are **not** reflected in wiki articles:
 When in doubt, search the source. The wiki is a starting point, not a complete inventory.
 
 ---
-_Last compiled: 2026-11-30 · 69 articles · [codesight](https://github.com/Houseofmvps/codesight)_
+_Last compiled: 2026-11-30 · 71 articles · [codesight](https://github.com/Houseofmvps/codesight)_

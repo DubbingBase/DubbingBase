@@ -2,7 +2,7 @@
 
 > **Navigation aid.** Component inventory and prop signatures extracted via AST. Read the source files before adding props or modifying component logic.
 
-**148 components** (vue)
+**150 components** (vue)
 
 ## Client Components
 
@@ -65,6 +65,7 @@
 - **ShowProjectEditor** — `apps/website/src/components/admin/editors/ShowProjectEditor.vue`
 - **TmdbProjectEditor** — props: kind — `apps/website/src/components/admin/editors/TmdbProjectEditor.vue`
 - **ToyProjectEditor** — `apps/website/src/components/admin/editors/ToyProjectEditor.vue`
+- **CharacterLinkPanel** — props: roleId, roleName, updatedAt, globalCharacter — `apps/website/src/components/character/CharacterLinkPanel.vue`
 - **MediaDetailsLayout** — props: shareDub, title, backdropUrl, posterUrl, loading — `apps/website/src/components/layout/MediaDetailsLayout.vue`
 - **PersonDetailsLayout** — props: name, profileUrl, backdropUrl, loading — `apps/website/src/components/layout/PersonDetailsLayout.vue`
 - **DetailsActionBar** — `apps/website/src/components/layout/details/DetailsActionBar.vue`
@@ -107,6 +108,7 @@
 - **[id]** — `apps/website/src/pages/audiobook/[id].vue`
 - **audiobooks** — `apps/website/src/pages/audiobooks.vue`
 - **[id]** — `apps/website/src/pages/character/[source]/[id].vue`
+- **[id]** — `apps/website/src/pages/characters/[id].vue`
 - **index** — `apps/website/src/pages/contribute/index.vue`
 - **play** — `apps/website/src/pages/contribute/task/play.vue`
 - **discussions** — `apps/website/src/pages/discussions.vue`

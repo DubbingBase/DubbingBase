@@ -2,6 +2,7 @@
 
 ## CRUD Resources
 
+- **`/api/characters`** GET | GET/:id | PATCH/:id → Character
 - **`/api/v1/:type/:id/characters`** GET | POST | GET/:id | PATCH/:id → Character
 
 ## Other Routes
@@ -25,6 +26,8 @@
 - `GET` `/api/episode/index`
 - `GET` `/api/find_duplicate_voice_actors` [auth] ✓
 - `GET` `/api/game/:id` params(id) [auth]
+- `POST` `/api/game-characters/:id/character` params(id) [auth]
+- `PUT` `/api/game-characters/:id/character` params(id) [auth]
 - `PUT` `/api/game-characters/:id` params(id) [auth]
 - `POST` `/api/game-characters` [auth] ✓
 - `GET` `/api/get-random-task` ✓

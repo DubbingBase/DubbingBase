@@ -2,9 +2,9 @@
 
 > **Navigation aid.** Library inventory extracted via AST. Read the source files listed here before modifying exported functions.
 
-**150 library files** across 4 modules
+**153 library files** across 4 modules
 
-## Website (125 files)
+## Website (127 files)
 
 - `apps/website/server/utils/notifications/discord.ts` — shortText, errorFields, normalizeDiscordUrl, buildDiscordEmbed, beginDiscordDigest, severityOf, …
 - `apps/website/src/utils/dubbing-project-save.ts` — getEditableDubbingProjectStatus, serializeGameProjectCastRows, createRequestId, createStableRequestIdFactory, createDubbingProjectSaveClient, isDubbingProjectSaveConflict, …
@@ -26,14 +26,14 @@
 - `apps/website/src/composables/useEntityHistory.ts` — useEntityHistory, HistoryEntityType, HistoryKind, HistoryChangeType, HistoryChange, HistoryEntry, …
 - `apps/website/src/utils/season-data.ts` — fetchSeasonPageData, fetchEpisodePageData, fetchEpisodeProjectWorks, EpisodePageDubbingProject, EpisodePageVoiceActor, EpisodePageDataResponse, …
 - `apps/website/src/utils/tmdb-project-editor.ts` — tmdbEditorApiPath, extractCastRoles, parseTmdbMovie, parseTmdbShow, fetchTmdbMediaSummary, TmdbMediaSummary, …
+- `apps/website/server/utils/character-identity.ts` — parseLocaleQuery, throwCharacterRpcError, loadCharacterPage, CharacterPageCredit, CharacterPageRole, CharacterPageAppearance, …
 - `apps/website/server/utils/contribution/task-submission-validation.ts` — isTaskClaimId, authorizeTaskContribution, validateTaskContribution, TaskCategory, TaskUpload, TaskContributionInput, …
 - `apps/website/server/utils/search-ranking.ts` — rankSearchResults, getTmdbLocale, projectSearchResult, SearchItem, MEDIA_TYPE_WEIGHTS, DEFAULT_MEDIA_TYPE_WEIGHT, …
 - `apps/website/src/utils/cast-workspace.ts` — filterCastRows, summarizeCast, getInitials, CastWorkspaceRow, CastFilter, ORIGINAL_CAST_SEED_LIMIT, …
 - `apps/website/server/utils/api-v1/projects.ts` — toProject, getProject, ProjectOutput, Project, ProjectSummary, PROJECT_SELECT
-- `apps/website/server/utils/api-v1/tokens.ts` — hashApiToken, generateApiToken, readBearerToken, authenticateApiToken, ApiPrincipal, API_TOKEN_PREFIX
-- _…and 100 more files_
+- _…and 102 more files_
 
-## Shared-logic (23 files)
+## Shared-logic (24 files)
 
 - `packages/shared-logic/src/constants.ts` — resolveLocaleLanguage, LocaleConfig, SupportedLocale, NonDefaultLocale, MediaType, MediaRoutePrefix, …
 - `packages/shared-logic/src/composables/useDetailCollections.ts` — selectDetailCollectionProject, resolveDetailCollectionProject, formatMediaWorkCastCards, formatGameDetailCastCards, matchesDetailCollectionSearch, filterDetailCollectionItems, …
@@ -47,6 +47,7 @@
 - `packages/shared-logic/src/utils/character.ts` — createCharacterMatcher, selectTvdbCharacter, normalizeCharacterName, findCharacter
 - `packages/shared-logic/src/utils/media-image.ts` — getTmdbImagePath, resolveMediaImage, MediaImageOptions, VOICE_ACTOR_IMAGE_BUCKET
 - `packages/shared-logic/src/utils/narrow.ts` — isRecord, readProperty, readPath, isJson
+- `packages/shared-logic/src/utils/character-identity.ts` — parseCharacterLabels, resolveCharacterName, CharacterLabels
 - `packages/shared-logic/src/composables/useEpisodeData.ts` — fetchEpisodeData, EpisodeDataResponse
 - `packages/shared-logic/src/composables/useSearchData.ts` — fetchSearchData, SearchResult
 - `packages/shared-logic/src/composables/useSeasonData.ts` — fetchSeasonData, SeasonDataResponse
