@@ -51,7 +51,7 @@ export function buildOpenApiSpec() {
           "so use the existing actor, or, for a real homonym, resend with a `tmdb_id`, `wikidata_id` or `date_of_birth` that differs from each match's own " +
           "(an identifier the match lacks proves nothing). An identical name is refused for now. Merging duplicates is website-only.\n" +
           "2. Read what exists: `GET /{type}/{id}` (projects), `GET /{type}/{id}/credits?language=` and " +
-          "`GET /{type}/{id}/characters` (character names already used, and a game's registered characters with their IGDB links). " +
+          "`GET /{type}/{id}/characters` (character names already used, and a game's registered characters with their IGDB links and, in `character_id`, the DubbingBase character they belong to across titles). " +
           "For a game, register a missing character with `POST /games/{id}/characters` (a name already registered is returned, not duplicated) and " +
           "link it to its IGDB character with `igdb_character_id` or `PATCH /games/{id}/characters/{characterId}`; ids are stored as given, " +
           "so copy them from IGDB. Then reference it as `game_character_id` on credits. Characters that share an actor, such as Taylor and Tanya, are separate characters. " +
@@ -63,6 +63,7 @@ export function buildOpenApiSpec() {
           "4. Add `?dry_run=true` to preview the same result without writing; a `create` item carries `would_create`. " +
           "The sync is all or nothing: if one item is rejected, nothing is written and the error names it (`credits.2`). " +
           "If you leave `game_character_id` out and one credit with that name, voice actor and cast id is already linked to a game character, it is matched to that credit and `linked_game_character_id` returns the character; several such credits give 409 `ambiguous_credit`. " +
+          "If you send `game_character_id` and the voice actor already has a credit with that role name that is not linked to a game character, the item is refused with 409 `unlinked_credit_exists` naming that credit; link it with PATCH and `game_character_id` (plus `actor_id: null` if it has a cast id, since a credit holds one or the other) so it keeps its id, history and review state. " +
           "The token needs both `credits:create` and `credits:update`.\n" +
           "5. Fix a single credit with `PATCH /{type}/{id}/credits/{workId}`: `performance`, `character_name`, `actor_id`, `game_character_id` and `highlight` (send only what changes). " +
           "`highlight: true` marks a main character, who is listed first on the game page. " +
