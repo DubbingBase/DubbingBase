@@ -226,6 +226,23 @@ export const route = defineApiRoute({
             };
           }
         }
+        if (match === null && item.game_character_id !== null) {
+          // A credit with this role name and voice actor that is not linked to a character is the same
+          // role. Adding a linked credit next to it would duplicate it, so name it: link it in place
+          // with PATCH, which keeps its id, history and review state.
+          const unlinked = (works ?? []).filter(
+            (work) =>
+              work.game_character_id === null &&
+              work.character_name?.trim().toLowerCase() === wanted,
+          );
+          if (unlinked.length > 0) {
+            throw new ApiError(
+              409,
+              "unlinked_credit_exists",
+              `credits.${index}: this voice actor already has a credit for this role that is not linked to a game character (${unlinked.map((work) => `${apiMediaPath(key.segment, key.contentId)}/credits/${work.id}`).join(", ")}); link it with PATCH and game_character_id (and actor_id: null if it has a cast id) instead of adding a new credit.`,
+            );
+          }
+        }
         if (match === null) {
           // A credit without a character name cannot match by name, so it would end up next to
           // the new one. Complete it in place with PATCH instead of adding a second credit.

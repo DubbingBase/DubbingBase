@@ -24,6 +24,11 @@ export const route = defineApiRoute({
         /** The IGDB character this game character is linked to, if any (games only). */
         igdb_character_id: v.nullable(v.number()),
         wikidata_qid: v.nullable(v.string()),
+        /**
+         * The DubbingBase character this role belongs to across titles, if any (games only). Its page is
+         * `/characters/{id}` on the website.
+         */
+        character_id: v.nullable(v.string()),
         languages: v.array(v.string()),
         credits: v.number(),
       }),
@@ -48,6 +53,7 @@ export const route = defineApiRoute({
         game_character_id: string | null;
         igdb_character_id: number | null;
         wikidata_qid: string | null;
+        character_id: string | null;
         languages: Set<string>;
         credits: number;
       }
@@ -71,6 +77,7 @@ export const route = defineApiRoute({
             game_character_id: row.game_character_id,
             igdb_character_id: null,
             wikidata_qid: null,
+            character_id: null,
             languages: new Set<string>(),
             credits: 0,
           };
@@ -88,7 +95,9 @@ export const route = defineApiRoute({
         const { data, error } = await eqMediaRef(
           supabase
             .from("game_characters")
-            .select(`id, name, igdb_character_id, wikidata_qid, ${MEDIA_FILTER_EMBED}`),
+            .select(
+              `id, name, igdb_character_id, wikidata_qid, character_id, ${MEDIA_FILTER_EMBED}`,
+            ),
           key.contentType,
           key.contentId,
         )
@@ -101,6 +110,7 @@ export const route = defineApiRoute({
             if (!group.name) group.name = character.name.trim();
             group.igdb_character_id = character.igdb_character_id;
             group.wikidata_qid = character.wikidata_qid;
+            group.character_id = character.character_id;
             continue;
           }
           groups.set(character.id, {
@@ -108,6 +118,7 @@ export const route = defineApiRoute({
             game_character_id: character.id,
             igdb_character_id: character.igdb_character_id,
             wikidata_qid: character.wikidata_qid,
+            character_id: character.character_id,
             languages: new Set<string>(),
             credits: 0,
           });
