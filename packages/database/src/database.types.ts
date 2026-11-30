@@ -115,6 +115,37 @@ export type Database = {
         };
         Relationships: [];
       };
+      characters: {
+        Row: {
+          created_at: string;
+          created_by: string;
+          id: string;
+          localized_names: NonNullable<Json>;
+          name: string;
+          updated_at: string;
+          updated_by: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          localized_names?: NonNullable<Json>;
+          name: string;
+          updated_at?: string;
+          updated_by: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          localized_names?: NonNullable<Json>;
+          name?: string;
+          updated_at?: string;
+          updated_by?: string;
+        };
+        Relationships: [];
+      };
       dubbing_language_reviews: {
         Row: {
           applied_at: string;
@@ -236,6 +267,7 @@ export type Database = {
       };
       game_characters: {
         Row: {
+          character_id: string | null;
           created_at: string;
           created_by: string;
           id: string;
@@ -248,6 +280,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          character_id?: string | null;
           created_at?: string;
           created_by: string;
           id?: string;
@@ -259,6 +292,7 @@ export type Database = {
           wikidata_qid?: string | null;
         };
         Update: {
+          character_id?: string | null;
           created_at?: string;
           created_by?: string;
           id?: string;
@@ -270,6 +304,13 @@ export type Database = {
           wikidata_qid?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "game_characters_character_id_fkey";
+            columns: ["character_id"];
+            isOneToOne: false;
+            referencedRelation: "characters";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "game_characters_media_id_fkey";
             columns: ["media_id"];
@@ -1119,6 +1160,22 @@ export type Database = {
         };
         Returns: Json;
       };
+      create_character_for_game_character: {
+        Args: {
+          p_actor_id: string;
+          p_expected_updated_at: string;
+          p_game_character_id: string;
+          p_name?: string;
+          p_request_id: string;
+        };
+        Returns: {
+          audit_log_id: string;
+          character_id: string;
+          game_character_id: string;
+          replayed: boolean;
+          updated_at: string;
+        }[];
+      };
       create_game_character: {
         Args: { p_actor_id: string; p_igdb_game_id: number; p_name: string; p_request_id: string };
         Returns: {
@@ -1591,6 +1648,22 @@ export type Database = {
             };
             Returns: number;
           };
+      set_game_character_character: {
+        Args: {
+          p_actor_id: string;
+          p_character_id: string;
+          p_expected_updated_at: string;
+          p_game_character_id: string;
+          p_request_id: string;
+        };
+        Returns: {
+          audit_log_id: string;
+          character_id: string;
+          game_character_id: string;
+          replayed: boolean;
+          updated_at: string;
+        }[];
+      };
       skip_gamification_task_retry_safe: {
         Args: { p_category: string; p_skip_claim_id: string; p_user_id: string };
         Returns: {
@@ -1622,6 +1695,22 @@ export type Database = {
         }[];
       };
       unaccent: { Args: { "": string }; Returns: string };
+      update_character_names: {
+        Args: {
+          p_actor_id: string;
+          p_character_id: string;
+          p_expected_updated_at: string;
+          p_localized_names?: Json;
+          p_name?: string;
+          p_request_id: string;
+        };
+        Returns: {
+          audit_log_id: string;
+          character_id: string;
+          replayed: boolean;
+          updated_at: string;
+        }[];
+      };
       update_game_character_references: {
         Args: {
           p_actor_id: string;
