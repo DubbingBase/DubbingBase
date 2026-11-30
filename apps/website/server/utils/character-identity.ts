@@ -25,7 +25,8 @@ export function throwCharacterRpcError(error: { code: string }, action: string):
   if (["23505", "55000", "40001", "PT409"].includes(error.code)) {
     throw gameCharacterError(409, `${action} conflicts with a newer change; reload and retry`);
   }
-  if (["22023", "23503", "22P02", "22003"].includes(error.code)) {
+  // 22007 / 22008: a timestamp that is malformed or does not exist (for example February 30).
+  if (["22023", "23503", "22P02", "22003", "22007", "22008"].includes(error.code)) {
     throw gameCharacterError(422, `${action} is invalid`);
   }
   console.error("Controlled character identity write failed", { action, code: error.code });
@@ -65,6 +66,27 @@ export interface CharacterPage {
   updatedAt: string;
   image: string | null;
   appearances: CharacterPageAppearance[];
+}
+
+// Supabase returns at most this many rows per request (`max_rows`), so larger reads go page by page.
+const READ_PAGE_SIZE = 1000;
+// Keep the `in (...)` list of a request URL short.
+const ROLE_ID_CHUNK_SIZE = 100;
+
+/** Read every row of a query whose pages are ordered by a stable key, one bounded page at a time. */
+async function readAllRows<Row>(
+  readPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: Row[] | null; error: { code: string } | null }>,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += READ_PAGE_SIZE) {
+    const { data, error } = await readPage(from, from + READ_PAGE_SIZE - 1);
+    if (error || !data) throw new Error("A page of rows could not be read");
+    rows.push(...data);
+    if (data.length < READ_PAGE_SIZE) return rows;
+  }
 }
 
 const CHARACTER_PAGE_CREDIT_SELECT = `id, game_character_id, performance, note,
@@ -134,24 +156,40 @@ export async function loadCharacterPage(
   if (error) throw gameCharacterError(500, "Character could not be loaded");
   if (!character) return null;
 
-  const { data: roles, error: rolesError } = await supabase
-    .from("game_characters")
-    .select(`id, name, igdb_character_id, ${MEDIA_EMBED}`)
-    .eq("character_id", characterId)
-    .order("name")
-    .order("id");
-  if (rolesError) throw gameCharacterError(500, "Character appearances could not be loaded");
+  let roles;
+  try {
+    roles = await readAllRows((from, to) =>
+      supabase
+        .from("game_characters")
+        .select(`id, name, igdb_character_id, ${MEDIA_EMBED}`)
+        .eq("character_id", characterId)
+        .order("name")
+        .order("id")
+        .range(from, to),
+    );
+  } catch {
+    throw gameCharacterError(500, "Character appearances could not be loaded");
+  }
 
   const roleIds = roles.map((role) => role.id);
-  const { data: works, error: worksError } =
-    roleIds.length === 0
-      ? { data: [], error: null }
-      : await supabase
-          .from("work")
-          .select(CHARACTER_PAGE_CREDIT_SELECT)
-          .in("game_character_id", roleIds)
-          .order("id");
-  if (worksError) throw gameCharacterError(500, "Character credits could not be loaded");
+  const works = [];
+  try {
+    for (let start = 0; start < roleIds.length; start += ROLE_ID_CHUNK_SIZE) {
+      const chunk = roleIds.slice(start, start + ROLE_ID_CHUNK_SIZE);
+      works.push(
+        ...(await readAllRows((from, to) =>
+          supabase
+            .from("work")
+            .select(CHARACTER_PAGE_CREDIT_SELECT)
+            .in("game_character_id", chunk)
+            .order("id")
+            .range(from, to),
+        )),
+      );
+    }
+  } catch {
+    throw gameCharacterError(500, "Character credits could not be loaded");
+  }
 
   const creditsByRole = new Map<string, CharacterPageCredit[]>();
   for (const work of works) {

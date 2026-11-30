@@ -44,6 +44,10 @@ const nullableReturns = {
   update_work_review_status_controlled: {
     audit_log_id: "string",
   },
+  // Unlinking a role returns NULL as its character.
+  set_game_character_character: {
+    character_id: "string",
+  },
 };
 
 let types = await readFile(filePath, "utf8");

@@ -65,6 +65,7 @@
               id="character-default-name"
               v-model="nameDraft"
               type="text"
+              :disabled="isSaving"
               maxlength="300"
               class="theme-border theme-input mt-2 min-h-11 w-full rounded-lg border px-3 py-2 text-sm theme-text"
             />
@@ -83,6 +84,7 @@
                   :id="`label-${code}`"
                   v-model="labelDrafts[code]"
                   type="text"
+                  :disabled="isSaving"
                   maxlength="300"
                   class="theme-border theme-input mt-1 min-h-11 w-full rounded-lg border px-3 py-2 text-sm theme-text"
                 />

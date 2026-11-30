@@ -303,10 +303,7 @@ async function rejectUnlinkedSameNameCredit(
   if (credits.some((credit) => credit.game_character_id === body.game_character_id)) return;
   const wanted = roleNameKey(body.character_name);
   const twin = credits.find(
-    (credit) =>
-      credit.game_character_id === null &&
-      credit.actor_id === body.actor_id &&
-      roleNameKey(credit.character_name) === wanted,
+    (credit) => credit.game_character_id === null && roleNameKey(credit.character_name) === wanted,
   );
   if (twin) {
     throw createError({

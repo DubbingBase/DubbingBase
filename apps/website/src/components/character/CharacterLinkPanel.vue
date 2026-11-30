@@ -117,8 +117,12 @@ const isChanging = ref(false);
 const isBusy = ref(false);
 const errorMessage = ref("");
 
+// Only the newest search may change what is shown, whether it succeeds or fails.
+let latestSearch = 0;
+
 watch(debouncedQuery, async (text) => {
   const trimmed = text.trim();
+  const search = ++latestSearch;
   searchFailed.value = false;
   if (trimmed.length < 2) {
     results.value = [];
@@ -127,14 +131,15 @@ watch(debouncedQuery, async (text) => {
   }
   try {
     const found = await searchCharacters(trimmed, locale.value);
-    // Ignore an answer for text the editor has since replaced.
-    if (trimmed === debouncedQuery.value.trim()) {
+    if (search === latestSearch) {
       results.value = found;
       searched.value = true;
     }
   } catch {
-    results.value = [];
-    searchFailed.value = true;
+    if (search === latestSearch) {
+      results.value = [];
+      searchFailed.value = true;
+    }
   }
 });
 

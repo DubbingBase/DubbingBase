@@ -11,16 +11,17 @@ export default defineEventHandler(async (event) => {
     throw gameCharacterError(400, "Search text must be 2 to 100 characters");
   }
   const locale = parseLocaleQuery(query.locale);
-  // Strip what PostgREST treats as filter syntax; the match stays a plain substring.
-  const pattern = text.replace(/[,()*%\\:]/g, " ").trim();
-  if (pattern === "") return { characters: [] };
+  // Match the text literally: escape the LIKE wildcards (`\`, `%`, `_`), then quote the value for PostgREST,
+  // where a double-quoted value may contain `,` `(` `)` `:` and only `\` and `"` need another backslash.
+  const likeLiteral = text.replace(/[\\%_]/g, "\\$&");
+  const pattern = `"*${likeLiteral.replace(/[\\"]/g, "\\$&")}*"`;
 
-  const filters = [`name.ilike.*${pattern}*`];
+  const filters = [`name.ilike.${pattern}`];
   if (locale) {
-    filters.push(`localized_names->>${locale}.ilike.*${pattern}*`);
+    filters.push(`localized_names->>${locale}.ilike.${pattern}`);
     const language = locale.split("-")[0];
     if (language && language !== locale) {
-      filters.push(`localized_names->>${language}.ilike.*${pattern}*`);
+      filters.push(`localized_names->>${language}.ilike.${pattern}`);
     }
   }
   const { data, error } = await useSupabaseAdmin(event)

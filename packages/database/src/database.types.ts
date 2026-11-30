@@ -1658,7 +1658,7 @@ export type Database = {
         };
         Returns: {
           audit_log_id: string;
-          character_id: string;
+          character_id: string | null;
           game_character_id: string;
           replayed: boolean;
           updated_at: string;

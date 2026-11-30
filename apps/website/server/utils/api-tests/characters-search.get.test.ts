@@ -64,7 +64,7 @@ describe("GET /api/characters", () => {
     const body = await (await search()).json();
 
     expect(or).toHaveBeenCalledWith(
-      "name.ilike.*Home*,localized_names->>es-ES.ilike.*Home*,localized_names->>es.ilike.*Home*",
+      'name.ilike."*Home*",localized_names->>es-ES.ilike."*Home*",localized_names->>es.ilike."*Home*"',
     );
     expect(body.characters).toEqual([
       {
@@ -76,13 +76,32 @@ describe("GET /api/characters", () => {
     ]);
   });
 
-  it("strips characters that would change the filter syntax", async () => {
+  it("keeps punctuation in the searched name by quoting the filter value", async () => {
     const or = mockDatabase();
-    routeMocks.query = { q: "a,b)(c*d%e" };
+    routeMocks.query = { q: "Mario (Baby), the: one" };
 
     await search();
 
-    expect(or).toHaveBeenCalledWith("name.ilike.*a b  c d e*");
+    expect(or).toHaveBeenCalledWith('name.ilike."*Mario (Baby), the: one*"');
+  });
+
+  it("escapes quotes and backslashes so the value cannot end its quoting", async () => {
+    const or = mockDatabase();
+    routeMocks.query = { q: String.raw`a"b\c` };
+
+    await search();
+
+    // `\` is doubled for LIKE, then every `\` and `"` is escaped again for the PostgREST quoting.
+    expect(or).toHaveBeenCalledWith(String.raw`name.ilike."*a\"b\\\\c*"`);
+  });
+
+  it("matches LIKE wildcards literally", async () => {
+    const or = mockDatabase();
+    routeMocks.query = { q: "100%_sure" };
+
+    await search();
+
+    expect(or).toHaveBeenCalledWith(String.raw`name.ilike."*100\\%\\_sure*"`);
   });
 
   it.each([[undefined], ["a"], ["x".repeat(101)]])("rejects search text %j", async (text) => {

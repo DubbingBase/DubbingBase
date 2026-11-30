@@ -265,6 +265,20 @@ describe("POST /api/link-voice-actor", () => {
       expect(rpc).not.toHaveBeenCalled();
     });
 
+    it("also stops at an unlinked credit that carries a provider actor id", async () => {
+      const { rpc } = createSupabaseMock({
+        existingCredits: [
+          { id: 9, actor_id: 12, character_name: "Rôle libre", game_character_id: null },
+        ],
+      });
+
+      const response = await post(gameBody());
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ data: { work_id: 9 } });
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
     it("ignores unlinked credits with another role name", async () => {
       const { rpc } = createSupabaseMock({
         existingCredits: [

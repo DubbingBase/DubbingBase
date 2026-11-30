@@ -106,6 +106,7 @@ describe("PUT /api/game-characters/[id]/character", () => {
     ["55000", 409],
     ["23505", 409],
     ["23503", 422],
+    ["22008", 422],
     ["XX000", 500],
   ])("maps database error %s to HTTP %i", async (code, status) => {
     mockRpc({ data: null, error: { code } });

@@ -68,6 +68,15 @@ function mockDatabase(options?: { character?: unknown; roles?: unknown[]; works?
       eq: vi.fn(() => chain),
       in: vi.fn(() => chain),
       order: vi.fn(() => chain),
+      // Return the requested slice, as a database page would.
+      range: vi.fn((from: number, to: number) => {
+        const rows = results[table];
+        const page = Array.isArray(rows) ? rows.slice(from, to + 1) : rows;
+        return {
+          then: (resolve: (value: { data: unknown; error: null }) => unknown) =>
+            resolve({ data: page, error: null }),
+        };
+      }),
       maybeSingle: vi.fn(async () => ({ data: results[table], error: null })),
       then: (resolve: (value: { data: unknown; error: null }) => unknown) =>
         resolve({ data: results[table], error: null }),
@@ -150,6 +159,21 @@ describe("GET /api/characters/[id]", () => {
     expect(page.appearances).toEqual([]);
     expect(from).not.toHaveBeenCalledWith("work");
     expect(routeMocks.getGame).not.toHaveBeenCalled();
+  });
+
+  it("reads past the 1000-row page limit instead of dropping roles", async () => {
+    const manyRoles = Array.from({ length: 1001 }, (_, index) => ({
+      id: `role-${String(index).padStart(4, "0")}`,
+      name: `Role ${index}`,
+      igdb_character_id: null,
+      media: arkham,
+    }));
+    mockDatabase({ roles: manyRoles, works: [] });
+
+    const page = await (await get()).json();
+
+    expect(page.appearances).toHaveLength(1);
+    expect(page.appearances[0].roles).toHaveLength(1001);
   });
 
   it("returns 404 for an unknown or malformed id", async () => {
