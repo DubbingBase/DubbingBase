@@ -449,6 +449,9 @@
     "synopsis": "Synopsis",
     "noSynopsis": "Aucun synopsis disponible.",
     "castAndCrew": "Distribution & Équipe",
+    "tabCast": "Distribution",
+    "tabCrew": "Équipe",
+    "tabsLabel": "Distribution et équipe",
     "actor": "Acteur",
     "character": "Personnage",
     "unknownCharacter": "Personnage inconnu",
@@ -1657,7 +1660,13 @@
     "saveNames": "Enregistrer les noms",
     "namesSaved": "Noms enregistrés.",
     "loadError": "Ce personnage n’a pas pu être chargé.",
-    "notFound": "Personnage introuvable."
+    "notFound": "Personnage introuvable.",
+    "statTitles": "Titre | Titres",
+    "statActors": "Comédien de doublage | Comédiens de doublage",
+    "statLanguages": "Langue | Langues",
+    "rolePage": "Page du rôle",
+    "igdbGame": "Jeu sur IGDB",
+    "igdbCharacter": "Personnage sur IGDB"
   },
   "browse": {
     "title": "Explorer : {type}",
@@ -1676,5 +1685,16 @@
     "apply": "Recadrer et utiliser",
     "loadError": "Impossible de charger cette image.",
     "exportError": "Impossible de recadrer l'image. Essayez un autre fichier."
+  },
+  "crewJobs": {
+    "artisticDirection": "Direction artistique",
+    "adaptation": "Adaptation",
+    "recording": "Enregistrement",
+    "editing": "Montage",
+    "mixing": "Mixage",
+    "projectManager": "Chargé de projet",
+    "creativeSupervision": "Supervision créative",
+    "projectManagement": "Gestion de projet",
+    "productionManager": "Chargé de production"
   }
 }

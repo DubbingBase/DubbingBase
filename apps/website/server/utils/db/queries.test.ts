@@ -83,6 +83,15 @@ describe("dubbing project detail queries", () => {
           name: "Studio",
           logo_url: "https://example.com/studio.png",
         },
+        crew: [
+          {
+            id: 70,
+            person_id: 9,
+            job: { name: "Dubbing director" },
+            person: { id: 9, firstname: "Crew", lastname: "Member", profile_picture: null },
+          },
+          { id: 71, job: null, person: null },
+        ],
         works: [
           {
             id: 12,
@@ -129,6 +138,15 @@ describe("dubbing project detail queries", () => {
             name: "Studio",
             logo_url: "https://example.com/studio.png",
           },
+          // Only what the page shows: the id, the job name and the person.
+          crew: [
+            {
+              id: 70,
+              job: { name: "Dubbing director" },
+              person: { id: 9, firstname: "Crew", lastname: "Member", profile_picture: null },
+            },
+            { id: 71, job: null, person: null },
+          ],
           works: [
             {
               id: 12,
@@ -158,6 +176,7 @@ describe("dubbing project detail queries", () => {
     });
     expect(queryMocks.selectedColumns[0]).not.toContain("*");
     expect(queryMocks.selectedColumns[0]).toContain("voice_actor:voice_actors");
+    expect(queryMocks.selectedColumns[0]).toContain("crew:dubbing_project_crew");
     expect(queryMocks.selectedColumns[0]).toContain("studio_data:studios");
     expect(queryMocks.selectedColumns[0]).not.toContain("performance");
     expect(queryMocks.selectedColumns[0]).not.toContain("voice_actor_name");

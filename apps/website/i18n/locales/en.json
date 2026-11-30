@@ -450,6 +450,9 @@
     "synopsis": "Synopsis",
     "noSynopsis": "No synopsis available.",
     "castAndCrew": "Cast & Crew",
+    "tabCast": "Cast",
+    "tabCrew": "Crew",
+    "tabsLabel": "Cast and crew",
     "actor": "Actor",
     "character": "Character",
     "unknownCharacter": "Unknown Character",
@@ -1657,7 +1660,13 @@
     "saveNames": "Save names",
     "namesSaved": "Names saved.",
     "loadError": "This character could not be loaded.",
-    "notFound": "Character not found."
+    "notFound": "Character not found.",
+    "statTitles": "Title | Titles",
+    "statActors": "Voice actor | Voice actors",
+    "statLanguages": "Language | Languages",
+    "rolePage": "Role page",
+    "igdbGame": "IGDB game",
+    "igdbCharacter": "IGDB character"
   },
   "browse": {
     "title": "Browse {type}",
@@ -1676,5 +1685,16 @@
     "apply": "Crop and use",
     "loadError": "This image could not be loaded.",
     "exportError": "The image could not be cropped. Try another file."
+  },
+  "crewJobs": {
+    "artisticDirection": "Artistic direction",
+    "adaptation": "Adaptation",
+    "recording": "Recording",
+    "editing": "Editing",
+    "mixing": "Mixing",
+    "projectManager": "Project manager",
+    "creativeSupervision": "Creative supervision",
+    "projectManagement": "Project management",
+    "productionManager": "Production manager"
   }
 }

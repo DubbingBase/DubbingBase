@@ -125,6 +125,23 @@ const MEDIA_PAGE_DUBBING_PROJECTS_SELECT = `id,
     voice_actor:voice_actors(id, firstname, lastname, profile_picture, voice_actor_name)
   )`;
 
+// The dubbing crew shown next to the cast on the media pages (dubbing director, adaptation, mixing...).
+const PAGE_CREW_SELECT = `crew:dubbing_project_crew(
+    id,
+    job:jobs(name),
+    person:voice_actors(id, firstname, lastname, profile_picture)
+  )`;
+
+function pageCrew<
+  Member extends { id: number; job?: { name: string } | null; person?: unknown | null },
+>(crew: readonly Member[] | null | undefined) {
+  return (crew ?? []).map((member) => ({
+    id: member.id,
+    job: member.job ?? null,
+    person: member.person ?? null,
+  }));
+}
+
 const MEDIA_DETAIL_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
   studio_data:studios(id, name, logo_url),
@@ -135,7 +152,8 @@ const MEDIA_DETAIL_PAGE_DUBBING_PROJECTS_SELECT = `id,
     note,
     reviewed_status,
     voice_actor:voice_actors(id, firstname, lastname, profile_picture)
-  )`;
+  ),
+  ${PAGE_CREW_SELECT}`;
 
 export async function getDubbingProjectsForMediaEndpoint(
   contentId: number,
@@ -225,6 +243,7 @@ export async function getMediaPageDubbingProjectData(contentId: number, contentT
     id: project.id,
     language: project.language,
     studio_data: project.studio_data ?? null,
+    crew: pageCrew(project.crew),
     works: (project.works || []).map((work) => {
       const voiceActorId = work.voice_actor?.id ?? null;
       if (voiceActorId !== null && !voiceActorsById.has(voiceActorId) && work.voice_actor) {
@@ -428,7 +447,8 @@ const GAME_PAGE_DUBBING_PROJECTS_SELECT = `id,
     note,
     highlight,
     voice_actor:voice_actors(id, firstname, lastname, profile_picture)
-  )`;
+  ),
+  ${PAGE_CREW_SELECT}`;
 
 export async function getGamePageDubbingProjects(contentId: number) {
   if (!(await isKnownMedia("video_game", contentId))) return [];
@@ -450,7 +470,7 @@ export async function getGamePageDubbingProjects(contentId: number) {
       voice_actor: work.voice_actor ?? null,
     })),
     studio_data: project.studio_data ?? null,
-    crew: [],
+    crew: pageCrew(project.crew),
   }));
 }
 

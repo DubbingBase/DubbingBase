@@ -1,4 +1,8 @@
-import type { DubbingProjectStudio, DubbingProjectVoiceActor } from "./index";
+import type {
+  DubbingProjectCrewMember,
+  DubbingProjectStudio,
+  DubbingProjectVoiceActor,
+} from "./index";
 
 export type MediaDetailVoiceActor = DubbingProjectVoiceActor & Record<string, unknown>;
 
@@ -20,7 +24,7 @@ export interface MediaDetailDubbingProject extends Record<string, unknown> {
   language?: string | null;
   studio_data?: MediaDetailStudio | null;
   works?: MediaDetailWork[];
-  crew?: unknown[];
+  crew?: DubbingProjectCrewMember[];
 }
 
 export interface MediaDetailCastMember extends Record<string, unknown> {

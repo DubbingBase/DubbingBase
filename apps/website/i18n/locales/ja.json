@@ -450,6 +450,9 @@
     "synopsis": "あらすじ",
     "noSynopsis": "あらすじはありません。",
     "castAndCrew": "キャスト＆スタッフ",
+    "tabCast": "キャスト",
+    "tabCrew": "スタッフ",
+    "tabsLabel": "キャストとスタッフ",
     "actor": "俳優",
     "character": "キャラクター",
     "unknownCharacter": "不明なキャラクター",
@@ -1657,7 +1660,13 @@
     "saveNames": "名前を保存",
     "namesSaved": "名前を保存しました。",
     "loadError": "このキャラクターを読み込めませんでした。",
-    "notFound": "キャラクターが見つかりません。"
+    "notFound": "キャラクターが見つかりません。",
+    "statTitles": "作品",
+    "statActors": "声優",
+    "statLanguages": "言語",
+    "rolePage": "役の詳細",
+    "igdbGame": "IGDBのゲーム",
+    "igdbCharacter": "IGDBのキャラクター"
   },
   "browse": {
     "title": "{type}を探す",
@@ -1676,5 +1685,16 @@
     "apply": "切り抜いて使用",
     "loadError": "この画像を読み込めませんでした。",
     "exportError": "画像を切り抜けませんでした。別のファイルをお試しください。"
+  },
+  "crewJobs": {
+    "artisticDirection": "演出",
+    "adaptation": "脚色",
+    "recording": "録音",
+    "editing": "編集",
+    "mixing": "ミキシング",
+    "projectManager": "プロジェクト担当",
+    "creativeSupervision": "クリエイティブ監修",
+    "projectManagement": "プロジェクト管理",
+    "productionManager": "制作担当"
   }
 }

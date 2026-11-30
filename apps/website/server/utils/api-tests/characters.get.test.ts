@@ -41,9 +41,21 @@ const character = {
 const arkham = { id: 1, kind: "video_game", content_id: 1001 };
 const knight = { id: 2, kind: "video_game", content_id: 1002 };
 const roles = [
-  { id: "r-young", name: "Young Bruce", igdb_character_id: 7, media: arkham },
-  { id: "r-bruce", name: "Bruce Wayne", igdb_character_id: null, media: arkham },
-  { id: "r-empty", name: "Bruce", igdb_character_id: null, media: knight },
+  {
+    id: "r-young",
+    name: "Young Bruce",
+    igdb_character_id: 7,
+    wikidata_qid: "Q42",
+    media: arkham,
+  },
+  {
+    id: "r-bruce",
+    name: "Bruce Wayne",
+    igdb_character_id: null,
+    wikidata_qid: null,
+    media: arkham,
+  },
+  { id: "r-empty", name: "Bruce", igdb_character_id: null, wikidata_qid: null, media: knight },
 ];
 const works = [
   {
@@ -51,8 +63,9 @@ const works = [
     game_character_id: "r-bruce",
     performance: "dialogues",
     note: null,
-    voice_actor: { id: 5, firstname: "Voice", lastname: "Actor" },
-    project: { id: 3, language: "fr-FR", studio_data: { id: 9, name: "Studio" } },
+    reviewed_status: "accepted",
+    voice_actor: { id: 5, firstname: "Voice", lastname: "Actor", profile_picture: "actor.webp" },
+    project: { id: 3, language: "fr-FR", studio_data: { id: 9, name: "Studio", logo_url: null } },
   },
 ];
 
@@ -100,9 +113,24 @@ beforeEach(() => {
   vi.clearAllMocks();
   routeMocks.id = character.id;
   routeMocks.query = {};
-  routeMocks.getGame.mockImplementation(async (id: number) => ({ id, name: `Game ${id}` }));
+  routeMocks.getGame.mockImplementation(async (id: number) => ({
+    id,
+    name: `Game ${id}`,
+    slug: `game-${id}`,
+    first_release_date: 1_441_065_600,
+    cover: { image_id: `cover-${id}` },
+    screenshots: [{ image_id: `shot-${id}` }],
+    platforms: [{ id: 1, name: "PC" }],
+  }));
   routeMocks.getGameCharacters.mockResolvedValue([
-    { id: 7, name: "Young Bruce", mug_shot: { image_id: "portrait" } },
+    {
+      id: 7,
+      name: "Young Bruce",
+      url: "https://www.igdb.com/characters/young-bruce",
+      description: "A boy.",
+      species: { id: 1, name: "Human" },
+      mug_shot: { image_id: "portrait" },
+    },
   ]);
 });
 
@@ -121,10 +149,40 @@ describe("GET /api/characters/[id]", () => {
       expect.objectContaining({ id: "r-empty", credits: [] }),
     ]);
     expect(page.appearances[0].roles[1].credits).toEqual([
-      expect.objectContaining({ id: 11, language: "fr-FR", studio: "Studio" }),
+      expect.objectContaining({
+        id: 11,
+        language: "fr-FR",
+        studio: { id: 9, name: "Studio", logoUrl: null },
+        reviewedStatus: "accepted",
+        voiceActor: { id: 5, firstname: "Voice", lastname: "Actor", profilePicture: "actor.webp" },
+      }),
     ]);
+    expect(page.appearances[0].game).toEqual({
+      slug: "game-1001",
+      cover: "cover-1001",
+      backdrop: "shot-1001",
+      releaseYear: 2015,
+      platforms: ["PC"],
+    });
+    expect(page.appearances[0].roles[0]).toMatchObject({
+      wikidataQid: "Q42",
+      igdbUrl: "https://www.igdb.com/characters/young-bruce",
+      species: "Human",
+    });
+    expect(page).toMatchObject({ backdrop: "shot-1001", description: "A boy.", species: "Human" });
     expect(page.appearances[0].title).toBe("Game 1001");
     expect(page.image).toBe("portrait");
+  });
+
+  it("only links to IGDB's own site", async () => {
+    mockDatabase();
+    routeMocks.getGameCharacters.mockResolvedValue([
+      { id: 7, name: "Young Bruce", url: "https://evil.example/x" },
+    ]);
+
+    const page = await (await get()).json();
+
+    expect(page.appearances[0].roles[0].igdbUrl).toBeNull();
   });
 
   it("resolves the label for the requested locale and keeps the default name", async () => {
@@ -166,6 +224,7 @@ describe("GET /api/characters/[id]", () => {
       id: `role-${String(index).padStart(4, "0")}`,
       name: `Role ${index}`,
       igdb_character_id: null,
+      wikidata_qid: null,
       media: arkham,
     }));
     mockDatabase({ roles: manyRoles, works: [] });

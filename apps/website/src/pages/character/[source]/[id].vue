@@ -212,6 +212,7 @@ import DetailsActionBar from "../../../components/layout/details/DetailsActionBa
 import DetailsShareButton from "../../../components/layout/details/DetailsShareButton.vue";
 import DetailsPage from "../../../components/layout/details/DetailsPage.vue";
 import PersonSkeleton from "../../../components/PersonSkeleton.vue";
+import { useClientUser } from "~/composables/useClientUser";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
 
@@ -237,6 +238,30 @@ const {
       ? { mediaType: route.query.mediaType, mediaId: route.query.mediaId }
       : { locale: locale.value },
 });
+
+// Game roles are an editing surface: visitors get the global character page (or the game when the
+// role is not linked yet). Admins open a role with `?manage=1`, which the global page links to.
+// The server redirects everyone without it, so the cached HTML never shows a role to visitors.
+const { isAdmin } = useClientUser();
+const managesRole = computed(() => route.query.manage === "1");
+function visitorDestination(): string | null {
+  const value = character.value;
+  if (value?.source !== "game") return null;
+  if (value.globalCharacter) return localePath(`/characters/${value.globalCharacter.id}`);
+  return value.gameId ? localePath(`/game/${value.gameId}`) : null;
+}
+if (!managesRole.value) {
+  const destination = visitorDestination();
+  if (destination) await navigateTo(destination, { replace: true });
+}
+onMounted(() => {
+  // The signed-in user is only known on the client, so `?manage=1` is checked here.
+  if (managesRole.value && !isAdmin.value) {
+    const destination = visitorDestination();
+    if (destination) void navigateTo(destination, { replace: true });
+  }
+});
+
 type CharacterAppearance = NonNullable<typeof character.value>["appearances"][number];
 const appearances = computed<readonly CharacterAppearance[]>(
   () => character.value?.appearances ?? [],

@@ -4,13 +4,15 @@ import { useSupabaseAdmin } from "./db/client";
 // `igdb_game_id` is the IGDB id of the character's game (the database stores the game's `media_id`).
 type LocalGameCharacter = Pick<
   Tables<"game_characters">,
-  "id" | "name" | "igdb_character_id" | "wikidata_qid" | "updated_at"
+  "id" | "name" | "igdb_character_id" | "wikidata_qid" | "updated_at" | "character_id"
 > & { igdb_game_id: number };
 
 export interface ResolvedGameCharacter extends Omit<IgdbCharacter, "id"> {
   id: number | null;
   stable_id: string;
   game_character_id: string | null;
+  /** The DubbingBase character this role is linked to, when an editor linked it. */
+  character_id: string | null;
   igdb_character_id: number | null;
   wikidata_qid: string | null;
   identity_source: "igdb" | "local";
@@ -55,6 +57,7 @@ export function mergeGameCharacters(
       games: linkedCharacter?.games ?? [local.igdb_game_id],
       stable_id: `game_character:${local.id}`,
       game_character_id: local.id,
+      character_id: local.character_id,
       igdb_character_id: local.igdb_character_id,
       wikidata_qid: local.wikidata_qid,
       identity_source: "local",
@@ -70,6 +73,7 @@ export function mergeGameCharacters(
       ...character,
       stable_id: `igdb_character:${character.id}`,
       game_character_id: null,
+      character_id: null,
       igdb_character_id: character.id,
       wikidata_qid: null,
       identity_source: "igdb",
@@ -108,7 +112,7 @@ export async function loadGameCharacterCatalog(
     const { data, error } = await useSupabaseAdmin(event)
       .from("game_characters")
       .select(
-        "id, name, igdb_character_id, wikidata_qid, updated_at, media:media_id!inner(content_id)",
+        "id, name, igdb_character_id, wikidata_qid, updated_at, character_id, media:media_id!inner(content_id)",
       )
       .eq("media.kind", "video_game")
       .eq("media.content_id", gameId)

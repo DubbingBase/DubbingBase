@@ -16,6 +16,7 @@ const localCharacter = {
   name: "Local spelling",
   igdb_character_id: 7,
   wikidata_qid: "Q123",
+  character_id: "99999999-9999-4999-8999-999999999999",
 };
 
 describe("mergeGameCharacters", () => {
@@ -43,7 +44,11 @@ describe("mergeGameCharacters", () => {
       name: "Provider spelling",
       local_name: "Local spelling",
       wikidata_qid: "Q123",
+      character_id: "99999999-9999-4999-8999-999999999999",
       stable_id: `game_character:${localCharacter.id}`,
+    });
+    expect(result.find((character) => character.stable_id === "igdb_character:8")).toMatchObject({
+      character_id: null,
     });
     expect(result.map((character) => character.stable_id)).toContain("igdb_character:8");
     expect(result.map((character) => character.stable_id)).toContain(

@@ -84,18 +84,39 @@ export async function findCharacters(
 export interface CharacterPageCredit {
   id: number;
   language: string | null;
-  studio: string | null;
-  voiceActor: { id: number; firstname: string | null; lastname: string | null } | null;
+  studio: { id: number; name: string | null; logoUrl: string | null } | null;
+  voiceActor: {
+    id: number;
+    firstname: string | null;
+    lastname: string | null;
+    profilePicture: string | null;
+  } | null;
   performance: string | null;
   note: string | null;
+  reviewedStatus: string | null;
 }
 
 export interface CharacterPageRole {
   id: string;
   name: string;
   igdbCharacterId: number | null;
+  wikidataQid: string | null;
   image: string | null;
+  /** IGDB's public page for the character, when the role is matched to an IGDB character. */
+  igdbUrl: string | null;
+  description: string | null;
+  species: string | null;
   credits: CharacterPageCredit[];
+}
+
+/** Optional IGDB details of a game: DubbingBase never needs them to list an appearance. */
+export interface CharacterPageGame {
+  slug: string | null;
+  /** IGDB image ids; the page picks the rendition. */
+  cover: string | null;
+  backdrop: string | null;
+  releaseYear: number | null;
+  platforms: string[];
 }
 
 export interface CharacterPageAppearance {
@@ -103,6 +124,7 @@ export interface CharacterPageAppearance {
   contentType: "video_game";
   contentId: number;
   title: string | null;
+  game: CharacterPageGame | null;
   roles: CharacterPageRole[];
 }
 
@@ -113,6 +135,10 @@ export interface CharacterPage {
   localizedNames: CharacterLabels;
   updatedAt: string;
   image: string | null;
+  /** A landscape image of the first appearance that has one, for the page banner. */
+  backdrop: string | null;
+  description: string | null;
+  species: string | null;
   appearances: CharacterPageAppearance[];
 }
 
@@ -138,12 +164,26 @@ async function readAllRows<Row>(
 }
 
 const CHARACTER_PAGE_CREDIT_SELECT = `id, game_character_id, performance, note,
-  voice_actor:voice_actors(id, firstname, lastname),
-  project:dubbing_projects(id, language, studio_data:studios(id, name))`;
+  reviewed_status,
+  voice_actor:voice_actors(id, firstname, lastname, profile_picture),
+  project:dubbing_projects(id, language, studio_data:studios(id, name, logo_url))`;
+
+interface ProviderCharacterDetails {
+  image: string | null;
+  url: string | null;
+  description: string | null;
+  species: string | null;
+}
 
 interface ProviderGameDetails {
   title: string | null;
-  images: Map<number, string>;
+  game: CharacterPageGame | null;
+  characters: Map<number, ProviderCharacterDetails>;
+}
+
+// Only link to IGDB's own site, whatever a provider response contains.
+function igdbPageUrl(value: string | undefined): string | null {
+  return value?.startsWith("https://www.igdb.com/") ? value : null;
 }
 
 /**
@@ -163,18 +203,35 @@ async function loadProviderDetails(
           igdb.getGame(contentId, true),
           igdbCharacterIds.length > 0 ? igdb.getGameCharacters(contentId) : Promise.resolve([]),
         ]);
-        const images = new Map<number, string>();
+        const providerCharacters = new Map<number, ProviderCharacterDetails>();
         if (characters.status === "fulfilled") {
           for (const character of characters.value) {
-            const imageId = character.mug_shot?.image_id;
-            if (igdbCharacterIds.includes(character.id) && imageId) {
-              images.set(character.id, imageId);
-            }
+            if (!igdbCharacterIds.includes(character.id)) continue;
+            providerCharacters.set(character.id, {
+              image: character.mug_shot?.image_id ?? null,
+              url: igdbPageUrl(character.url),
+              description: character.description?.trim() || null,
+              species: character.species?.name ?? null,
+            });
           }
         }
+        const igdbGame = game.status === "fulfilled" ? game.value : null;
+        const screenshot = igdbGame?.screenshots?.[0]?.image_id;
+        const artwork = igdbGame?.artworks?.[0]?.image_id;
         details.set(contentId, {
-          title: game.status === "fulfilled" ? (game.value?.name ?? null) : null,
-          images,
+          title: igdbGame?.name ?? null,
+          game: igdbGame
+            ? {
+                slug: igdbGame.slug ?? null,
+                cover: igdbGame.cover?.image_id ?? null,
+                backdrop: screenshot ?? artwork ?? null,
+                releaseYear: igdbGame.first_release_date
+                  ? new Date(igdbGame.first_release_date * 1000).getUTCFullYear()
+                  : null,
+                platforms: igdbGame.platforms?.map((platform) => platform.name) ?? [],
+              }
+            : null,
+          characters: providerCharacters,
         });
         if (game.status === "rejected" || characters.status === "rejected") {
           console.error("Failed to load IGDB details for a character page", { contentId });
@@ -209,7 +266,7 @@ export async function loadCharacterPage(
     roles = await readAllRows((from, to) =>
       supabase
         .from("game_characters")
-        .select(`id, name, igdb_character_id, ${MEDIA_EMBED}`)
+        .select(`id, name, igdb_character_id, wikidata_qid, ${MEDIA_EMBED}`)
         .eq("character_id", characterId)
         .order("name")
         .order("id")
@@ -246,10 +303,24 @@ export async function loadCharacterPage(
     credits.push({
       id: work.id,
       language: work.project?.language ?? null,
-      studio: work.project?.studio_data?.name ?? null,
-      voiceActor: work.voice_actor ?? null,
+      studio: work.project?.studio_data
+        ? {
+            id: work.project.studio_data.id,
+            name: work.project.studio_data.name,
+            logoUrl: work.project.studio_data.logo_url,
+          }
+        : null,
+      voiceActor: work.voice_actor
+        ? {
+            id: work.voice_actor.id,
+            firstname: work.voice_actor.firstname,
+            lastname: work.voice_actor.lastname,
+            profilePicture: work.voice_actor.profile_picture,
+          }
+        : null,
       performance: work.performance,
       note: work.note,
+      reviewedStatus: work.reviewed_status,
     });
     creditsByRole.set(work.game_character_id, credits);
   }
@@ -286,16 +357,24 @@ export async function loadCharacterPage(
         contentType: "video_game" as const,
         contentId: game.contentId,
         title: details?.title ?? null,
-        roles: game.roles.map((role) => ({
-          id: role.id,
-          name: role.name,
-          igdbCharacterId: role.igdb_character_id,
-          image:
+        game: details?.game ?? null,
+        roles: game.roles.map((role) => {
+          const igdbCharacter =
             role.igdb_character_id === null
-              ? null
-              : (details?.images.get(role.igdb_character_id) ?? null),
-          credits: creditsByRole.get(role.id) ?? [],
-        })),
+              ? undefined
+              : details?.characters.get(role.igdb_character_id);
+          return {
+            id: role.id,
+            name: role.name,
+            igdbCharacterId: role.igdb_character_id,
+            wikidataQid: role.wikidata_qid,
+            image: igdbCharacter?.image ?? null,
+            igdbUrl: igdbCharacter?.url ?? null,
+            description: igdbCharacter?.description ?? null,
+            species: igdbCharacter?.species ?? null,
+            credits: creditsByRole.get(role.id) ?? [],
+          };
+        }),
       };
     },
   );
@@ -313,6 +392,14 @@ export async function loadCharacterPage(
     image:
       appearances.flatMap((appearance) => appearance.roles).find((role) => role.image !== null)
         ?.image ?? null,
+    backdrop: appearances.find((appearance) => appearance.game?.backdrop)?.game?.backdrop ?? null,
+    description:
+      appearances
+        .flatMap((appearance) => appearance.roles)
+        .find((role) => role.description !== null)?.description ?? null,
+    species:
+      appearances.flatMap((appearance) => appearance.roles).find((role) => role.species !== null)
+        ?.species ?? null,
     appearances,
   };
 }

@@ -1,54 +1,32 @@
 <template>
   <div>
-    <PersonSkeleton v-if="pending && !character" />
-    <DetailsPage v-else-if="character">
-      <header class="theme-surface-muted border-b theme-border-subtle theme-border">
-        <div
-          class="mx-auto flex max-w-7xl items-center gap-5 px-4 py-6 sm:px-6 md:gap-8 md:px-8 md:py-10"
-        >
-          <div
-            class="h-28 w-20 shrink-0 overflow-hidden rounded-xl border theme-border-subtle theme-border theme-input shadow-sm sm:h-36 sm:w-24 md:h-44 md:w-32"
-          >
-            <NuxtImg
-              v-if="character.image"
-              :src="mediaImage(character.image, { igdbSize: '1080p' })"
-              :alt="character.name"
-              class="h-full w-full object-cover"
-              format="webp"
-            />
-            <div
-              v-else
-              class="flex h-full w-full items-center justify-center theme-text-muted text-4xl font-bold uppercase"
-            >
-              {{ character.name[0] }}
-            </div>
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="mb-2 text-xs font-semibold uppercase tracking-wider theme-text-muted">
-              {{ $t("characterIdentity.pageLabel") }}
-            </div>
-            <h1
-              class="break-words text-3xl font-bold leading-tight theme-text sm:text-4xl md:text-5xl"
-            >
-              {{ character.name }}
-            </h1>
-            <p
-              v-if="character.name !== character.defaultName"
-              class="mt-2 text-sm theme-text-muted"
-            >
-              {{ $t("characterIdentity.alsoKnownAs", { name: character.defaultName }) }}
-            </p>
-          </div>
-        </div>
-      </header>
+    <MediaSkeleton v-if="pending && !character" />
+    <MediaDetailsLayout
+      v-else-if="character"
+      :title="character.name"
+      :backdrop-url="heroBackdrop"
+      :poster-url="heroImage"
+    >
+      <template #metadata>
+        <DetailsMetaChip variant="tag">{{ $t("characterIdentity.pageLabel") }}</DetailsMetaChip>
+        <DetailsMetaChip v-if="character.species" variant="tag">
+          {{ character.species }}
+        </DetailsMetaChip>
+        <DetailsMetaChip>
+          {{ appearances.length }} {{ $t("characterIdentity.statTitles", appearances.length) }}
+        </DetailsMetaChip>
+        <DetailsMetaChip v-if="actorCount > 0">
+          {{ actorCount }} {{ $t("characterIdentity.statActors", actorCount) }}
+        </DetailsMetaChip>
+        <DetailsMetaChip v-for="language in languages" :key="language" variant="secondary">
+          {{ getDisplayLanguage(language) }}
+        </DetailsMetaChip>
+        <DetailsMetaChip v-if="character.name !== character.defaultName" variant="secondary">
+          {{ $t("characterIdentity.alsoKnownAs", { name: character.defaultName }) }}
+        </DetailsMetaChip>
+      </template>
 
-      <DetailsActionBar>
-        <template #right>
-          <DetailsShareButton :title="character.name" />
-        </template>
-      </DetailsActionBar>
-
-      <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 md:px-8 md:py-10">
+      <template #content>
         <form
           v-if="isAdmin"
           class="theme-border theme-surface-muted mb-8 max-w-2xl space-y-4 rounded-xl border p-4 sm:p-5"
@@ -108,77 +86,176 @@
           </div>
         </form>
 
+        <DetailsSynopsis v-if="character.description" :text="character.description" />
+
         <section>
-          <div class="mb-5 flex items-baseline justify-between gap-3">
-            <h2 class="text-2xl font-bold theme-text">{{ $t("characterIdentity.appearances") }}</h2>
-            <span class="text-sm theme-text-muted">{{ character.appearances.length }}</span>
+          <div class="mb-6 flex items-center gap-3">
+            <h2 class="theme-text text-2xl font-bold">
+              {{ $t("characterIdentity.appearances") }}
+            </h2>
+            <AppChip size="md">{{ appearances.length }}</AppChip>
           </div>
-          <DetailsEmptyState v-if="character.appearances.length === 0">
+          <DetailsEmptyState v-if="appearances.length === 0">
             {{ $t("characterIdentity.noAppearances") }}
           </DetailsEmptyState>
           <PaginatedResponsiveGrid
             v-else
             :items="appearances"
             :item-key="(appearance) => appearance.mediaId"
-            grid-class="grid gap-4"
+            grid-class="grid gap-6"
           >
             <template #default="{ item: appearance }">
               <article
-                class="grid gap-4 rounded-xl border theme-border theme-input p-4 sm:p-5 md:grid-cols-[minmax(12rem,0.8fr)_minmax(0,1.2fr)] md:gap-6"
+                class="theme-surface-overlay theme-border-subtle theme-border overflow-hidden rounded-2xl border shadow-md"
               >
-                <NuxtLink
-                  :to="localePath(`/game/${appearance.contentId}`)"
-                  class="min-w-0 break-words font-semibold theme-text hover:underline"
-                >
-                  {{
-                    appearance.title ??
-                    $t("characterIdentity.gameFallback", { id: appearance.contentId })
-                  }}
-                </NuxtLink>
-                <ul class="min-w-0 space-y-4 md:border-l md:theme-border-subtle md:pl-6">
-                  <li v-for="role in appearance.roles" :key="role.id">
-                    <NuxtLink
-                      :to="localePath(`/character/game/${role.id}`)"
-                      class="text-sm font-medium theme-primary-text hover:underline"
+                <div class="flex gap-4 p-4 sm:gap-5 sm:p-5">
+                  <NuxtLink
+                    :to="localePath(`/game/${appearance.contentId}`)"
+                    class="theme-surface-muted theme-border-subtle theme-border relative block h-28 w-20 shrink-0 overflow-hidden rounded-lg border shadow-md sm:h-36 sm:w-28"
+                    :aria-label="appearance.title ?? undefined"
+                  >
+                    <NuxtImg
+                      v-if="appearance.game?.cover"
+                      :src="gameCover(appearance.game.cover) ?? undefined"
+                      :alt="appearance.title ?? ''"
+                      class="h-full w-full object-cover"
+                      format="webp"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <span
+                      v-else
+                      class="theme-text-muted flex h-full w-full items-center justify-center text-3xl font-bold uppercase"
+                      aria-hidden="true"
                     >
-                      {{ $t("characterIdentity.creditedAs", { name: role.name }) }}
+                      {{ (appearance.title ?? "?")[0] }}
+                    </span>
+                  </NuxtLink>
+                  <div class="min-w-0 flex-1">
+                    <NuxtLink
+                      :to="localePath(`/game/${appearance.contentId}`)"
+                      class="theme-text theme-hover-primary-text block break-words text-lg font-bold transition-colors sm:text-xl"
+                    >
+                      {{
+                        appearance.title ??
+                        $t("characterIdentity.gameFallback", { id: appearance.contentId })
+                      }}
                     </NuxtLink>
-                    <p v-if="role.credits.length === 0" class="mt-1 text-sm theme-text-muted">
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                      <AppChip v-if="appearance.game?.releaseYear" size="md">
+                        {{ appearance.game.releaseYear }}
+                      </AppChip>
+                      <AppChip
+                        v-for="platform in appearance.game?.platforms.slice(0, 4) ?? []"
+                        :key="platform"
+                        size="md"
+                      >
+                        {{ platform }}
+                      </AppChip>
+                    </div>
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                      <AppChip
+                        v-if="appearance.game?.slug"
+                        :href="`https://www.igdb.com/games/${appearance.game.slug}`"
+                        size="md"
+                      >
+                        {{ $t("characterIdentity.igdbGame") }}
+                      </AppChip>
+                      <template v-for="role in appearance.roles" :key="role.id">
+                        <CharacterRoleLinks v-if="!showsRoleLabel(appearance, role)" :role="role" />
+                      </template>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="theme-border-subtle space-y-5 border-t p-4 sm:p-5">
+                  <div v-for="role in appearance.roles" :key="role.id">
+                    <div
+                      v-if="showsRoleLabel(appearance, role)"
+                      class="mb-3 flex flex-wrap items-center gap-2"
+                    >
+                      <AppChip tone="info" size="md">
+                        {{ $t("characterIdentity.creditedAs", { name: role.name }) }}
+                      </AppChip>
+                      <CharacterRoleLinks :role="role" />
+                    </div>
+                    <p v-if="role.credits.length === 0" class="theme-text-muted text-sm">
                       {{ $t("characterIdentity.noCredits") }}
                     </p>
-                    <ul v-else class="mt-2 space-y-3">
+                    <ul v-else class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                       <li
                         v-for="credit in role.credits"
                         :key="credit.id"
-                        class="border-t theme-border-subtle pt-3"
+                        class="theme-surface-overlay theme-border-subtle theme-border flex min-w-0 items-center gap-4 rounded-2xl border p-4 shadow-md"
                       >
-                        <div class="text-sm theme-text-muted">
-                          {{ credit.language }}
-                          <span v-if="credit.studio"> · {{ credit.studio }}</span>
-                        </div>
                         <NuxtLink
                           v-if="credit.voiceActor"
                           :to="localePath(`/voice-actor/${credit.voiceActor.id}`)"
-                          class="mt-1 inline-block text-sm theme-primary-text hover:underline"
+                          class="theme-surface-muted theme-border-subtle theme-border flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border"
+                          :aria-label="actorName(credit.voiceActor)"
                         >
-                          {{ credit.voiceActor.firstname }} {{ credit.voiceActor.lastname }}
+                          <img
+                            v-if="credit.voiceActor.profilePicture"
+                            :src="
+                              mediaImage(credit.voiceActor.profilePicture, {
+                                storageBucket: 'voice_actor_profile_pictures',
+                              })
+                            "
+                            :alt="actorName(credit.voiceActor)"
+                            class="h-full w-full object-cover"
+                            loading="lazy"
+                            decoding="async"
+                          />
+                          <span v-else class="theme-text-muted text-sm font-bold">
+                            {{ actorInitials(credit.voiceActor) }}
+                          </span>
                         </NuxtLink>
-                        <p v-if="credit.performance" class="mt-1 text-sm theme-text">
-                          {{ credit.performance }}
-                        </p>
-                        <p v-if="credit.note" class="mt-1 text-sm theme-text-muted">
-                          {{ credit.note }}
-                        </p>
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center gap-1.5">
+                            <NuxtLink
+                              v-if="credit.voiceActor"
+                              :to="localePath(`/voice-actor/${credit.voiceActor.id}`)"
+                              class="theme-text theme-hover-primary-text block truncate text-sm font-bold transition-colors"
+                            >
+                              {{ actorName(credit.voiceActor) }}
+                            </NuxtLink>
+                            <CreditStatusBadge :status="credit.reviewedStatus" />
+                          </div>
+                          <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <AppChip v-if="credit.language" size="xs">
+                              {{ getDisplayLanguage(credit.language) }}
+                            </AppChip>
+                            <NuxtLink
+                              v-if="credit.studio"
+                              :to="localePath(`/studio/${credit.studio.id}`)"
+                              class="theme-text-muted theme-hover-primary-text truncate text-xs transition-colors"
+                            >
+                              {{ credit.studio.name }}
+                            </NuxtLink>
+                          </div>
+                          <span
+                            v-if="credit.performance"
+                            class="theme-text-muted mt-1 block truncate text-xs"
+                          >
+                            {{ credit.performance }}
+                          </span>
+                          <span
+                            v-if="credit.note"
+                            class="theme-text-muted mt-1 block truncate text-xs"
+                          >
+                            {{ credit.note }}
+                          </span>
+                        </div>
                       </li>
                     </ul>
-                  </li>
-                </ul>
+                  </div>
+                </div>
               </article>
             </template>
           </PaginatedResponsiveGrid>
         </section>
-      </div>
-    </DetailsPage>
+      </template>
+    </MediaDetailsLayout>
     <div v-else class="py-20 text-center theme-text-muted" role="status">
       <span v-if="error && error.statusCode !== 404">{{ $t("characterIdentity.loadError") }}</span>
       <span v-else>{{ $t("characterIdentity.notFound") }}</span>
@@ -188,13 +265,17 @@
 
 <script setup lang="ts">
 import { SUPPORTED_LOCALES } from "@app/shared-logic";
-import DetailsActionBar from "../../components/layout/details/DetailsActionBar.vue";
+import AppChip from "../../components/AppChip.vue";
+import CharacterRoleLinks from "../../components/character/CharacterRoleLinks.vue";
+import CreditStatusBadge from "../../components/CreditStatusBadge.vue";
+import MediaSkeleton from "../../components/MediaSkeleton.vue";
+import MediaDetailsLayout from "../../components/layout/MediaDetailsLayout.vue";
+import DetailsMetaChip from "../../components/layout/details/DetailsMetaChip.vue";
+import DetailsSynopsis from "../../components/layout/details/DetailsSynopsis.vue";
 import DetailsEmptyState from "../../components/layout/details/DetailsEmptyState.vue";
-import DetailsPage from "../../components/layout/details/DetailsPage.vue";
-import DetailsShareButton from "../../components/layout/details/DetailsShareButton.vue";
-import PersonSkeleton from "../../components/PersonSkeleton.vue";
 import { useCharacterIdentity } from "~/composables/useCharacterIdentity";
 import { useClientUser } from "~/composables/useClientUser";
+import { useDubbingLanguageLabel } from "~/composables/useDubbingLanguageLabel";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
 import { getDubbingProjectSaveErrorMessage } from "~/utils/dubbing-project-save";
@@ -228,6 +309,53 @@ const appearances = computed<readonly CharacterAppearance[]>(
 );
 
 useHead({ title: () => character.value?.name ?? "" });
+
+const getDisplayLanguage = useDubbingLanguageLabel();
+
+const heroImage = computed(() =>
+  character.value?.image ? mediaImage(character.value.image, { igdbSize: "1080p" }) : null,
+);
+const heroBackdrop = computed(() =>
+  character.value?.backdrop
+    ? mediaImage(character.value.backdrop, { igdbSize: "screenshot_huge" })
+    : null,
+);
+
+const credits = computed(() =>
+  appearances.value.flatMap((appearance) => appearance.roles.flatMap((role) => role.credits)),
+);
+const actorCount = computed(
+  () =>
+    new Set(credits.value.flatMap((credit) => (credit.voiceActor ? [credit.voiceActor.id] : [])))
+      .size,
+);
+const languages = computed(() => [
+  ...new Set(credits.value.flatMap((credit) => (credit.language ? [credit.language] : []))),
+]);
+
+function gameCover(imageId: string | null) {
+  return imageId ? mediaImage(imageId, { igdbSize: "cover_big" }) : null;
+}
+
+function actorName(actor: { firstname: string | null; lastname: string | null }): string {
+  return [actor.firstname, actor.lastname].filter(Boolean).join(" ");
+}
+
+function actorInitials(actor: { firstname: string | null; lastname: string | null }): string {
+  return [actor.firstname, actor.lastname]
+    .map((part) => (part ? Array.from(part.trim())[0] : undefined))
+    .filter(Boolean)
+    .join("");
+}
+
+// A role is labelled only when its credited name adds something to the page title: another
+// name, or several roles in the same game.
+function showsRoleLabel(
+  appearance: CharacterAppearance,
+  role: CharacterAppearance["roles"][number],
+) {
+  return appearance.roles.length > 1 || role.name !== character.value?.name;
+}
 
 const nameDraft = ref("");
 const labelDrafts = reactive<Record<string, string>>({});
