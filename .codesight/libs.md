@@ -116,11 +116,11 @@
 - `apps/website/server/utils/character-identity.ts`
   - function parseLocaleQuery: (value) => string | undefined
   - function throwCharacterRpcError: (error, action) => never
+  - function characterSearchFilters: (text, locale) => string[]
+  - function findCharacters: (supabase, text, locale, limit) => Promise<CharacterSearchHit[]>
   - function loadCharacterPage: (event, characterId, locale) => Promise<CharacterPage | null>
-  - interface CharacterPageCredit
-  - interface CharacterPageRole
-  - interface CharacterPageAppearance
-  - _...1 more_
+  - interface CharacterSearchHit
+  - _...4 more_
 - `apps/website/server/utils/contribution/task-submission-validation.ts`
   - function isTaskClaimId: (value) => value is string
   - function authorizeTaskContribution: (input) => void
@@ -245,10 +245,10 @@
   - function rankSearchResults: (items) => SearchItem[]
   - function getTmdbLocale: (locale) => string
   - function projectSearchResult: (item) => SearchItem
+  - function orderCharacterHits: (hits, text) => Hit[]
   - type SearchItem
   - const MEDIA_TYPE_WEIGHTS: Readonly<Record<string, number>>
-  - const DEFAULT_MEDIA_TYPE_WEIGHT
-  - _...1 more_
+  - _...2 more_
 - `apps/website/server/utils/services/media-preparation.ts`
   - function checkMediaDubbingSections: (options) => Promise<CheckSectionsResult>
   - function checkGameDubbingSections: (options) => Promise<CheckSectionsResult>
