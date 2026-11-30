@@ -42,14 +42,26 @@ BEGIN
 END;
 $$;
 
--- 2. Keep the identity sequence ahead of ids inserted explicitly by seeds.
+-- 2. Add the missing roles. Crew jobs are identified by catalog id (the API, the editors and the
+--    site's translated labels all use it), so the new jobs get fixed ids instead of whatever the
+--    sequence hands out. Fail loudly if one of those ids is held by a different job.
+INSERT INTO public.jobs (id, name)
+VALUES (10, 'Traduction'), (11, 'Détection'), (12, 'Calligraphie')
+ON CONFLICT DO NOTHING;
+
+DO $$
+BEGIN
+  IF (
+    SELECT COUNT(*) FROM public.jobs
+    WHERE (id, name) IN ((10, 'Traduction'), (11, 'Détection'), (12, 'Calligraphie'))
+  ) <> 3 THEN
+    RAISE EXCEPTION 'Crew job ids 10-12 are not available for the new jobs';
+  END IF;
+END;
+$$;
+
+-- Keep the identity sequence ahead of the explicit ids.
 SELECT pg_catalog.setval(
   pg_catalog.pg_get_serial_sequence('public.jobs', 'id'),
-  (SELECT COALESCE(MAX(id), 1) FROM public.jobs),
-  (SELECT COUNT(*) > 0 FROM public.jobs)
+  (SELECT MAX(id) FROM public.jobs)
 );
-
--- 3. Add the missing roles.
-INSERT INTO public.jobs (name)
-VALUES ('Traduction'), ('Détection'), ('Calligraphie')
-ON CONFLICT (name) DO NOTHING;

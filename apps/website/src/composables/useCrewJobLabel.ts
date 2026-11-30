@@ -1,28 +1,27 @@
 /**
- * The `jobs` table stores one name per job (French catalog names). This maps each known name to
- * its i18n key so the label follows the visitor's locale; a job an admin adds later has no
- * entry yet and is shown as stored.
+ * The `jobs` table stores one French name per job. Crew jobs are identified by their catalog id
+ * (as in the API and the editors), so each known id maps to an i18n key and the label follows
+ * the visitor's locale. A job without an entry yet is shown under its stored name.
  */
-const CREW_JOB_KEYS: Readonly<Record<string, string>> = {
-  "Direction Artistique": "crewJobs.artisticDirection",
-  Adaptation: "crewJobs.adaptation",
-  Enregistrement: "crewJobs.recording",
-  Montage: "crewJobs.editing",
-  Mixage: "crewJobs.mixing",
-  "Chargé de projet": "crewJobs.projectManager",
-  "Creative Supervision": "crewJobs.creativeSupervision",
-  "Gestion de projet": "crewJobs.projectManagement",
-  "Chargé de production": "crewJobs.productionManager",
-  Traduction: "crewJobs.translation",
-  Détection: "crewJobs.detection",
-  Calligraphie: "crewJobs.calligraphy",
+const CREW_JOB_KEYS: Readonly<Record<number, string>> = {
+  1: "crewJobs.artisticDirection",
+  2: "crewJobs.adaptation",
+  3: "crewJobs.recording",
+  4: "crewJobs.editing",
+  5: "crewJobs.mixing",
+  6: "crewJobs.projectManager",
+  7: "crewJobs.creativeSupervision",
+  9: "crewJobs.productionManager",
+  10: "crewJobs.translation",
+  11: "crewJobs.detection",
+  12: "crewJobs.calligraphy",
 };
 
 export function useCrewJobLabel() {
   const { t } = useI18n();
 
-  return (name: string): string => {
-    const key = CREW_JOB_KEYS[name.trim()];
-    return key ? t(key) : name;
+  return (job: { id: number; name: string }): string => {
+    const key = CREW_JOB_KEYS[job.id];
+    return key ? t(key) : job.name;
   };
 }

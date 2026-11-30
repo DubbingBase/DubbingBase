@@ -73,7 +73,7 @@ const members = computed(() => {
     const person = member.person;
     if (!person) continue;
     const name = [person.firstname, person.lastname].filter(Boolean).join(" ");
-    const job = member.job?.name ? jobLabel(member.job.name) : t("common.team");
+    const job = member.job ? jobLabel(member.job) : t("common.team");
     const existing = byPerson.get(person.id);
     if (existing) {
       if (!existing.jobs.includes(job)) existing.jobs.push(job);

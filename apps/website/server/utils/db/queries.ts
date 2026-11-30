@@ -128,7 +128,7 @@ const MEDIA_PAGE_DUBBING_PROJECTS_SELECT = `id,
 // The dubbing crew shown next to the cast on the media pages (dubbing director, adaptation, mixing...).
 const PAGE_CREW_SELECT = `crew:dubbing_project_crew(
     id,
-    job:jobs(name),
+    job:jobs(id, name),
     person:voice_actors(id, firstname, lastname, profile_picture, work(count))
   )`;
 
@@ -204,7 +204,7 @@ const ADVERTISEMENT_PAGE_DUBBING_PROJECTS_SELECT = `id,
     id,
     person_id,
     job_id,
-    job:jobs(name),
+    job:jobs(id, name),
     person:voice_actors(id, firstname, lastname, profile_picture)
   )`;
 
@@ -328,7 +328,7 @@ export async function getMediaPageDubbingProjectSummaries(contentId: number, con
       works:work(actor_id),
       crew:dubbing_project_crew(
         id,
-        job:jobs(name),
+        job:jobs(id, name),
         person:voice_actors(id, firstname, lastname)
       ),
        ${MEDIA_FILTER_EMBED}`),
@@ -372,7 +372,7 @@ const PODCAST_PAGE_DUBBING_PROJECTS_SELECT = `id,
   ),
   crew:dubbing_project_crew(
     id,
-    job:jobs(name),
+    job:jobs(id, name),
     person:voice_actors(id, firstname, lastname)
   )`;
 
@@ -416,7 +416,7 @@ const TOY_PAGE_DUBBING_PROJECTS_SELECT = `id,
   ),
   crew:dubbing_project_crew(
     id,
-    job:jobs(name),
+    job:jobs(id, name),
     person:voice_actors(id, firstname, lastname)
   )`;
 

@@ -76,7 +76,7 @@ export type DubbingProjectWork = Pick<WorkRow, "id"> &
 
 export type DubbingProjectCrewMember = Pick<Tables<"dubbing_project_crew">, "id"> &
   Partial<Pick<Tables<"dubbing_project_crew">, "person_id" | "job_id">> & {
-    job?: Pick<Tables<"jobs">, "name"> | null;
+    job?: Pick<Tables<"jobs">, "id" | "name"> | null;
     /** Crew are not always voice actors; `has_credits` is true when they have voiced something. */
     person?: (DubbingProjectVoiceActor & { has_credits?: boolean }) | null;
   };

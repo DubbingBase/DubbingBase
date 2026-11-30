@@ -87,7 +87,7 @@ describe("dubbing project detail queries", () => {
           {
             id: 70,
             person_id: 9,
-            job: { name: "Dubbing director" },
+            job: { id: 1, name: "Dubbing director" },
             person: {
               id: 9,
               firstname: "Crew",
@@ -148,7 +148,7 @@ describe("dubbing project detail queries", () => {
           crew: [
             {
               id: 70,
-              job: { name: "Dubbing director" },
+              job: { id: 1, name: "Dubbing director" },
               person: {
                 id: 9,
                 firstname: "Crew",
@@ -538,7 +538,7 @@ describe("dubbing project detail queries", () => {
     expect(queryMocks.selectedColumns[0]).toContain("studio_data:studios(id, name)");
     expect(queryMocks.selectedColumns[0]).toContain("voice_actor:voice_actors(id");
     expect(queryMocks.selectedColumns[0]).toContain("crew:dubbing_project_crew");
-    expect(queryMocks.selectedColumns[0]).toContain("job:jobs(name)");
+    expect(queryMocks.selectedColumns[0]).toContain("job:jobs(id, name)");
   });
 
   it("selects game page fields while retaining character links and studio data", async () => {
