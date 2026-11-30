@@ -109,7 +109,6 @@
               class="w-48 flex-shrink-0 snap-start"
             >
               <NuxtLink
-                external
                 :to="localePath('/movie/' + movie.id)"
                 class="group transition-transform hover:-translate-y-1 block"
               >
@@ -157,7 +156,6 @@
               class="w-48 flex-shrink-0 snap-start"
             >
               <NuxtLink
-                external
                 :to="localePath('/show/' + show.id)"
                 class="group transition-transform hover:-translate-y-1 block"
               >
@@ -288,6 +286,14 @@ const pageUrl = computed(() => siteAssetUrl(localePath("/")));
 const homeSearchQuery = ref("");
 const homeSearchInput = ref<HTMLInputElement | null>(null);
 const homeSearchType = ref<HomeSearchType>("movie");
+const searchState = useHistoryEntryState("home-search", () => ({
+  query: homeSearchQuery.value,
+  type: homeSearchType.value,
+}));
+if (searchState) {
+  homeSearchQuery.value = searchState.query;
+  homeSearchType.value = searchState.type;
+}
 const canSubmitHomeSearch = computed(
   () => homeSearchQuery.value.trim().length >= 2 && Boolean(homeSearchType.value),
 );

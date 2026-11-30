@@ -377,7 +377,6 @@ import { useRoute, useRouter } from "vue-router";
 import { NuxtLink } from "#components";
 
 import { computed, ref, watch } from "vue";
-import { refDebounced } from "@vueuse/core";
 import { ArrowLeftIcon, ClapperboardIcon, UserIcon, MicIcon, StarIcon } from "lucide-vue-next";
 import ReportModal from "../../../../../../components/ReportModal.vue";
 import {
@@ -613,12 +612,12 @@ const formatDate = (dateStr: string) => {
   });
 };
 
-const searchQuery = ref("");
-const debouncedSearch = refDebounced(searchQuery, 150);
-
-watch([debouncedSearch, activeDubId], () => {
-  void setCastPage(1);
-});
+const { input: searchQuery, filter: debouncedSearch } = useHistoryEntryFilter(
+  "episode-cast-filter",
+  () => {
+    void setCastPage(1);
+  },
+);
 
 type EpisodeDisplayCastActor = DisplayCastActor & {
   actorPath?: string;

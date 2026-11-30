@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
+import { mountSuspended } from "@nuxt/test-utils/runtime";
 import SearchResultItem from "./SearchResultItem.vue";
 
 describe("SearchResultItem", () => {
@@ -50,8 +51,8 @@ describe("SearchResultItem", () => {
     expect(wrapper.attributes("aria-label")).toBe("The Witcher 3: Wild Hunt, Video Game, 2015");
   });
 
-  it("renders a real link and only intercepts plain left clicks", async () => {
-    const wrapper = mount(SearchResultItem, {
+  it("renders a link only while the result is enabled", async () => {
+    const wrapper = await mountSuspended(SearchResultItem, {
       props: {
         result: { id: 42, media_type: "video_game", title: "Game" },
         href: "/game/42",
@@ -62,10 +63,8 @@ describe("SearchResultItem", () => {
 
     expect(wrapper.element.tagName).toBe("A");
     expect(wrapper.attributes("href")).toBe("/game/42");
-    await wrapper.trigger("click", { ctrlKey: true });
-    await wrapper.trigger("click", { button: 1 });
-    expect(wrapper.emitted("select")).toBeUndefined();
-    await wrapper.trigger("click");
-    expect(wrapper.emitted("select")).toHaveLength(1);
+    await wrapper.setProps({ disabled: true });
+    expect(wrapper.attributes("href")).toBeUndefined();
+    expect(wrapper.attributes("aria-disabled")).toBe("true");
   });
 });

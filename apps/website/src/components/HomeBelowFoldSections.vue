@@ -16,7 +16,6 @@
       <HomeScrollRail v-else id="home-games" :label="$t('game.trendingGames')">
         <div v-for="game in trendingGames" :key="game.id" class="w-48 flex-shrink-0 snap-start">
           <NuxtLink
-            external
             :to="localePath('/game/' + game.id)"
             class="group transition-transform hover:-translate-y-1 block"
           >
@@ -63,7 +62,6 @@
       >
         <div v-for="va in trendingVoiceActors" :key="va.id" class="w-36 flex-shrink-0 snap-start">
           <NuxtLink
-            external
             :to="localePath('/voice-actor/' + va.id)"
             class="flex flex-col items-center gap-3 group transition-transform hover:-translate-y-1 relative"
           >
@@ -123,7 +121,6 @@
       >
         <div v-for="va in topVoiceActors" :key="va.id" class="w-36 flex-shrink-0 snap-start">
           <NuxtLink
-            external
             :to="localePath('/voice-actor/' + va.id)"
             class="flex flex-col items-center gap-3 group transition-transform hover:-translate-y-1"
           >

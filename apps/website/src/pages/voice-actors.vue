@@ -129,9 +129,6 @@ useSupabasePreconnect();
 const { t } = useI18n();
 const localePath = useLocalePath();
 
-const searchInput = ref("");
-const debouncedSearch = refDebounced(searchInput, 150);
-
 interface VoiceActorSummary {
   id: number;
   firstname: string;
@@ -146,6 +143,16 @@ interface VoiceActorPage {
 
 const pageSize = 48;
 const page = ref(1);
+const searchInput = ref("");
+const directoryState = useHistoryEntryState("voice-actor-directory", () => ({
+  page: page.value,
+  query: searchInput.value,
+}));
+if (directoryState) {
+  page.value = directoryState.page;
+  searchInput.value = directoryState.query;
+}
+const debouncedSearch = refDebounced(searchInput, 150);
 
 watch(debouncedSearch, () => {
   page.value = 1;

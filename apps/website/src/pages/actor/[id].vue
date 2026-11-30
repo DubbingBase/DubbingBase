@@ -109,7 +109,7 @@
             </div>
           </div>
 
-          <div v-if="voiceActorsTotal > 0" @click="navigateActorCard">
+          <div v-if="voiceActorsTotal > 0">
             <PaginatedResponsiveGrid
               :items="voiceActorItems"
               :pagination-label="$t('actor.voices')"
@@ -120,9 +120,8 @@
               @update:page="setVoicesPage"
             >
               <template #default="{ item: va }">
-                <a
-                  data-actor-nav
-                  :href="actorLocalePath(`/voice-actor/${va.id}`)"
+                <NuxtLink
+                  :to="actorLocalePath(`/voice-actor/${va.id}`)"
                   class="flex flex-col items-center p-4 rounded-xl border transition group hover:-translate-y-1 theme-input theme-border-subtle theme-border theme-hover-surface-muted"
                 >
                   <div
@@ -155,7 +154,7 @@
                   <span class="text-xs theme-text-muted mt-1">{{
                     $t("actor.roles", { count: va.rolesCount })
                   }}</span>
-                </a>
+                </NuxtLink>
               </template>
             </PaginatedResponsiveGrid>
           </div>
@@ -184,7 +183,7 @@
             {{ $t("actor.noWorks") }}
           </div>
 
-          <div v-else @click="navigateActorCard">
+          <div v-else>
             <PaginatedResponsiveGrid
               :items="filmographyItems"
               :pagination-label="$t('voiceActor.filmography')"
@@ -201,9 +200,8 @@
                   class="theme-input border theme-border-subtle theme-border rounded-2xl p-4 shadow-sm transition-colors theme-hover-border block group"
                 >
                   <div class="flex flex-col sm:grid sm:grid-cols-3 gap-4 h-full">
-                    <a
-                      data-actor-nav
-                      :href="
+                    <NuxtLink
+                      :to="
                         actorLocalePath(
                           `/${item.media_type === 'tv' ? 'show' : 'movie'}/${item.id}`,
                         )
@@ -263,12 +261,11 @@
                           {{ item.title || item.name }}
                         </span>
                       </div>
-                    </a>
+                    </NuxtLink>
 
-                    <a
+                    <NuxtLink
                       v-if="item.voice_actors?.[0]"
-                      data-actor-nav
-                      :href="actorLocalePath(`/voice-actor/${item.voice_actors[0].id}`)"
+                      :to="actorLocalePath(`/voice-actor/${item.voice_actors[0].id}`)"
                       class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start border-t theme-border-subtle theme-border sm:border-t-0 pt-3 sm:pt-0 hover:opacity-80 transition-opacity cursor-pointer"
                     >
                       <div
@@ -308,7 +305,7 @@
                           {{ item.voice_actors[0].lastname }}
                         </span>
                       </div>
-                    </a>
+                    </NuxtLink>
                     <div
                       v-else
                       class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start border-t theme-border-subtle theme-border sm:border-t-0 pt-3 sm:pt-0"
@@ -411,7 +408,6 @@ import { resolveMediaImage } from "@app/shared-logic";
 import DetailsMetaChip from "../../components/layout/details/DetailsMetaChip.vue";
 import PersonDetailsLayout from "../../components/layout/PersonDetailsLayout.vue";
 import { ref, watch, computed } from "vue";
-import { useRoute, useRouter } from "vue-router";
 import { refDebounced } from "@vueuse/core";
 import { APP_LOCALES, useActorData, fetchActorData } from "@app/shared-logic";
 import ReportModal from "../../components/ReportModal.vue";
@@ -434,7 +430,6 @@ function openReportModal(): void {
 }
 
 const route = useRoute();
-const router = useRouter();
 const { locale, t } = useI18n();
 const actorLocalePath = useLocalePathPrefix();
 const imageProcessor = useImage();
@@ -498,6 +493,18 @@ const {
 });
 
 const searchInput = ref("");
+const filmographyState = useHistoryEntryState("actor", () => ({
+  searchInput: searchInput.value,
+  selectedLanguage: selectedLanguage.value,
+}));
+if (filmographyState) {
+  searchInput.value = filmographyState.searchInput;
+  if (availableLanguages.value.includes(filmographyState.selectedLanguage)) {
+    selectedLanguage.value = filmographyState.selectedLanguage;
+  }
+  searchQuery.value = filmographyState.searchInput;
+  if (searchQuery.value.trim() && !filmographyComplete.value) void loadActorData(id);
+}
 const debouncedSearch = refDebounced(searchInput, 150);
 watch(debouncedSearch, async (val) => {
   if (val.trim() && !filmographyComplete.value) {
@@ -545,29 +552,6 @@ function characterImageAlt(item: {
 const filmographyTotal = computed(() =>
   filmographyComplete.value ? filteredCredits.value.length : filmographyCount.value,
 );
-
-function navigateActorCard(event: MouseEvent): void {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return;
-  }
-
-  if (!(event.target instanceof Element)) return;
-  const anchor = event.target.closest<HTMLAnchorElement>("a[data-actor-nav]");
-  if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
-
-  const destination = new URL(anchor.href);
-  if (destination.origin !== window.location.origin) return;
-
-  event.preventDefault();
-  void router.push(`${destination.pathname}${destination.search}${destination.hash}`);
-}
 
 useHead({
   titleTemplate: null,

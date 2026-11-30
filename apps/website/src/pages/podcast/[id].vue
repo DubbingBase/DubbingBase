@@ -123,7 +123,6 @@
 import { ref, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { refDebounced } from "@vueuse/core";
 import MediaSkeleton from "../../components/MediaSkeleton.vue";
 import { detailProjectVoiceActorCount, toCrewCardMembers } from "../../utils/detail-dub-projects";
 import MediaDetailsLayout from "../../components/layout/MediaDetailsLayout.vue";
@@ -200,21 +199,12 @@ const coverUrl = computed(() => {
 });
 
 // Keep search responsive without fetching the same detail payload again.
-const castSearchQuery = ref("");
-const debouncedCastSearch = refDebounced(castSearchQuery, 150);
-
-watch([debouncedCastSearch, activeDubId], ([search, dub], [previousSearch, previousDub]) => {
-  if (
-    search !== previousSearch ||
-    (typeof previousDub === "number" &&
-      previousDub > 0 &&
-      typeof dub === "number" &&
-      dub > 0 &&
-      dub !== previousDub)
-  ) {
+const { input: castSearchQuery, filter: debouncedCastSearch } = useHistoryEntryFilter(
+  "podcast-cast-filter",
+  () => {
     void setCastPage(1);
-  }
-});
+  },
+);
 
 const { data: castData } = await useAsyncData(
   () =>

@@ -401,7 +401,6 @@ import { NuxtLink } from "#components";
 
 import type { MediaDetailCredits, MediaDetailDubbingProject } from "@app/shared-logic";
 import { computed, ref, watch } from "vue";
-import { refDebounced } from "@vueuse/core";
 import { ArrowLeftIcon, ClapperboardIcon, UserIcon, MicIcon, StarIcon } from "lucide-vue-next";
 import {
   hasOriginalVersion,
@@ -645,14 +644,14 @@ const formattedCast = computed<DisplayCastActor[]>(() => {
   return [...matchedCards, ...unmatchedCards];
 });
 
-const searchQuery = ref("");
-const searchInput = ref("");
 const { page: requestedCastPage, setPage: setCastPage } = useUrlPagination("castPage");
-const debouncedSearch = refDebounced(searchInput, 150);
-watch(debouncedSearch, (val) => {
-  searchQuery.value = val;
-});
-watch([searchQuery, () => route.query.dub], () => void setCastPage(1));
+const { input: searchInput, filter: searchQuery } = useHistoryEntryFilter(
+  "show-cast-filter",
+  () => {
+    void setCastPage(1);
+  },
+  localePath(`/show/${showId.value}`),
+);
 
 const filteredCast = computed(() => {
   const cast = formattedCast.value;

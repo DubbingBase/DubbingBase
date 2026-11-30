@@ -124,9 +124,6 @@ useSupabasePreconnect();
 const localePath = useLocalePath();
 const { t } = useI18n();
 
-const searchInput = ref("");
-const debouncedSearch = refDebounced(searchInput, 150);
-
 type Studio = Pick<Tables<"studios">, "id" | "name" | "city" | "country" | "logo_url">;
 
 interface StudiosPage {
@@ -136,6 +133,16 @@ interface StudiosPage {
 
 const pageSize = 20;
 const page = ref(1);
+const searchInput = ref("");
+const directoryState = useHistoryEntryState("studio-directory", () => ({
+  page: page.value,
+  query: searchInput.value,
+}));
+if (directoryState) {
+  page.value = directoryState.page;
+  searchInput.value = directoryState.query;
+}
+const debouncedSearch = refDebounced(searchInput, 150);
 
 const {
   data,

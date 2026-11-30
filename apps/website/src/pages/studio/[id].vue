@@ -271,7 +271,6 @@ import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useStudioData, fetchStudioDetails } from "@app/shared-logic";
 import { ExternalLinkIcon, SearchIcon } from "lucide-vue-next";
-import { refDebounced } from "@vueuse/core";
 import DetailsPage from "../../components/layout/details/DetailsPage.vue";
 import DetailsHero from "../../components/layout/details/DetailsHero.vue";
 import DetailsActionBar from "../../components/layout/details/DetailsActionBar.vue";
@@ -333,14 +332,14 @@ async function onHistoryReverted(): Promise<void> {
   voiceActorsRoster.value = fresh.voiceActorsRoster;
 }
 
-const searchInput = ref("");
 const { page: projectsPage, setPage: setProjectsPage } = useUrlPagination("projectsPage");
 const { page: rosterPage, setPage: setRosterPage } = useUrlPagination("rosterPage");
-const debouncedSearch = refDebounced(searchInput, 150);
-
-watch(debouncedSearch, () => {
-  void setProjectsPage(1);
-});
+const { input: searchInput, filter: debouncedSearch } = useHistoryEntryFilter(
+  "studio-project-filter",
+  () => {
+    void setProjectsPage(1);
+  },
+);
 
 const filteredProjects = computed(() =>
   filterDetailCollectionItems(dubbedProjects.value, debouncedSearch.value),

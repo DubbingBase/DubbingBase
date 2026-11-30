@@ -419,14 +419,14 @@ export async function setupMockApi(page: Page, options: MockApiOptions = {}) {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(MOCK_HOME_DATA.trendingMovies),
+        body: JSON.stringify({ results: MOCK_HOME_DATA.trendingMovies }),
       });
     }
     if (path.includes("/api/trending/shows")) {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(MOCK_HOME_DATA.trendingShows),
+        body: JSON.stringify({ results: MOCK_HOME_DATA.trendingShows }),
       });
     }
     if (path.includes("/api/trending/games")) {
@@ -462,9 +462,9 @@ export async function setupMockApi(page: Page, options: MockApiOptions = {}) {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          voice_actors: 2500,
-          dubbing_projects: 8500,
-          contributions: 12000,
+          voiceActorCount: 2500,
+          dubbingProjectCount: 8500,
+          workCount: 12000,
         }),
       });
     }
