@@ -5,7 +5,7 @@
 
 > 108 routes | 35 models | 154 components | 165 lib files | 52 env vars | 15 middleware | 44% test coverage
 > **Token savings:** this file is ~22,200 tokens. Without it, AI exploration would cost ~182,500 tokens. **Saves ~160,300 tokens per conversation.**
-> **Last scanned:** 2026-12-01 15:33 — re-run after significant changes
+> **Last scanned:** 2026-12-01 19:28 — re-run after significant changes
 
 ---
 
@@ -406,7 +406,7 @@
 - **UnderConstruction** [client] — `apps/website/src/components/UnderConstruction.vue`
 - **AsyncAutocomplete** [client] — props: modelValue, options, loading, placeholder, ariaLabel, disabled, allowCreate, displayFn, searchFn — `apps/website/src/components/admin/AsyncAutocomplete.vue`
 - **CastAvatar** [client] — props: name — `apps/website/src/components/admin/CastAvatar.vue`
-- **CastNoteHighlight** [client] — `apps/website/src/components/admin/CastNoteHighlight.vue`
+- **CastNote** [client] — `apps/website/src/components/admin/CastNote.vue`
 - **CastPerformanceField** [client] — `apps/website/src/components/admin/CastPerformanceField.vue`
 - **CastVoiceActorField** [client] — props: options — `apps/website/src/components/admin/CastVoiceActorField.vue`
 - **CreateStudioDialog** [client] — props: open, initialName, create — `apps/website/src/components/admin/CreateStudioDialog.vue`

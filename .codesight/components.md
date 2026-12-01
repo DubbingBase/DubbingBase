@@ -29,7 +29,7 @@
 - **UnderConstruction** [client] — `apps/website/src/components/UnderConstruction.vue`
 - **AsyncAutocomplete** [client] — props: modelValue, options, loading, placeholder, ariaLabel, disabled, allowCreate, displayFn, searchFn — `apps/website/src/components/admin/AsyncAutocomplete.vue`
 - **CastAvatar** [client] — props: name — `apps/website/src/components/admin/CastAvatar.vue`
-- **CastNoteHighlight** [client] — `apps/website/src/components/admin/CastNoteHighlight.vue`
+- **CastNote** [client] — `apps/website/src/components/admin/CastNote.vue`
 - **CastPerformanceField** [client] — `apps/website/src/components/admin/CastPerformanceField.vue`
 - **CastVoiceActorField** [client] — props: options — `apps/website/src/components/admin/CastVoiceActorField.vue`
 - **CreateStudioDialog** [client] — props: open, initialName, create — `apps/website/src/components/admin/CreateStudioDialog.vue`

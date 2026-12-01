@@ -35,7 +35,7 @@
 - **UnderConstruction** — `apps/website/src/components/UnderConstruction.vue`
 - **AsyncAutocomplete** — props: modelValue, options, loading, placeholder, ariaLabel, disabled, allowCreate, displayFn, searchFn — `apps/website/src/components/admin/AsyncAutocomplete.vue`
 - **CastAvatar** — props: name — `apps/website/src/components/admin/CastAvatar.vue`
-- **CastNoteHighlight** — `apps/website/src/components/admin/CastNoteHighlight.vue`
+- **CastNote** — `apps/website/src/components/admin/CastNote.vue`
 - **CastPerformanceField** — `apps/website/src/components/admin/CastPerformanceField.vue`
 - **CastVoiceActorField** — props: options — `apps/website/src/components/admin/CastVoiceActorField.vue`
 - **CreateStudioDialog** — props: open, initialName, create — `apps/website/src/components/admin/CreateStudioDialog.vue`
