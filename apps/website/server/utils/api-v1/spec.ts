@@ -37,6 +37,11 @@ export function buildOpenApiSpec() {
           "This returns an existing project for the same language or creates one, registering the external media reference if needed. " +
           "The API stores provider IDs as supplied without contacting providers. Toys and advertisements must already exist. " +
           "Follow the returned path to `GET /projects/{projectId}` for its details or `PATCH /projects/{projectId}` to set its status or studio.",
+        "## Voice actor photos",
+        "Send the photo of a voice actor with `POST /voice-actors/{id}/picture` as `multipart/form-data`, the image in the `file` part: " +
+          "`curl -X POST -H 'Authorization: Bearer …' -F file=@photo.jpg …/api/v1/voice-actors/2404/picture`. " +
+          "JPEG, PNG or WebP up to 5 MiB; the content is checked, not just the declared type. The response gives the stored `profile_picture` and its `url`. " +
+          "It needs `voice-actors:update`. Anyone may add a first picture; replacing one needs an administrator or trusted account (otherwise `403`).",
         "## Maintaining project crew",
         "Use `GET /jobs` for job IDs and `GET /voice-actors?q=` for person IDs. " +
           "Use `GET /projects/{projectId}/crew` to read assignments, including names. " +
