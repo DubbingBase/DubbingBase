@@ -6,6 +6,7 @@ import {
   getRouterParams,
   isError,
   readBody,
+  readMultipartFormData,
   setHeader,
   setResponseStatus,
   type H3Event,
@@ -19,6 +20,13 @@ import { authenticateApiToken, readBearerToken, type ApiPrincipal } from "./toke
 
 type ObjectSchema = v.ObjectSchema<v.ObjectEntries, undefined>;
 type NoBody = v.UndefinedSchema<undefined>;
+
+/** The `file` part of a `multipart/form-data` request. */
+export interface UploadedFile {
+  data: Buffer;
+  /** The part's declared content type. */
+  type: string | undefined;
+}
 
 /**
  * One public API route, declared once. The same valibot schemas validate the request at
@@ -40,6 +48,11 @@ export interface ApiRouteDefinition<
   query: TQuery;
   /** JSON request body schema; omit for routes without one. */
   body?: TBody;
+  /**
+   * The route takes a `multipart/form-data` body with one `file` part instead of JSON. The handler receives
+   * it as `file` (null when the part is missing); the route checks the file itself.
+   */
+  upload?: { description: string };
   /** Accepts an optional UUID `Idempotency-Key` header; one is generated when it is absent. */
   idempotent?: boolean;
   notFound?: string;
@@ -51,6 +64,8 @@ export interface ApiRouteDefinition<
     params: v.InferOutput<TParams>;
     query: v.InferOutput<TQuery>;
     body: v.InferOutput<TBody>;
+    /** The uploaded file of an `upload` route; null on other routes or when the part is missing. */
+    file: UploadedFile | null;
     /** The `Idempotency-Key` header (or a generated one) on `idempotent` routes, otherwise null. */
     idempotencyKey: string | null;
   }) => v.InferInput<TResponse> | Promise<v.InferInput<TResponse>>;
@@ -65,6 +80,7 @@ export interface ApiRouteDocs {
   params: ObjectSchema;
   query: ObjectSchema;
   body?: v.GenericSchema;
+  upload?: { description: string };
   idempotent?: boolean;
   notFound?: string;
   conflict?: string;
@@ -129,6 +145,11 @@ export function defineApiRoute<
       const params = v.safeParse(definition.params, getRouterParams(event, { decode: true }));
       const query = v.safeParse(definition.query, getQuery(event));
       const rawBody: unknown = definition.body ? await readBody(event) : undefined;
+      let file: UploadedFile | null = null;
+      if (definition.upload) {
+        const part = (await readMultipartFormData(event))?.find((field) => field.name === "file");
+        if (part) file = { data: part.data, type: part.type };
+      }
       const body = v.safeParse(definition.body ?? v.undefined(), rawBody);
       if (!params.success || !query.success || !body.success) {
         throw new ApiError(
@@ -155,6 +176,7 @@ export function defineApiRoute<
         params: params.output,
         query: query.output,
         body: body.output,
+        file,
         idempotencyKey,
       });
       return v.parse(definition.response, result);
@@ -257,6 +279,28 @@ export function operationFor(docs: ApiRouteDocs, components: SchemaComponents) {
       ...parametersOf(docs.query, "query", components),
       ...idempotencyHeader,
     ],
+    ...(docs.upload
+      ? {
+          requestBody: {
+            required: true,
+            content: {
+              "multipart/form-data": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    file: {
+                      type: "string",
+                      format: "binary",
+                      description: docs.upload.description,
+                    },
+                  },
+                  required: ["file"],
+                },
+              },
+            },
+          },
+        }
+      : {}),
     ...(docs.body
       ? {
           requestBody: {
