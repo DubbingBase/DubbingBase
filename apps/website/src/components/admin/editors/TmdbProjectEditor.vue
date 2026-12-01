@@ -113,10 +113,7 @@
               </section>
             </div>
 
-            <AdminCastNoteHighlight
-              v-model:note="selectedRow.note"
-              v-model:highlight="selectedRow.highlight"
-            />
+            <AdminCastNote v-model:note="selectedRow.note" />
           </div>
         </template>
       </AdminProjectCastWorkspace>
@@ -298,7 +295,6 @@ let pendingVaSelect: ((id: number) => void) | null = null;
 // Cast Rows
 interface CastRow extends EditorCastRowBase {
   actor_id: number | string | null;
-  highlight: boolean;
   /** The film role the saved credit voices (movies only). */
   movie_character_id?: string | null;
   /** The show role the saved credit voices (shows only). */
@@ -362,7 +358,6 @@ const addCastRow = () => {
     voice_actor_id: null,
     performance: "dialogues",
     note: "",
-    highlight: false,
   });
 };
 const removeCastRow = (key: string) => {
@@ -397,7 +392,6 @@ const castView = computed<CastWorkspaceRow[]>(() =>
       voiceActorImage: lookups.voiceActorImage(row.voice_actor_id),
       assigned: row.voice_actor_id !== null,
       performance: row.performance,
-      highlight: row.highlight,
     };
   }),
 );
@@ -608,7 +602,6 @@ const saveProject = async () => {
         voice_actor_id: row.voice_actor_id || null,
         performance: row.performance || "dialogues",
         note: row.note || null,
-        highlight: row.highlight ? true : false,
       };
       const role = rolePlan?.roles.get(row.key);
       // A saved credit keeps its role unless the row now stands for another one.
@@ -808,7 +801,6 @@ watch(
             voice_actor_id: w.voice_actor_id,
             performance: w.performance || "dialogues",
             note: w.note || "",
-            highlight: w.highlight ?? false,
             movie_character_id: w.movie_character_id,
             show_character_id: w.show_character_id,
             expectedUpdatedAt: w.updated_at,
@@ -818,7 +810,6 @@ watch(
               voice_actor_id: w.voice_actor_id,
               performance: w.performance,
               note: w.note,
-              highlight: w.highlight,
               status: w.status,
               ...(config.contentType === "movie"
                 ? { movie_character_id: w.movie_character_id }
@@ -842,7 +833,6 @@ watch(
             voice_actor_id: null,
             performance: "dialogues",
             note: "",
-            highlight: false,
           }));
         }
       }

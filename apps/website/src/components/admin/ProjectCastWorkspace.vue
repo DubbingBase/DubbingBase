@@ -94,11 +94,6 @@
                   >
                     {{ row.characterName || $t("projectEditor.castUnknownCharacter") }}
                   </span>
-                  <StarIcon
-                    v-if="row.highlight"
-                    class="mt-1 h-3.5 w-3.5 shrink-0 fill-current text-[var(--app-color-rating)]"
-                    aria-hidden="true"
-                  />
                   <span
                     v-if="row.castRank !== undefined"
                     class="mt-0.5 shrink-0 rounded-md border theme-border px-1.5 text-[11px] font-semibold tabular-nums theme-text-secondary"
@@ -233,7 +228,7 @@
 </template>
 
 <script setup lang="ts">
-import { ChevronDownIcon, PlusIcon, SearchIcon, StarIcon, Trash2Icon } from "lucide-vue-next";
+import { ChevronDownIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-vue-next";
 import { refDebounced } from "@vueuse/core";
 import { computed, nextTick, ref, watch } from "vue";
 import {

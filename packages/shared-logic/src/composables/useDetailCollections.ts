@@ -73,8 +73,6 @@ export type GameDetailCastCard = {
   url?: string;
   mug_shot?: { image_id?: string; url?: string | null } | null;
   work_id?: number;
-  /** Editors flagged this role as a main/relevant character. */
-  highlighted?: boolean;
   /** Position of the character in the game's cast order (1 = first), shared by every language. */
   castRank?: number;
   voiceActor: DetailVoiceActor | null;
@@ -257,7 +255,6 @@ export function formatGameDetailCastCards(
       id: work ? `${characterKey}-${String(work.id)}` : characterKey,
       name: stringValue(work?.character_name).trim() || fallbackName,
       ...(work && numberValue(work.id) !== undefined ? { work_id: numberValue(work.id) } : {}),
-      ...(work?.highlight === true ? { highlighted: true } : {}),
       ...(castRank !== undefined ? { castRank } : {}),
       voiceActor: work ? formatGameVoiceActor(work) : null,
     }));
@@ -271,14 +268,13 @@ export function formatGameDetailCastCards(
       name: stringValue(work.character_name) || "Unknown character",
       mug_shot: null,
       ...(numberValue(work.id) !== undefined ? { work_id: numberValue(work.id) } : {}),
-      ...(work.highlight === true ? { highlighted: true } : {}),
       voiceActor: formatGameVoiceActor(work),
     }));
 
-  // Explicitly ranked characters first, by rank. Then main (highlighted) characters, then voiced
-  // ones; the sort is stable, so ties and each group keep the catalog's alphabetical order.
-  const relevance = (card: GameDetailCastCard): number =>
-    (card.highlighted ? 2 : 0) + (card.voiceActor ? 1 : 0);
+  // Ranked characters first, by their cast order position. Then voiced ones, then the others; within
+  // each group by displayed name, so credits that match no catalog character sort in too. The sort
+  // is stable, so cards with the same name keep the catalog's order.
+  const relevance = (card: GameDetailCastCard): number => (card.voiceActor ? 1 : 0);
   const allCards: GameDetailCastCard[] = [...cards, ...unmatchedCards];
   return allCards.sort((left, right) => {
     if (left.castRank !== undefined || right.castRank !== undefined) {
@@ -286,7 +282,7 @@ export function formatGameDetailCastCards(
       if (right.castRank === undefined) return -1;
       if (left.castRank !== right.castRank) return left.castRank - right.castRank;
     }
-    return relevance(right) - relevance(left);
+    return relevance(right) - relevance(left) || left.name.localeCompare(right.name);
   });
 }
 

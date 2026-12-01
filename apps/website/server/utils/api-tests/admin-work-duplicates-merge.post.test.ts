@@ -32,7 +32,6 @@ const updates = {
   status: null,
   reviewed_status: null,
   note: null,
-  highlight: null,
   character_name: null,
 };
 

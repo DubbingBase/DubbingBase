@@ -1,7 +1,7 @@
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
 BEGIN;
-SELECT plan(37);
+SELECT plan(38);
 
 -- Grants and RLS --------------------------------------------------------------------------------
 SELECT ok(
@@ -58,15 +58,15 @@ SELECT 'e8810009-0000-4000-8000-000000000001', id, 'Other game hero',
   'd1111111-1111-4111-8111-111111111111', 'd1111111-1111-4111-8111-111111111111'
 FROM public.media WHERE kind = 'video_game' AND content_id = 881009;
 INSERT INTO public.work (
-  id, dubbing_project_id, voice_actor_id, character_name, game_character_id, actor_id, highlight, reviewed_status
+  id, dubbing_project_id, voice_actor_id, character_name, game_character_id, actor_id, reviewed_status
 ) OVERRIDING SYSTEM VALUE VALUES
-  (881301, 881201, 881101, 'Peter Parker', 'e8810001-0000-4000-8000-000000000001', NULL, TRUE, 'waiting'),
-  (881302, 881202, 881101, 'Peter Parker', 'e8810001-0000-4000-8000-000000000001', NULL, FALSE, 'waiting'),
-  (881303, 881201, 881102, 'Aunt May', 'e8810001-0000-4000-8000-000000000002', NULL, TRUE, 'accepted'),
-  (881304, 881201, 881103, 'Martin Li', 'e8810001-0000-4000-8000-000000000003', NULL, FALSE, 'waiting'),
+  (881301, 881201, 881101, 'Peter Parker', 'e8810001-0000-4000-8000-000000000001', NULL, 'waiting'),
+  (881302, 881202, 881101, 'Peter Parker', 'e8810001-0000-4000-8000-000000000001', NULL, 'waiting'),
+  (881303, 881201, 881102, 'Aunt May', 'e8810001-0000-4000-8000-000000000002', NULL, 'accepted'),
+  (881304, 881201, 881103, 'Martin Li', 'e8810001-0000-4000-8000-000000000003', NULL, 'waiting'),
   -- Legacy credit: no game character, so it cannot be ranked.
-  (881305, 881202, 881102, 'Mary Jane', NULL, 7001, FALSE, 'waiting'),
-  (881306, 881203, 881101, 'Hero', NULL, 42, TRUE, 'waiting');
+  (881305, 881202, 881102, 'Mary Jane', NULL, 7001, 'waiting'),
+  (881306, 881203, 881101, 'Hero', NULL, 42, 'waiting');
 
 CREATE TEMP TABLE before_credits AS
 SELECT pg_catalog.to_jsonb(work) AS row FROM public.work AS work WHERE work.id BETWEEN 881301 AND 881306;
@@ -85,6 +85,8 @@ SELECT is(
 SELECT results_eq(
   $$SELECT character.name::TEXT, entry.position FROM public.game_cast_order_entries AS entry
     JOIN public.game_characters AS character ON character.id = entry.game_character_id
+    JOIN public.media AS media ON media.id = entry.media_id
+    WHERE media.content_id = 881001
     ORDER BY entry.position$$,
   $$VALUES ('Aunt May'::TEXT, 1), ('Martin Li'::TEXT, 2)$$,
   'the order is stored at positions 1..n'
@@ -103,7 +105,9 @@ SELECT is(
   'writing the order it already has succeeds as a no-op, even from an old version'
 );
 SELECT is(
-  (SELECT count(*) FROM public.audit_logs WHERE entity_type = 'game_cast_order'),
+  (SELECT count(*) FROM public.audit_logs AS audit
+   JOIN public.media AS media ON media.id::TEXT = audit.entity_id
+   WHERE audit.entity_type = 'game_cast_order' AND media.content_id = 881001),
   1::BIGINT,
   'only the real change is audited'
 );
@@ -246,7 +250,7 @@ SELECT is(
   (SELECT (r.value -> 'after' ->> 'cast_rank')::INT FROM pg_catalog.jsonb_array_elements(
      public.api_mutate_credits('d1111111-1111-4111-8111-111111111111', 'update', pg_catalog.jsonb_build_array(
        pg_catalog.jsonb_build_object('work_id', 881303,
-         'expected_updated_at', (SELECT updated_at FROM public.work WHERE id = 881303), 'highlight', FALSE)
+         'expected_updated_at', (SELECT updated_at FROM public.work WHERE id = 881303), 'performance', 'narration')
      ))) AS r(value)),
   2,
   'credits report the position of their character'
@@ -256,7 +260,7 @@ SELECT lives_ok(
     pg_catalog.jsonb_build_object(
       'voice_actor_id', 881103, 'content_id', 881001, 'content_type', 'video_game', 'language', 'en-US',
       'actor_person_id', NULL, 'game_character_id', 'e8810001-0000-4000-8000-000000000004',
-      'character_name', 'Miles Morales', 'performance', 'dialogues', 'highlight', FALSE,
+      'character_name', 'Miles Morales', 'performance', 'dialogues',
       'cast_rank', 4, 'cast_order_version', 3)))$$,
   'a credit created with a rank places its character at the end'
 );
@@ -327,10 +331,18 @@ SET CONSTRAINTS ALL DEFERRED;
 SELECT is(
   (SELECT count(*) FROM before_credits AS saved
    JOIN public.work AS work ON work.id = (saved.row ->> 'id')::BIGINT
-   WHERE (pg_catalog.to_jsonb(work) - 'updated_at' - 'updated_by' - 'highlight')
-       = (saved.row - 'updated_at' - 'updated_by' - 'highlight')),
+   -- Only credit 881303 had its performance changed on purpose, alongside a rank.
+   WHERE (pg_catalog.to_jsonb(work) - 'updated_at' - 'updated_by'
+          - CASE WHEN work.id = 881303 THEN 'performance' ELSE '' END)
+       = (saved.row - 'updated_at' - 'updated_by'
+          - CASE WHEN work.id = 881303 THEN 'performance' ELSE '' END)),
   6::BIGINT,
   'ranking never changes a credit''s character, cast id or other fields'
+);
+SELECT is(
+  (SELECT performance FROM public.work WHERE id = 881303),
+  'narration',
+  'the change sent with a rank is applied'
 );
 SELECT is(
   (SELECT count(*) FROM public.game_cast_order_entries AS entry

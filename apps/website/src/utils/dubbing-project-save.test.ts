@@ -105,7 +105,6 @@ describe("controlled dubbing project save client", () => {
         voice_actor_id: 41,
         performance: "dialogues",
         note: "",
-        highlight: false,
       },
       {
         character_ref: "custom_pilot",
@@ -113,7 +112,6 @@ describe("controlled dubbing project save client", () => {
         voice_actor_id: 41,
         performance: "voice-over",
         note: "",
-        highlight: false,
       },
     ];
 
@@ -133,7 +131,6 @@ describe("controlled dubbing project save client", () => {
       voice_actor_id: row.voice_actor_id ?? null,
       performance: row.performance ?? "dialogues",
       note: row.note ?? "",
-      highlight: row.highlight ?? false,
       expectedUpdatedAt: "2026-10-15T12:05:00",
       expected: {
         actor_id: row.actor_id ?? null,
@@ -141,7 +138,6 @@ describe("controlled dubbing project save client", () => {
         voice_actor_id: row.voice_actor_id ?? null,
         performance: row.performance ?? null,
         note: row.note ?? null,
-        highlight: row.highlight ?? false,
         status: "validated",
       },
     }));
@@ -177,7 +173,6 @@ describe("controlled dubbing project save client", () => {
         voice_actor_id: 41,
         performance: "dialogues",
         note: "",
-        highlight: false,
       },
       {
         character_ref: "game_character:22222222-2222-4222-8222-222222222222",
@@ -186,7 +181,6 @@ describe("controlled dubbing project save client", () => {
         voice_actor_id: 42,
         performance: "dialogues",
         note: "",
-        highlight: false,
       },
     ];
 

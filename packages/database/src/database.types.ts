@@ -1048,7 +1048,6 @@ export type Database = {
           created_by: string | null;
           dubbing_project_id: number;
           game_character_id: string | null;
-          highlight: boolean | null;
           id: number;
           movie_character_id: string | null;
           note: string | null;
@@ -1068,7 +1067,6 @@ export type Database = {
           created_by?: string | null;
           dubbing_project_id: number;
           game_character_id?: string | null;
-          highlight?: boolean | null;
           id?: number;
           movie_character_id?: string | null;
           note?: string | null;
@@ -1087,7 +1085,6 @@ export type Database = {
           created_by?: string | null;
           dubbing_project_id?: number;
           game_character_id?: string | null;
-          highlight?: boolean | null;
           id?: number;
           movie_character_id?: string | null;
           note?: string | null;

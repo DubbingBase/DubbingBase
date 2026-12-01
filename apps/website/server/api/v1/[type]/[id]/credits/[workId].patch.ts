@@ -46,8 +46,6 @@ export const route = defineApiRoute({
       movie_character_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid(), v.toLowerCase()))),
       /** A show character registered for this show (shows only); null removes the link. */
       show_character_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid(), v.toLowerCase()))),
-      /** Flags the credit as a main character (true) or clears the flag (false). */
-      highlight: v.optional(v.boolean()),
       /**
        * Games only: moves the credit's game character to this position of the game's cast order
        * (1 = first, shared by every language); the characters after it shift down. Null takes it
@@ -138,7 +136,6 @@ export const route = defineApiRoute({
         performance: v.nullable(v.string()),
         updated_at: v.string(),
         note: v.nullable(v.string()),
-        highlight: v.nullable(v.boolean()),
         reviewed_status: v.nullable(v.string()),
         character_name: v.nullable(v.string()),
         actor_id: v.nullable(v.number()),

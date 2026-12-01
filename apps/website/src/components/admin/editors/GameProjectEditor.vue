@@ -169,10 +169,7 @@
                 "
               />
               <AdminCastPerformanceField v-model="selectedRow.performance" />
-              <AdminCastNoteHighlight
-                v-model:note="selectedRow.note"
-                v-model:highlight="selectedRow.highlight"
-              />
+              <AdminCastNote v-model:note="selectedRow.note" />
             </div>
           </template>
         </AdminProjectCastWorkspace>
@@ -447,7 +444,6 @@ const addCastRow = () => {
     voice_actor_id: null,
     performance: "dialogues",
     note: "",
-    highlight: false,
   });
 };
 const removeCastRow = (key: string) => {
@@ -701,7 +697,6 @@ const castView = computed<CastWorkspaceRow[]>(() =>
     voiceActorImage: lookups.voiceActorImage(row.voice_actor_id),
     assigned: row.voice_actor_id !== null,
     performance: row.performance,
-    highlight: row.highlight,
     ...(row.game_character_id && castRanks.value[row.game_character_id] !== undefined
       ? { castRank: castRanks.value[row.game_character_id] }
       : {}),
@@ -956,7 +951,6 @@ watch(
             voice_actor_id: w.voice_actor_id,
             performance: w.performance || "dialogues",
             note: w.note || "",
-            highlight: w.highlight ?? false,
             expectedUpdatedAt: w.updated_at,
             expected: {
               actor_id: w.actor_id,
@@ -965,7 +959,6 @@ watch(
               voice_actor_id: w.voice_actor_id,
               performance: w.performance,
               note: w.note,
-              highlight: w.highlight,
               status: w.status,
             },
           };

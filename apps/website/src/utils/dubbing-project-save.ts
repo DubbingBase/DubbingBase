@@ -22,7 +22,7 @@ export function getEditableDubbingProjectStatus(value: string | null): DubbingPr
 
 export type WorkExpectedValues = Pick<
   Tables<"work">,
-  "actor_id" | "character_name" | "voice_actor_id" | "performance" | "note" | "highlight" | "status"
+  "actor_id" | "character_name" | "voice_actor_id" | "performance" | "note" | "status"
 > & {
   game_character_id?: Tables<"work">["game_character_id"];
   /** Sent by the movie editor, which compares the role too; other editors leave it out. */
@@ -47,7 +47,6 @@ export type DubbingProjectCastSaveRow = Partial<
     | "voice_actor_id"
     | "performance"
     | "note"
-    | "highlight"
   >
 > & {
   id?: number;
@@ -65,7 +64,6 @@ export interface GameProjectCastEditorRow {
   voice_actor_id: number | null;
   performance: string;
   note: string;
-  highlight: boolean;
   expectedUpdatedAt?: string | null;
   expected?: WorkExpectedValues;
 }
@@ -96,7 +94,6 @@ export function serializeGameProjectCastRows(
         voice_actor_id: row.voice_actor_id || null,
         performance: row.performance || "dialogues",
         note: row.note || null,
-        highlight: row.highlight ? true : false,
       },
     ];
   });

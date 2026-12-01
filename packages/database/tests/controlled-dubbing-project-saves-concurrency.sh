@@ -89,7 +89,6 @@ work_info="$(psql_local -c "
     'voice_actor_id', work.voice_actor_id,
     'performance', work.performance,
     'note', work.note,
-    'highlight', work.highlight,
     'status', work.status
   )::TEXT
   FROM public.work AS work
@@ -184,7 +183,7 @@ work_info="$(psql_local -c "
     'actor_id', work.actor_id,
     'character_name', work.character_name, 'voice_actor_id', work.voice_actor_id,
     'performance', work.performance, 'note', work.note,
-    'highlight', work.highlight, 'status', work.status
+    'status', work.status
   )::TEXT
   FROM public.work AS work WHERE work.dubbing_project_id = $project_id::BIGINT
 ")"

@@ -82,7 +82,6 @@ function isExpectedValues(value: unknown): value is WorkExpectedValues {
       "voice_actor_id",
       "performance",
       "note",
-      "highlight",
       "status",
     ]) ||
     !("actor_id" in value) ||
@@ -90,7 +89,6 @@ function isExpectedValues(value: unknown): value is WorkExpectedValues {
     !("voice_actor_id" in value) ||
     !("performance" in value) ||
     !("note" in value) ||
-    !("highlight" in value) ||
     !("status" in value)
   ) {
     return false;
@@ -104,7 +102,6 @@ function isExpectedValues(value: unknown): value is WorkExpectedValues {
     isOptionalId(value.voice_actor_id) &&
     isOptionalText(value.performance) &&
     isOptionalText(value.note) &&
-    (value.highlight === null || typeof value.highlight === "boolean") &&
     isOptionalText(value.status)
   );
 }
@@ -124,7 +121,6 @@ function parseCastRow(value: unknown, contentType: MediaType): CastSaveRow {
       "voice_actor_id",
       "performance",
       "note",
-      "highlight",
     ])
   ) {
     throw projectSaveError(400, "Invalid cast assignments");
@@ -144,7 +140,6 @@ function parseCastRow(value: unknown, contentType: MediaType): CastSaveRow {
     ("character_name" in value && !isOptionalText(value.character_name)) ||
     ("performance" in value && !isOptionalText(value.performance)) ||
     ("note" in value && !isOptionalText(value.note)) ||
-    ("highlight" in value && value.highlight !== null && typeof value.highlight !== "boolean") ||
     ("actor_id" in value && contentType !== "movie" && contentType !== "tv") ||
     ("game_character_id" in value && contentType !== "video_game") ||
     ("movie_character_id" in value && contentType !== "movie") ||
@@ -175,9 +170,6 @@ function parseCastRow(value: unknown, contentType: MediaType): CastSaveRow {
   if ("performance" in value && isOptionalText(value.performance))
     row.performance = value.performance;
   if ("note" in value && isOptionalText(value.note)) row.note = value.note;
-  if ("highlight" in value && (value.highlight === null || typeof value.highlight === "boolean")) {
-    row.highlight = value.highlight;
-  }
   return row;
 }
 

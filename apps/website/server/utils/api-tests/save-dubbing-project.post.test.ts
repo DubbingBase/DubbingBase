@@ -125,7 +125,6 @@ function validBody() {
           voice_actor_id: 8,
           performance: "dialogues",
           note: null,
-          highlight: false,
           status: "validated",
         },
         actor_id: 12,
@@ -133,7 +132,6 @@ function validBody() {
         voice_actor_id: 8,
         performance: "dialogues",
         note: null,
-        highlight: false,
       },
     ],
   };
@@ -262,7 +260,6 @@ describe("POST /api/save-dubbing-project", () => {
           voice_actor_id: 8,
           performance: "dialogues",
           note: null,
-          highlight: false,
         },
       ],
     };

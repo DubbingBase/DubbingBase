@@ -28,7 +28,6 @@ export type EditorProjectWork = Pick<
   | "voice_actor_id"
   | "performance"
   | "note"
-  | "highlight"
   | "status"
   | "movie_character_id"
   | "show_character_id"

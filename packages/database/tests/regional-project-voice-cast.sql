@@ -153,7 +153,6 @@ BEGIN
   SET character_name = 'Rich character',
       note = 'Preserve this note',
       reviewed_status = 'accepted',
-      highlight = true,
       performance = 'singing',
       status = 'reviewed'
   WHERE dubbing_project_id = project_id AND actor_id = actor_rich
@@ -179,7 +178,6 @@ BEGIN
       AND work.character_name = 'Rich character'
       AND work.note = 'Preserve this note'
       AND work.reviewed_status = 'accepted'
-      AND work.highlight IS TRUE
       AND work.performance = 'singing'
       AND work.status = 'reviewed'
       AND project.status = 'in_progress'

@@ -20,7 +20,6 @@ const workSchema = z.object({
   status: z.string().nullable(),
   reviewed_status: z.enum(["waiting", "accepted", "rejected"]).nullable(),
   note: z.string().nullable(),
-  highlight: z.boolean().nullable(),
   created_at: z.string().nullable(),
   created_by: z.string().nullable(),
   updated_at: z.string(),

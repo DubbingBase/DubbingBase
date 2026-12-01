@@ -118,7 +118,7 @@ BEGIN
   BEGIN
     PERFORM public.merge_work_duplicates_atomic(
       alice_id, ARRAY[alice_id, alice_duplicate_id],
-      '{"performance":"dialogues","status":null,"reviewed_status":null,"note":null,"highlight":false,"character_name":"Bob"}'::jsonb,
+      '{"performance":"dialogues","status":null,"reviewed_status":null,"note":null,"character_name":"Bob"}'::jsonb,
       admin_id
     );
     RAISE EXCEPTION 'merge changed free-text role identity';
@@ -128,7 +128,7 @@ BEGIN
 
   merge_result := public.merge_work_duplicates_atomic(
     alice_id, ARRAY[alice_id, alice_duplicate_id],
-    '{"performance":"dialogues","status":null,"reviewed_status":null,"note":null,"highlight":false,"character_name":" alice "}'::jsonb,
+    '{"performance":"dialogues","status":null,"reviewed_status":null,"note":null,"character_name":" alice "}'::jsonb,
     admin_id
   );
   IF (merge_result->>'preservedVotes')::integer <> 1

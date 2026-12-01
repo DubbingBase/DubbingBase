@@ -120,12 +120,12 @@ BEGIN
       jsonb_build_object(
         'actor_id', 563651101, 'character_name', 'Rôle: Pilote',
         'voice_actor_id', 563651001, 'performance', 'dialogues',
-        'note', 'Free text survives', 'highlight', FALSE
+        'note', 'Free text survives'
       ),
       jsonb_build_object(
         'actor_id', 563651101, 'character_name', 'Rôle: Capitaine',
         'voice_actor_id', 563651001, 'performance', 'singing',
-        'note', NULL, 'highlight', TRUE
+        'note', NULL
       )
     )
   ) AS result;
@@ -179,12 +179,12 @@ BEGIN
       jsonb_build_object(
         'actor_id', 563651101, 'character_name', 'Rôle: Pilote',
         'voice_actor_id', 563651001, 'performance', 'dialogues',
-        'note', 'Free text survives', 'highlight', FALSE
+        'note', 'Free text survives'
       ),
       jsonb_build_object(
         'actor_id', 563651101, 'character_name', 'Rôle: Capitaine',
         'voice_actor_id', 563651001, 'performance', 'singing',
-        'note', NULL, 'highlight', TRUE
+        'note', NULL
       )
     )
   ) AS result;
@@ -210,12 +210,12 @@ BEGIN
         jsonb_build_object(
           'actor_id', 563651101, 'character_name', 'Rôle: Pilote',
           'voice_actor_id', 563651001, 'performance', 'dialogues',
-          'note', 'Free text survives', 'highlight', FALSE
+          'note', 'Free text survives'
         ),
         jsonb_build_object(
           'actor_id', 563651101, 'character_name', 'Rôle: Capitaine',
           'voice_actor_id', 563651001, 'performance', 'singing',
-          'note', NULL, 'highlight', TRUE
+          'note', NULL
         )
       )
     );
@@ -253,7 +253,7 @@ BEGIN
           'actor_id', v_work_one.actor_id,
           'character_name', v_work_one.character_name, 'voice_actor_id', v_work_one.voice_actor_id,
           'performance', v_work_one.performance, 'note', v_work_one.note,
-          'highlight', v_work_one.highlight, 'status', v_work_one.status
+          'status', v_work_one.status
         ),
         'voice_actor_id', 563651002, 'character_name', 'Rôle: Navigateur'
       ),
@@ -264,7 +264,7 @@ BEGIN
           'actor_id', v_work_two.actor_id,
           'character_name', v_work_two.character_name, 'voice_actor_id', v_work_two.voice_actor_id,
           'performance', v_work_two.performance, 'note', v_work_two.note,
-          'highlight', v_work_two.highlight, 'status', v_work_two.status
+          'status', v_work_two.status
         ),
         'note', 'Updated without replacing role identity'
       )
@@ -378,7 +378,7 @@ BEGIN
           'actor_id', v_work_one.actor_id,
           'character_name', v_work_one.character_name, 'voice_actor_id', v_work_one.voice_actor_id,
           'performance', v_work_one.performance, 'note', v_work_one.note,
-          'highlight', v_work_one.highlight, 'status', v_work_one.status
+          'status', v_work_one.status
         ),
         'character_name', 'Cross-project overwrite'
       ))
@@ -666,7 +666,7 @@ BEGIN
           'actor_id', work.actor_id,
           'character_name', work.character_name, 'voice_actor_id', work.voice_actor_id,
           'performance', work.performance, 'note', work.note,
-          'highlight', work.highlight, 'status', work.status
+          'status', work.status
         ) FROM public.work AS work WHERE work.id = v_work_id),
         'character_name', 'Delete rollback fixture'
       ))

@@ -192,14 +192,6 @@
                 <option value="rejected">rejected</option>
               </select>
             </label>
-            <label
-              class="flex items-center gap-2 self-end rounded-md border theme-border px-3 py-2 text-sm theme-text"
-              ><input
-                v-model="finalValues.highlight"
-                type="checkbox"
-                class="accent-[var(--app-color-primary)]"
-              />{{ t("admin.duplicatesWork.highlight") }}</label
-            >
             <label class="block text-xs font-semibold theme-text-muted sm:col-span-2"
               >{{ t("admin.duplicatesWork.note") }}
               <textarea
@@ -335,19 +327,6 @@
                     <option value="accepted">accepted</option>
                     <option value="rejected">rejected</option>
                   </select></template
-                >
-                <template v-else-if="field.key === 'highlight'"
-                  ><label class="flex items-center gap-2 py-2 text-sm theme-text"
-                    ><input
-                      v-model="finalValues.highlight"
-                      type="checkbox"
-                      class="accent-[var(--app-color-primary)]"
-                    />{{
-                      finalValues.highlight
-                        ? t("admin.duplicatesWork.enabled")
-                        : t("admin.duplicatesWork.disabled")
-                    }}</label
-                  ></template
                 >
                 <template v-else-if="field.key === 'note'">
                   <textarea
@@ -521,7 +500,6 @@ const provenance = ref<Record<EditableWorkField, number>>({
   status: 0,
   reviewed_status: 0,
   note: 0,
-  highlight: 0,
   character_name: 0,
 });
 const finalValues = ref<EditableWorkValues>({
@@ -529,7 +507,6 @@ const finalValues = ref<EditableWorkValues>({
   status: null,
   reviewed_status: null,
   note: null,
-  highlight: null,
   character_name: null,
 });
 const initialFinalValues = ref<EditableWorkValues>({ ...finalValues.value });

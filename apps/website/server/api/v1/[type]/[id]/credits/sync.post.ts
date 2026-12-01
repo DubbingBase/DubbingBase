@@ -48,13 +48,11 @@ type RankChange = { from: number | null; to: number | null };
 function diffCredit(
   item: {
     performance?: Performance;
-    highlight?: boolean;
     movie_character_id?: string | null;
     show_character_id?: string | null;
   },
   current: {
     performance: string | null;
-    highlight: boolean | null;
     roleId: string | null;
   },
   roleColumn: TmdbRoleColumn | null,
@@ -62,7 +60,6 @@ function diffCredit(
 ) {
   const changes: {
     performance?: { from: string | null; to: Performance };
-    highlight?: { from: boolean; to: boolean };
     movie_character_id?: { from: string | null; to: string };
     show_character_id?: { from: string | null; to: string };
     cast_rank?: RankChange;
@@ -75,10 +72,6 @@ function diffCredit(
   }
   if (item.performance !== undefined && item.performance !== current.performance) {
     changes.performance = { from: current.performance, to: item.performance };
-  }
-  const highlight = current.highlight ?? false;
-  if (item.highlight !== undefined && item.highlight !== highlight) {
-    changes.highlight = { from: highlight, to: item.highlight };
   }
   return Object.keys(changes).length > 0 ? changes : null;
 }
@@ -103,8 +96,6 @@ const SyncItem = v.strictObject({
    * that already exists, a different or missing link is updated; omit it to leave the link alone.
    */
   show_character_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid(), v.toLowerCase())), null),
-  /** Main character flag. Defaults to false on a new credit; omit it to leave an existing credit's alone. */
-  highlight: v.optional(v.boolean()),
   /**
    * Games only: puts the credit's game character at this position of the game's cast order
    * (1 = first, shared by every language); the others shift. Null takes it out of the order; omit
@@ -140,7 +131,7 @@ export const route = defineApiRoute({
     data: v.array(
       v.object({
         /**
-         * `create` adds a credit; `update` changes `performance`, `highlight` or `cast_rank` of the credit that
+         * `create` adds a credit; `update` changes `performance` or `cast_rank` of the credit that
          * already holds that role; `unchanged` means it already matches. Credits not listed in the
          * request are never touched or deleted.
          */
@@ -157,7 +148,6 @@ export const route = defineApiRoute({
             performance: v.optional(
               v.object({ from: v.nullable(v.string()), to: performanceSchema }),
             ),
-            highlight: v.optional(v.object({ from: v.boolean(), to: v.boolean() })),
             movie_character_id: v.optional(
               v.object({ from: v.nullable(v.string()), to: v.string() }),
             ),
@@ -181,7 +171,6 @@ export const route = defineApiRoute({
             game_character_id: v.nullable(v.string()),
             movie_character_id: v.nullable(v.string()),
             show_character_id: v.nullable(v.string()),
-            highlight: v.boolean(),
             cast_rank: v.nullable(v.number()),
           }),
         ),
@@ -206,7 +195,6 @@ export const route = defineApiRoute({
       id: number;
       gameCharacterId: string | null;
       linked: string | null;
-      highlight: boolean | null;
       performance: string | null;
       roleId: string | null;
       updatedAt: string;
@@ -319,7 +307,7 @@ export const route = defineApiRoute({
         const { data: works, error: worksError } = await supabase
           .from("work")
           .select(
-            "id, character_name, actor_id, game_character_id, movie_character_id, show_character_id, highlight, performance, updated_at",
+            "id, character_name, actor_id, game_character_id, movie_character_id, show_character_id, performance, updated_at",
           )
           .eq("dubbing_project_id", project.id)
           .eq("voice_actor_id", item.voice_actor_id);
@@ -349,7 +337,6 @@ export const route = defineApiRoute({
             id: exact.id,
             gameCharacterId: exact.game_character_id,
             linked: null,
-            highlight: exact.highlight,
             performance: exact.performance,
             roleId: roleColumn === null ? null : exact[roleColumn],
             updatedAt: exact.updated_at,
@@ -374,7 +361,6 @@ export const route = defineApiRoute({
               id: only.id,
               gameCharacterId: only.game_character_id,
               linked: only.game_character_id,
-              highlight: only.highlight,
               performance: only.performance,
               roleId: roleColumn === null ? null : only[roleColumn],
               updatedAt: only.updated_at,
@@ -500,7 +486,6 @@ export const route = defineApiRoute({
               game_character_id: item.game_character_id,
               movie_character_id: item.movie_character_id,
               show_character_id: item.show_character_id,
-              highlight: item.highlight ?? false,
               cast_rank: item.cast_rank ?? null,
             },
           };
@@ -532,7 +517,6 @@ export const route = defineApiRoute({
               show_character_id: item.show_character_id,
               character_name: item.character_name,
               performance: item.performance ?? "dialogues",
-              highlight: item.highlight ?? false,
               ...rank,
             },
           },
@@ -547,11 +531,12 @@ export const route = defineApiRoute({
             work_id: match.id,
             expected_updated_at: match.updatedAt,
             ...(change?.performance ? { performance: change.performance.to } : {}),
-            ...(change?.highlight ? { highlight: change.highlight.to } : {}),
             ...(change?.movie_character_id
               ? { movie_character_id: change.movie_character_id.to }
               : {}),
-            ...(change?.show_character_id ? { show_character_id: change.show_character_id.to } : {}),
+            ...(change?.show_character_id
+              ? { show_character_id: change.show_character_id.to }
+              : {}),
             ...rank,
           },
         },
