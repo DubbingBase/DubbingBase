@@ -456,7 +456,6 @@ interface GameDubbingProject {
 }
 
 import { computed, ref, watch } from "vue";
-import { refDebounced } from "@vueuse/core";
 import {
   ArrowLeftIcon,
   ChevronDownIcon,
@@ -590,25 +589,13 @@ const hasGameFacts = computed(() =>
 );
 const formatReleaseYear = (ts?: number) => (ts ? new Date(ts * 1000).getFullYear().toString() : "");
 
-const searchQuery = ref("");
-const searchInput = ref("");
 const { page: castPage, setPage: setCastPage } = useUrlPagination("castPage");
-const debouncedSearch = refDebounced(searchInput, 150);
-watch(debouncedSearch, (val) => {
-  searchQuery.value = val;
-});
-watch([searchQuery, activeDubId], ([search, dub], [previousSearch, previousDub]) => {
-  if (
-    search !== previousSearch ||
-    (typeof previousDub === "number" &&
-      previousDub > 0 &&
-      typeof dub === "number" &&
-      dub > 0 &&
-      dub !== previousDub)
-  ) {
+const { input: searchInput, filter: searchQuery } = useHistoryEntryFilter(
+  "game-cast-filter",
+  () => {
     void setCastPage(1);
-  }
-});
+  },
+);
 
 const completeCastItems = computed(() =>
   formatGameDetailCastCards(data.value?.characters || [], activeDubProject.value),

@@ -105,7 +105,7 @@
               }}</NuxtLink>
             </li>
             <li>
-              <NuxtLink :to="localePath('/search')" class="theme-hover-text transition">{{
+              <NuxtLink :to="searchLink" class="theme-hover-text transition">{{
                 t("footer.search")
               }}</NuxtLink>
             </li>
@@ -207,4 +207,8 @@ import { TwitterIcon, InstagramIcon, MailIcon, MessageSquareIcon } from "lucide-
 
 const { t } = useI18n();
 const localePath = useLocalePathPrefix();
+const route = useRoute();
+const searchLink = computed(() =>
+  route.path === localePath("/search") ? route.fullPath : localePath("/search"),
+);
 </script>

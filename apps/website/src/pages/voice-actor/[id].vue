@@ -692,7 +692,7 @@ import {
   APP_LOCALES,
 } from "@app/shared-logic";
 import { fetchVoiceActorPageData } from "../../composables/useVoiceActorPageData";
-import { useRouter, useRoute } from "vue-router";
+import { useRouter } from "vue-router";
 import {
   Clapperboard as ClapperboardIcon,
   User as UserIcon,
@@ -790,6 +790,27 @@ const { voiceActor, profilePicture, backdropPath, loading, searchQuery, filtered
   voiceActorData;
 
 const searchInput = ref("");
+const displayMode = ref<"grouped" | "list">("grouped");
+const sortMode = ref<"newest" | "oldest">("newest");
+const activeTab = ref<string>("all");
+const { page: worksPage, setPage: setWorksPage } = useUrlPagination("worksPage");
+
+const groupPages = ref<Record<string, number>>({});
+const filmographyState = useHistoryEntryState("voice-actor", () => ({
+  searchInput: searchInput.value,
+  displayMode: displayMode.value,
+  sortMode: sortMode.value,
+  activeTab: activeTab.value,
+  groupPages: { ...groupPages.value },
+}));
+if (filmographyState) {
+  searchInput.value = filmographyState.searchInput;
+  searchQuery.value = filmographyState.searchInput;
+  displayMode.value = filmographyState.displayMode;
+  sortMode.value = filmographyState.sortMode;
+  activeTab.value = filmographyState.activeTab;
+  groupPages.value = filmographyState.groupPages;
+}
 const debouncedSearch = refDebounced(searchInput, 150);
 watch(debouncedSearch, (val) => {
   searchQuery.value = val;
@@ -940,11 +961,6 @@ useHead({
   ],
 });
 
-const displayMode = ref<"grouped" | "list">("grouped");
-const sortMode = ref<"newest" | "oldest">("newest");
-const activeTab = ref<string>("all");
-const { page: worksPage, setPage: setWorksPage } = useUrlPagination("worksPage");
-
 const filteredWorks = computed(() => {
   const works = filteredEnhancedWork.value.filter((item) => {
     return (
@@ -985,7 +1001,6 @@ const worksItems = computed(() =>
     (item): item is VoiceActorWorkItem => !isVoiceActorWorkGroup(item),
   ),
 );
-const groupPages = ref<Record<string, number>>({});
 const groupedWorks = computed(() =>
   worksPageData.value.data.filter(isVoiceActorWorkGroup).map((group) => ({
     ...group,
@@ -1097,11 +1112,15 @@ const categoryTabs = computed(() => {
   });
 });
 
-watch(categoryTabs, (tabs) => {
-  if (activeTab.value !== "all" && !tabs.some((t) => t.id === activeTab.value)) {
-    activeTab.value = "all";
-  }
-});
+watch(
+  categoryTabs,
+  (tabs) => {
+    if (activeTab.value !== "all" && !tabs.some((t) => t.id === activeTab.value)) {
+      activeTab.value = "all";
+    }
+  },
+  { immediate: true },
+);
 
 const workedStudios = computed(() => {
   const studiosMap = new Map<number, { id: number; name: string; logo_url: string | null }>();

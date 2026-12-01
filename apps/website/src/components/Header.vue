@@ -63,6 +63,7 @@
     <div class="flex items-center gap-1 md:gap-2 ml-auto shrink-0">
       <!-- Mobile Search Trigger -->
       <NuxtLink
+        v-if="route.path !== localePath('/search')"
         :to="localePath('/search')"
         data-testid="mobile-search-trigger"
         :aria-label="t('search.placeholder')"

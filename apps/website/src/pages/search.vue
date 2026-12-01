@@ -27,7 +27,6 @@
             type="search"
             role="combobox"
             data-testid="search-input"
-            autofocus
             :placeholder="t('search.placeholder')"
             class="w-full rounded-full border py-3 pl-12 pr-12 text-base shadow-sm outline-none theme-border theme-surface-raised theme-text theme-placeholder theme-focus"
             :aria-expanded="!loading && filteredResults.length > 0"
@@ -83,7 +82,6 @@
             :id="resultId(item)"
             role="option"
             :aria-selected="index === selectedIndex"
-            @select="handleSelect(item)"
           />
         </div>
 
@@ -138,8 +136,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Loader2Icon, SearchIcon, XIcon } from "lucide-vue-next";
 import { fetchSearchData, type SearchResult } from "@app/shared-logic";
@@ -157,7 +154,7 @@ const localePath = useLocalePath();
 const queryFromRoute = (value: unknown): string => (typeof value === "string" ? value : "");
 
 const query = ref(queryFromRoute(route.query.q));
-const results = ref<SearchResult[]>([]);
+const results = shallowRef<SearchResult[]>([]);
 const loading = ref(false);
 const error = ref(false);
 const searchFilterValues: SearchFilter[] = ["all", ...searchTypeOptions];
@@ -167,6 +164,25 @@ const selectedFilter = ref<SearchFilter>(filterFromRoute(route.query.type));
 const selectedIndex = ref(-1);
 const searchInput = ref<HTMLInputElement | null>(null);
 let activeController: AbortController | null = null;
+
+const snapshot = useHistoryEntryState("search", () =>
+  loading.value
+    ? undefined
+    : {
+        query: query.value,
+        filter: selectedFilter.value,
+        results: results.value,
+        selectedIndex: selectedIndex.value,
+        error: error.value,
+      },
+);
+if (snapshot) {
+  query.value = snapshot.query;
+  selectedFilter.value = snapshot.filter;
+  results.value = snapshot.results;
+  selectedIndex.value = snapshot.selectedIndex;
+  error.value = snapshot.error;
+}
 
 const hasQuery = computed(() => query.value.trim().length > 0);
 const queryReady = computed(() => query.value.trim().length >= 2);
@@ -213,13 +229,16 @@ const markPointerModality = (event: PointerEvent): void => {
 };
 
 const syncQueryToUrl = (value: string): void => {
-  const currentQuery = queryFromRoute(route.query.q);
-  if (currentQuery === value) return;
+  const filter = selectedFilter.value;
+  if (queryFromRoute(route.query.q) === value && filterFromRoute(route.query.type) === filter) {
+    return;
+  }
 
   void router.replace({
     query: {
       ...route.query,
       q: value || undefined,
+      type: filter === "all" ? undefined : filter,
     },
   });
 };
@@ -277,16 +296,14 @@ const keepInputFocus = (event: PointerEvent): void => {
   if (event.pointerType === "touch") event.preventDefault();
 };
 
-const handleSelect = (item: SearchResult): void => {
-  void router.push(localePath(getSearchResultRoute(item)));
-};
-
 /** Open the selected result, or the first result when none is selected. */
 const selectCurrent = (): void => {
   if (loading.value) return;
 
   const item = filteredResults.value[selectedIndex.value] ?? filteredResults.value[0];
-  if (item) handleSelect(item);
+  if (!item) return;
+
+  void router.push(localePath(getSearchResultRoute(item)));
 };
 
 const navigateResults = (direction: number): void => {
@@ -297,10 +314,19 @@ const navigateResults = (direction: number): void => {
   );
 };
 
-watch(query, scheduleSearch);
+watch(query, (value, previous) => {
+  if (value.trim() !== previous.trim()) scheduleSearch(value);
+});
 watch(selectedFilter, () => {
   selectedIndex.value = -1;
+  syncQueryToUrl(query.value.trim());
 });
+watch(
+  () => route.query.type,
+  (value) => {
+    selectedFilter.value = filterFromRoute(value);
+  },
+);
 watch(
   () => route.query.q,
   (value) => {
@@ -327,7 +353,9 @@ useSeoMeta({
 onMounted(() => {
   document.addEventListener("keydown", markKeyboardModality, true);
   document.addEventListener("pointerdown", markPointerModality, true);
-  void nextTick(() => searchInput.value?.focus());
+  if (snapshot) return;
+
+  void nextTick(() => searchInput.value?.focus({ preventScroll: true }));
   scheduleSearch(query.value);
 });
 

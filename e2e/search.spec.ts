@@ -30,11 +30,8 @@ test.describe("Global Search Page", () => {
     });
 
     await waitForVueHydration(page);
-    await Promise.all([
-      page.waitForURL(/\/search(?:\?|$)/, { timeout: 5000 }),
-      page.getByTestId("header-search-trigger").click(),
-    ]);
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByTestId("header-search-trigger").click();
+    await expect(page).toHaveURL(/\/search$/);
     await waitForVueHydration(page);
 
     const searchInput = page.getByTestId("search-input");
@@ -55,9 +52,7 @@ test.describe("Global Search Page", () => {
 
   test("opens the first result on Enter without preselecting it", async ({ page }) => {
     await setupMockApi(page);
-    await page.goto("/");
-    await waitForVueHydration(page);
-    await page.getByTestId("header-search-trigger").click();
+    await page.goto("/search");
     await waitForVueHydration(page);
 
     const input = page.getByTestId("search-input");
@@ -80,14 +75,14 @@ test.describe("Global Search Page", () => {
     const submitButton = page.getByTestId("home-search-submit");
     await expect(submitButton).toBeEnabled();
     await Promise.all([
-      page.waitForURL(/\/search\?q=Richard$/, { timeout: 10000 }),
+      page.waitForURL(/\/search\?q=Richard&type=movie$/, { timeout: 10000 }),
       homeSearchInput.press("Enter"),
     ]);
 
     await waitForVueHydration(page);
     const searchInput = page.getByTestId("search-input");
     await expect(searchInput).toHaveValue("Richard");
-    await expect(page.getByRole("option", { name: /Richard Darbois/ })).toBeVisible({
+    await expect(page.getByRole("option", { name: /Raiders of the Lost Ark/ })).toBeVisible({
       timeout: 10000,
     });
   });
@@ -100,7 +95,7 @@ test.describe("Global Search Page", () => {
     const submitButton = page.getByTestId("home-search-submit");
     await expect(submitButton).toBeEnabled();
     await Promise.all([
-      page.waitForURL(/\/search\?q=Richard$/, { timeout: 10000 }),
+      page.waitForURL(/\/search\?q=Richard&type=movie$/, { timeout: 10000 }),
       submitButton.click(),
     ]);
     await waitForVueHydration(page);
@@ -127,13 +122,16 @@ test.describe("Global Search Page", () => {
     await expect(page).toHaveURL(homepageUrl);
   });
 
-  test("preserves the selected locale when submitting homepage search", async ({ page }) => {
+  test("preserves the selected locale when submitting homepage search", async ({
+    page,
+    baseURL,
+  }) => {
     await setupMockApi(page);
     await page.context().addCookies([
       {
         name: "user_lang",
         value: "fr",
-        url: "http://localhost:3050",
+        url: baseURL,
       },
     ]);
     await openHomepage(page, "/fr/search");
@@ -142,7 +140,7 @@ test.describe("Global Search Page", () => {
     const submitButton = page.getByTestId("home-search-submit");
     await expect(submitButton).toBeEnabled();
     await Promise.all([
-      page.waitForURL(/\/fr\/search\?q=Richard$/, { timeout: 10000 }),
+      page.waitForURL(/\/fr\/search\?q=Richard&type=movie$/, { timeout: 10000 }),
       submitButton.click(),
     ]);
     await waitForVueHydration(page);
@@ -152,11 +150,6 @@ test.describe("Global Search Page", () => {
   test("navigates from keyboard shortcuts and focuses the input", async ({ page }) => {
     await setupMockApi(page);
     await page.goto("/movie/85");
-    await waitForVueHydration(page);
-    await expect(page.getByRole("heading", { name: "Raiders of the Lost Ark" })).toBeVisible({
-      timeout: 15000,
-    });
-    await page.reload({ waitUntil: "domcontentloaded" });
     await waitForVueHydration(page);
     await expect(page.getByRole("heading", { name: "Raiders of the Lost Ark" })).toBeVisible({
       timeout: 15000,
@@ -281,18 +274,51 @@ test.describe("Global Search Page", () => {
     await expect(filters.getByRole("button", { name: /Toys/ })).toBeVisible();
   });
 
-  test("navigates to a voice actor page when selecting a result", async ({ page }) => {
-    await setupMockApi(page);
+  test("restores the search on Back without fetching it again", async ({ page }) => {
+    let searchRequests = 0;
+    await setupMockApi(page, {
+      searchResults: [
+        { id: 85, title: "Raiders of the Lost Ark", media_type: "movie" },
+        ...Array.from({ length: 20 }, (_, index) => ({
+          id: index + 100,
+          voice_actor_name: `Voice actor ${index}`,
+          media_type: "voice_actor",
+        })),
+        { id: 1, voice_actor_name: "Richard Darbois", media_type: "voice_actor" },
+      ],
+      searchStatus: () => {
+        searchRequests += 1;
+        return 200;
+      },
+    });
     await page.goto("/search?q=Richard");
     await waitForVueHydration(page);
 
-    const resultItem = page.getByRole("option", {
-      name: /Richard Darbois/,
-    });
-    await expect(resultItem).toBeVisible({ timeout: 10000 });
-    await Promise.all([page.waitForURL(/\/voice-actor\/1/, { timeout: 5000 }), resultItem.click()]);
-    await expect(page.getByRole("heading", { name: "Richard Darbois" })).toBeVisible({
-      timeout: 10000,
-    });
+    const filter = page.getByRole("button", { name: "Voice Actor", exact: true });
+    const resultItem = page.getByRole("option", { name: /Richard Darbois/ });
+    await expect(resultItem).toBeVisible();
+    await filter.click();
+    await expect(page.getByRole("option")).toHaveCount(21);
+    await expect(page).toHaveURL(/\/search\?q=Richard&type=voice_actor$/);
+    const searchInput = page.getByTestId("search-input");
+    await searchInput.press("ArrowDown");
+    const selection = await searchInput.getAttribute("aria-activedescendant");
+    expect(selection).toBeTruthy();
+    await resultItem.scrollIntoViewIfNeeded();
+    const scrollY = await page.evaluate(() => window.scrollY);
+    expect(scrollY).toBeGreaterThan(0);
+
+    await resultItem.click();
+    await expect(page).toHaveURL(/\/voice-actor\/1/);
+    await expect(page.getByRole("heading", { name: "Richard Darbois" })).toBeVisible();
+
+    expect(await page.goBack()).toBeNull();
+    await expect(page).toHaveURL(/\/search\?q=Richard&type=voice_actor$/);
+    await expect(searchInput).toHaveValue("Richard");
+    await expect(searchInput).toHaveAttribute("aria-activedescendant", selection ?? "");
+    await expect(filter).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("option")).toHaveCount(21);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY);
+    expect(searchRequests).toBe(1);
   });
 });

@@ -186,7 +186,6 @@ import {
 import { ref, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { refDebounced } from "@vueuse/core";
 import MediaSkeleton from "../../components/MediaSkeleton.vue";
 import { detailProjectVoiceActorCount } from "../../utils/detail-dub-projects";
 import MediaDetailsLayout from "../../components/layout/MediaDetailsLayout.vue";
@@ -268,21 +267,12 @@ const authorsText = computed(() => {
 const getDisplayLanguage = useDubbingLanguageLabel();
 
 // Client-side search with debounce
-const searchInput = ref("");
-const debouncedSearch = refDebounced(searchInput, 150);
-
-watch([debouncedSearch, activeDubId], ([search, dub], [previousSearch, previousDub]) => {
-  if (
-    search !== previousSearch ||
-    (typeof previousDub === "number" &&
-      previousDub > 0 &&
-      typeof dub === "number" &&
-      dub > 0 &&
-      dub !== previousDub)
-  ) {
+const { input: searchInput, filter: debouncedSearch } = useHistoryEntryFilter(
+  "audiobook-cast-filter",
+  () => {
     void setCastPage(1);
-  }
-});
+  },
+);
 
 const { data: castData } = await useAsyncData(
   () =>

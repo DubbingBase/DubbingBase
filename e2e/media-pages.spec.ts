@@ -130,7 +130,7 @@ test.describe("Media Detail Pages", () => {
     await expect(page.getByText("Dubbing Brothers", { exact: true })).toHaveCount(0);
   });
 
-  test("refetches movie data when browser back returns to the detail page", async ({ page }) => {
+  test("restores the movie filter and fetches fresh data on Back", async ({ page }) => {
     await setupMockApi(page);
     const freshMovie = structuredClone(MOCK_MOVIE);
     freshMovie.movie.title = "Raiders of the Lost Ark (Updated)";
@@ -149,16 +149,27 @@ test.describe("Media Detail Pages", () => {
     await waitForVueHydration(page);
     await expect(page.getByRole("heading", { name: "Raiders of the Lost Ark" })).toBeVisible();
 
+    const castFilter = page.locator('main input[type="search"]');
+    await castFilter.fill("Indiana");
+    await page.getByRole("link", { name: /American English/ }).click();
+    await expect(page).toHaveURL(/\/movie\/85\?dub=8501$/);
+    await castFilter.fill("Richard");
     await page.locator('a[href*="/voice-actor/1"]').first().click();
     await expect(page).toHaveURL(/\/voice-actor\/1/);
     await page.goBack();
 
+    await expect(page).toHaveURL(/\/movie\/85\?dub=8501$/);
+    await expect(castFilter).toHaveValue("Richard");
     await expect.poll(() => movieRequests).toBe(1);
     await expect(
       page.getByRole("heading", {
         name: "Raiders of the Lost Ark (Updated)",
       }),
     ).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/movie\/85$/);
+    await expect(castFilter).toHaveValue("Indiana");
   });
 
   test("renders TV Show detail page with cast and seasons", async ({ page }) => {

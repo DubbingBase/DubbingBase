@@ -2,11 +2,17 @@
 import { useResizeObserver, useScroll } from "@vueuse/core";
 import { ChevronLeft, ChevronRight } from "lucide-vue-next";
 
-defineProps<{ id: string; label: string; variant?: "actor" }>();
+const props = defineProps<{ id: string; label: string; variant?: "actor" }>();
 
 const rail = ref<HTMLElement | null>(null);
 const { arrivedState, measure } = useScroll(rail);
 useResizeObserver(rail, measure);
+const scrollLeft = useHistoryEntryState(`home-rail:${props.id}`, () => rail.value?.scrollLeft);
+onMounted(() => {
+  if (scrollLeft === undefined) return;
+  rail.value?.scrollTo({ left: scrollLeft, behavior: "instant" });
+  measure();
+});
 
 function scrollPage(direction: number) {
   if (!rail.value || (direction < 0 ? arrivedState.left : arrivedState.right)) return;
