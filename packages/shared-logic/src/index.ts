@@ -36,3 +36,4 @@ export * from "./utils/character-identity";
 export * from "./utils/narrow";
 export * from "./utils/media-image";
 export * from "./utils/voice-actor-work-groups";
+export * from "./picture-credit";

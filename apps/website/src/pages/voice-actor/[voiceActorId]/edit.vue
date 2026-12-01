@@ -113,6 +113,56 @@
         <p class="text-[10px] theme-text-muted leading-normal">
           {{ $t("voiceActorEdit.supportedFileFormats") }}
         </p>
+        <fieldset
+          v-if="showPictureCredit"
+          :disabled="!canEditPictureCredit"
+          :title="canEditPictureCredit ? undefined : $t('voiceActorEdit.trustedOnlyPictureCredit')"
+          class="w-full space-y-3 text-left disabled:opacity-60"
+        >
+          <legend class="text-xs font-semibold theme-text-muted uppercase tracking-wider mb-2">
+            {{ $t("voiceActorEdit.pictureCreditTitle") }}
+          </legend>
+          <label class="block space-y-1">
+            <span class="text-xs theme-text-muted">{{ $t("voiceActorEdit.pictureAuthor") }}</span>
+            <input
+              v-model="pictureAuthor"
+              type="text"
+              maxlength="200"
+              :placeholder="$t('voiceActorEdit.pictureAuthorPlaceholder')"
+              class="w-full px-3 py-2 theme-input border theme-border rounded-xl theme-text theme-placeholder theme-focus text-sm"
+            />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs theme-text-muted">{{ $t("voiceActorEdit.pictureLicense") }}</span>
+            <select
+              v-model="pictureLicense"
+              class="w-full px-3 py-2 theme-input border theme-border rounded-xl theme-text theme-focus text-sm"
+            >
+              <option value="" disabled>
+                {{ $t("voiceActorEdit.pictureLicensePlaceholder") }}
+              </option>
+              <option
+                v-for="option in pictureLicenseOptions"
+                :key="option.code"
+                :value="option.code"
+              >
+                {{ option.label }}
+              </option>
+            </select>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs theme-text-muted">{{
+              $t("voiceActorEdit.pictureSourceUrl")
+            }}</span>
+            <input
+              v-model="pictureSourceUrl"
+              type="url"
+              maxlength="2048"
+              placeholder="https://commons.wikimedia.org/wiki/File:…"
+              class="w-full px-3 py-2 theme-input border theme-border rounded-xl theme-text theme-placeholder theme-focus text-sm"
+            />
+          </label>
+        </fieldset>
       </div>
 
       <!-- Form (Right column) -->
@@ -877,6 +927,7 @@ import {
   type VoiceActorCreationPayload,
 } from "~/composables/useMetadataCreation";
 import { useVoiceActorProfileRecord } from "~/composables/useVoiceActorProfileRecord";
+import { useVoiceActorPictureCredit } from "~/composables/useVoiceActorPictureCredit";
 import { ref, shallowRef, onMounted, computed, watch } from "vue";
 import { getMediaEditorRoute } from "~/lib/media-editor-routes";
 import { createStableRequestIdFactory } from "~/utils/dubbing-project-save";
@@ -896,7 +947,14 @@ import {
   voiceActorProfilePayload,
 } from "~/utils/voice-actor-profile-save";
 import type { Tables } from "@app/supabase/types";
-import { MEDIA_EMBED, mediaRefFromEmbed } from "@app/shared-logic";
+import {
+  MEDIA_EMBED,
+  PICTURE_LICENSES,
+  PICTURE_LICENSE_CODES,
+  mediaRefFromEmbed,
+  parsePictureCredit,
+} from "@app/shared-logic";
+import type { PictureCredit } from "@app/shared-logic";
 import type { SearchResult } from "@app/shared-logic";
 import { useMediaImage } from "~/composables/useMediaImage";
 
@@ -1024,6 +1082,61 @@ const resolvedProfilePicture = computed(() => {
 // Upload properties
 const profilePictureFile = ref<File | null>(null);
 const previewImage = ref<string | null>(null);
+// Credit for the newly chosen picture; sent with the upload and stored beside it.
+const pictureAuthor = ref("");
+const pictureSourceUrl = ref("");
+const pictureLicense = ref("");
+const pictureLicenseOptions = PICTURE_LICENSE_CODES.map((code) => ({
+  code,
+  label: PICTURE_LICENSES[code].label,
+}));
+// The stored credit of the current picture. Only an uploaded picture (a storage path, not an
+// external URL) can carry a credit; its credit can be edited without uploading it again.
+const currentPictureCredit = shallowRef<PictureCredit | null>(null);
+const isStoredPicture = computed(
+  () => Boolean(profilePicture.value) && !/^[a-z][a-z0-9+.-]*:/i.test(profilePicture.value),
+);
+// Anyone may add a missing credit; changing one needs a trusted account or an admin.
+const canEditPictureCredit = computed(
+  () =>
+    Boolean(previewImage.value) || isAdmin.value || isTrusted.value || !currentPictureCredit.value,
+);
+const showPictureCredit = computed(() => Boolean(previewImage.value) || isStoredPicture.value);
+const { getPictureCredit } = useVoiceActorPictureCredit();
+
+function fillPictureCreditFields(credit: PictureCredit | null) {
+  pictureAuthor.value = credit?.author ?? "";
+  pictureSourceUrl.value = credit?.sourceUrl ?? "";
+  pictureLicense.value = credit?.license ?? "";
+}
+
+watch(
+  profilePicture,
+  async (path) => {
+    currentPictureCredit.value = null;
+    if (!profilePictureFile.value) fillPictureCreditFields(null);
+    if (!path || !isStoredPicture.value) return;
+    try {
+      const credit = await getPictureCredit(path);
+      if (profilePicture.value !== path) return;
+      currentPictureCredit.value = credit;
+      if (!profilePictureFile.value) fillPictureCreditFields(credit);
+    } catch {
+      // The credit is optional context; the form still works without it.
+    }
+  },
+  { immediate: true },
+);
+
+/** The credit fields as typed, when they differ from the stored credit of the current picture. */
+const pictureCreditEdited = computed(() => {
+  const stored = currentPictureCredit.value;
+  return (
+    pictureAuthor.value.trim() !== (stored?.author ?? "") ||
+    pictureSourceUrl.value.trim() !== (stored?.sourceUrl ?? "") ||
+    pictureLicense.value !== (stored?.license ?? "")
+  );
+});
 const fileInput = ref<HTMLInputElement | null>(null);
 const isSaving = ref(false);
 const saveError = ref("");
@@ -1058,6 +1171,7 @@ const clearImage = () => {
   if (fileInput.value) fileInput.value.value = "";
   profilePictureFile.value = null;
   previewImage.value = null;
+  fillPictureCreditFields(currentPictureCredit.value);
 };
 
 const cropSource = ref<File | null>(null);
@@ -1074,6 +1188,8 @@ const onProfilePictureCropped = (file: File) => {
   cropSource.value = null;
   {
     profilePictureFile.value = file;
+    // A new photo has its own author and licence.
+    fillPictureCreditFields(null);
 
     // Create file reader object for thumbnail preview
     const reader = new FileReader();
@@ -1084,10 +1200,17 @@ const onProfilePictureCropped = (file: File) => {
   }
 };
 
-const uploadProfilePicture = async (voiceActorId: string | number, file: File) => {
+const uploadProfilePicture = async (
+  voiceActorId: string | number,
+  file: File,
+  credit: PictureCredit,
+) => {
   const formData = new FormData();
   formData.append("file", file, file.name);
   formData.append("voice_actor_id", String(voiceActorId));
+  formData.append("picture_author", credit.author);
+  formData.append("picture_license", credit.license);
+  if (credit.sourceUrl) formData.append("picture_source_url", credit.sourceUrl);
 
   const result = await $fetch<{ ok: boolean; fullPath: string }>("/api/upload-profile-picture", {
     method: "POST",
@@ -1208,10 +1331,35 @@ const saveVoiceActor = async () => {
     showToast("First name and Last name are required.", "error");
     return;
   }
+  const selectedPicture = profilePictureFile.value;
+  // A credit edited on the current picture (no new file) is saved on its own after the profile.
+  const creditOnlyPicture =
+    !selectedPicture &&
+    isStoredPicture.value &&
+    pictureCreditEdited.value &&
+    canEditPictureCredit.value
+      ? profilePicture.value
+      : null;
+  const pictureCredit =
+    selectedPicture || creditOnlyPicture
+      ? parsePictureCredit({
+          author: pictureAuthor.value,
+          sourceUrl: pictureSourceUrl.value,
+          license: pictureLicense.value,
+        })
+      : null;
+  if (pictureCredit && !pictureCredit.ok) {
+    showToast(
+      pictureAuthor.value.trim() && pictureLicense.value
+        ? pictureCredit.error
+        : t("voiceActorEdit.pictureCreditRequired"),
+      "error",
+    );
+    return;
+  }
 
   isSaving.value = true;
   saveError.value = "";
-  const selectedPicture = profilePictureFile.value;
   const upsertData: VoiceActorCreationPayload = {
     firstname: firstname.value,
     lastname: lastname.value,
@@ -1293,9 +1441,13 @@ const saveVoiceActor = async () => {
     }
 
     // Upload profile picture if chosen
-    if (selectedPicture && savedProfile) {
+    if (selectedPicture && pictureCredit?.ok && savedProfile) {
       const displayedPicture = profilePicture.value;
-      const uploadedPath = await uploadProfilePicture(savedProfile.id, selectedPicture);
+      const uploadedPath = await uploadProfilePicture(
+        savedProfile.id,
+        selectedPicture,
+        pictureCredit.credit,
+      );
       if (profilePictureFile.value === selectedPicture) clearImage();
       if (profilePicture.value === displayedPicture) profilePicture.value = uploadedPath;
       pendingPictureRefresh.value = { profile: savedProfile, uploadedPath };
@@ -1310,6 +1462,21 @@ const saveVoiceActor = async () => {
       profileRecord.value = refreshedProfile;
       profileBaseline = voiceActorProfilePayload(refreshedProfile);
       pendingPictureRefresh.value = null;
+    }
+
+    if (creditOnlyPicture && pictureCredit?.ok && savedProfile) {
+      await $fetch("/api/voice-actor-picture-credit", {
+        method: "POST",
+        body: {
+          voice_actor_id: savedProfile.id,
+          expected_picture: creditOnlyPicture,
+          picture_author: pictureCredit.credit.author,
+          picture_license: pictureCredit.credit.license,
+          picture_source_url: pictureCredit.credit.sourceUrl,
+        },
+      });
+      currentPictureCredit.value = pictureCredit.credit;
+      fillPictureCreditFields(pictureCredit.credit);
     }
 
     pendingVoiceActorCreation = null;

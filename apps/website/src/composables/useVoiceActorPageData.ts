@@ -56,6 +56,7 @@ export async function fetchVoiceActorPageData(
       medias: response.medias,
       potentialWikipediaUrl: response.potentialWikipediaUrl ?? null,
       profilePicture: response.voiceActor.profile_picture,
+      pictureCredit: response.pictureCredit ?? null,
       backdropPath: response.backdropPath ?? null,
     };
   } catch (error) {

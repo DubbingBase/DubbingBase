@@ -1,5 +1,7 @@
-import type { Tables } from "@app/shared-logic";
+import { PICTURE_LICENSE_CODES, type PictureCredit, type Tables } from "@app/shared-logic";
 import * as v from "valibot";
+import type { useSupabaseAdmin } from "../db/client";
+import { loadPictureCredits } from "../voice-actor-picture";
 
 type VoiceActorRow = Tables<"voice_actors">;
 
@@ -61,9 +63,58 @@ const voiceActorShape = {
   updated_at: v.nullable(v.string()),
 } satisfies { [K in (typeof VOICE_ACTOR_FIELDS)[number]]: v.GenericSchema<VoiceActorRow[K]> };
 
-export const VoiceActor = v.object(voiceActorShape);
+/** Credit for `profile_picture`; null when the picture has none (pictures uploaded before credits existed). */
+export const PictureCreditSchema = v.nullable(
+  v.object({
+    author: v.string(),
+    source_url: v.nullable(v.string()),
+    license: v.picklist(PICTURE_LICENSE_CODES),
+  }),
+);
 
-/** Columns a client may change. Picture and workflow `status` changes are deliberately not exposed. */
+/** A voice actor row as read from the database, before its picture credit is added. */
+export const VoiceActorRecord = v.object(voiceActorShape);
+
+/** A voice actor as the API returns it. */
+export const VoiceActor = v.object({ ...voiceActorShape, picture_credit: PictureCreditSchema });
+
+/** Adds each row's picture credit, read from the `images` table in one query. */
+export async function withPictureCredits<T extends { profile_picture: string | null }>(
+  supabase: ReturnType<typeof useSupabaseAdmin>,
+  rows: readonly T[],
+) {
+  const credits = await loadPictureCredits(
+    supabase,
+    rows.map((row) => row.profile_picture),
+  );
+  return rows.map((row) => attachCredit(row, credits));
+}
+
+/** Adds one row's picture credit. */
+export async function withPictureCredit<T extends { profile_picture: string | null }>(
+  supabase: ReturnType<typeof useSupabaseAdmin>,
+  row: T,
+) {
+  return attachCredit(row, await loadPictureCredits(supabase, [row.profile_picture]));
+}
+
+function attachCredit<T extends { profile_picture: string | null }>(
+  row: T,
+  credits: ReadonlyMap<string, PictureCredit>,
+) {
+  const credit = row.profile_picture ? credits.get(row.profile_picture) : undefined;
+  return {
+    ...row,
+    picture_credit: credit
+      ? { author: credit.author, source_url: credit.sourceUrl, license: credit.license }
+      : null,
+  };
+}
+
+/**
+ * Columns a client may change. The picture and its credit change only through `POST …/picture`, which stores
+ * them together; workflow `status` changes are deliberately not exposed.
+ */
 const EDITABLE_FIELDS = [
   "firstname",
   "lastname",

@@ -2,6 +2,7 @@ import { requireUser } from "../utils/auth";
 import { notifyContributionEdit } from "../utils/notifications/contribution";
 import { getRequestHeader, getRequestIP } from "h3";
 import { useSupabaseAdmin } from "../utils/db/client";
+import { parsePictureCredit } from "@app/shared-logic";
 import {
   PictureError,
   checkPictureFile,
@@ -62,6 +63,14 @@ export default defineEventHandler(async (event) => {
     }
 
     const imageType = checkPictureFile(fileField?.data, fileField?.type);
+    const textField = (name: string) =>
+      formData.find((field) => field.name === name && !field.filename)?.data.toString();
+    const credit = parsePictureCredit({
+      author: textField("picture_author"),
+      sourceUrl: textField("picture_source_url"),
+      license: textField("picture_license"),
+    });
+    if (!credit.ok) throw createError({ statusCode: 400, message: credit.error });
 
     const supabaseAdmin = useSupabaseAdmin();
     const { data: voiceActor, error: voiceActorError } = await supabaseAdmin
@@ -98,6 +107,7 @@ export default defineEventHandler(async (event) => {
       data: fileField?.data ?? Buffer.alloc(0),
       type: imageType,
       previousPicture,
+      credit: credit.credit,
     });
 
     // Only admins delete a replaced image. Keeping it after a trusted replacement lets an

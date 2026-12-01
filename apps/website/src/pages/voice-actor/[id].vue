@@ -29,6 +29,26 @@
       </template>
 
       <template #biography>
+        <p v-if="pictureCredit" class="-mt-4 mb-6 text-xs theme-text-muted">
+          {{ $t("voiceActorEdit.photoCredit") }}:
+          <a
+            v-if="pictureCredit.sourceUrl"
+            :href="pictureCredit.sourceUrl"
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            class="underline theme-hover-text"
+            >{{ pictureCredit.author }}</a
+          ><span v-else>{{ pictureCredit.author }}</span>
+          ·
+          <a
+            v-if="pictureCredit.licenseUrl"
+            :href="pictureCredit.licenseUrl"
+            target="_blank"
+            rel="noopener noreferrer license"
+            class="underline theme-hover-text"
+            >{{ pictureCredit.licenseLabel }}</a
+          ><span v-else>{{ pictureCredit.licenseLabel }}</span>
+        </p>
         <div class="mb-12 max-w-4xl" v-if="voiceActor.bio">
           <section>
             <h2 class="text-2xl font-bold mb-4">
@@ -690,6 +710,8 @@ import {
   paginateVoiceActorWorkItems,
   type VoiceActorWorkGroup,
   APP_LOCALES,
+  PICTURE_LICENSES,
+  isPictureLicense,
 } from "@app/shared-logic";
 import { fetchVoiceActorPageData } from "../../composables/useVoiceActorPageData";
 import { useRouter, useRoute } from "vue-router";
@@ -788,6 +810,19 @@ if (import.meta.server && error.value) throw error.value;
 const voiceActorData = useVoiceActorData(data);
 const { voiceActor, profilePicture, backdropPath, loading, searchQuery, filteredEnhancedWork } =
   voiceActorData;
+
+// The credit shown under the hero; only a complete credit (author and a known licence) is shown.
+const pictureCredit = computed(() => {
+  const credit = data.value?.pictureCredit;
+  if (!credit || !profilePicture.value || !isPictureLicense(credit.license)) return null;
+  const license = PICTURE_LICENSES[credit.license];
+  return {
+    author: credit.author,
+    sourceUrl: credit.sourceUrl,
+    licenseLabel: license.label,
+    licenseUrl: license.url,
+  };
+});
 
 const searchInput = ref("");
 const debouncedSearch = refDebounced(searchInput, 150);

@@ -86,6 +86,7 @@ async function post(
     type?: string;
     cloudflare?: boolean;
     mock?: MockOptions;
+    credit?: Record<string, string>;
   } = {},
 ) {
   const mocks = createSupabaseMock(options.mock ?? {});
@@ -105,6 +106,8 @@ async function post(
     "profile.png",
   );
   form.append("voice_actor_id", "41");
+  const credit = options.credit ?? { picture_author: "Jane Doe", picture_license: "cc-by-4.0" };
+  for (const [name, value] of Object.entries(credit)) form.append(name, value);
   const app = createApp();
   app.use(
     "/",
@@ -167,9 +170,21 @@ describe("POST /api/upload-profile-picture", () => {
       "controlled_set_voice_actor_picture",
       expect.objectContaining({
         p_expected_previous: "41/11111111-1111-4111-8111-111111111111.png",
+        p_author: "Jane Doe",
+        p_license: "cc-by-4.0",
       }),
     );
     expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("refuses an upload without a picture credit before touching storage", async () => {
+    const { response, upload, rpc } = await post({
+      user: { id: "trusted-1", app_metadata: { trusted: true } },
+      credit: { picture_license: "cc-by-4.0" },
+    });
+    expect(response.status).toBe(400);
+    expect(upload).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("lets an admin replace a picture and removes the attributable old file", async () => {

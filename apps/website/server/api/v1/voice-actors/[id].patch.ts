@@ -1,7 +1,13 @@
 import * as v from "valibot";
 import { defineApiRoute } from "../../../utils/api-v1/define";
 import { ApiError } from "../../../utils/api-v1/errors";
-import { VoiceActor, VoiceActorUpdates, positiveId } from "../../../utils/api-v1/voice-actors";
+import {
+  VoiceActor,
+  VoiceActorRecord,
+  VoiceActorUpdates,
+  positiveId,
+  withPictureCredit,
+} from "../../../utils/api-v1/voice-actors";
 import { useSupabaseAdmin } from "../../../utils/db/client";
 
 export const route = defineApiRoute({
@@ -64,8 +70,8 @@ export const route = defineApiRoute({
           throw new ApiError(500, "internal_error", "Internal server error.");
       }
     }
-    const result = v.parse(v.object({ changed: v.boolean(), record: VoiceActor }), data);
-    return { changed: result.changed, record: result.record };
+    const result = v.parse(v.object({ changed: v.boolean(), record: VoiceActorRecord }), data);
+    return { changed: result.changed, record: await withPictureCredit(supabase, result.record) };
   },
 });
 
