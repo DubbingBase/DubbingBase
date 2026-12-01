@@ -40,6 +40,7 @@
 - **EditorToast** [client] — props: toast — `apps/website/src/components/admin/EditorToast.vue`
 - **FormCard** [client] — props: title — `apps/website/src/components/admin/FormCard.vue`
 - **FormField** [client] — props: label — `apps/website/src/components/admin/FormField.vue`
+- **GameCastOrderCard** [client] — props: gameId, characters, projectCharacterIds — `apps/website/src/components/admin/GameCastOrderCard.vue`
 - **LanguageSelect** [client] — props: id — `apps/website/src/components/admin/LanguageSelect.vue`
 - **ProjectCastWorkspace** [client] — props: rows, selectedKey, showOriginalActor — `apps/website/src/components/admin/ProjectCastWorkspace.vue`
 - **ProjectCrewCard** [client] — props: title, description, studioLabel, fields, crew, studioOptions, voiceActorOptions, lookups — `apps/website/src/components/admin/ProjectCrewCard.vue`

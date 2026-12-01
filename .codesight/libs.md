@@ -19,14 +19,15 @@
 - `apps/website/server/utils/api/tmdb.ts` — function tmdbEdgeCacheTtl: (endpoint) => number, class TMDBClient
 - `apps/website/server/utils/api/toy.ts` — class ToyClient
 - `apps/website/server/utils/api/tvdb.ts` — class TVDBClient, const TVDB_AUTH_TOKEN_NAMESPACE
+- `apps/website/server/utils/api-v1/cast-order.ts` — function toCastOrderResponse: (order, igdbGameId) => v.InferOutput<typeof CastOrderResponse>, const CastOrderResponse
 - `apps/website/server/utils/api-v1/credits.ts`
   - function toCredit: (row, segment, contentId) => CreditOutput
+  - function creditCastRank: (row, "game_character">) => void
   - function requireMedia: (event, key) => Promise<void>
   - function requireCredit: (event, key, workId) => void
   - function errorCode: (error) => string
   - function mutateCredits: (event, userId, operation, items, label) => void
-  - function notifyCreditChange: (event, userId, edit, "via" | "entity"> & { entity?) => void
-  - _...7 more_
+  - _...8 more_
 - `apps/website/server/utils/api-v1/define.ts`
   - function defineApiRoute: (definition, TQuery, TResponse, TBody>) => void
   - function operationFor: (docs, components) => void
@@ -48,7 +49,7 @@
   - function segmentOf: (contentType) => MediaSegment | null
   - interface MediaKey
   - type MediaSegment
-  - _...7 more_
+  - _...8 more_
 - `apps/website/server/utils/api-v1/movie-characters.ts`
   - function characterName: (value) => string
   - function findTmdbCastEntry: (credits, castId) => TmdbCastEntry | null
@@ -132,14 +133,22 @@
   - function selectDubbingCandidateSections: (sections) => Promise<DubbingSectionCandidate[]>
   - function selectDubbingSections: (sections) => Promise<string[]>
   - _...6 more_
+- `apps/website/server/utils/cast-order.ts`
+  - function loadGameCastOrder: (event, igdbGameId) => Promise<GameCastOrder | null>
+  - function applyCastPlacements: (current, placements) => CastPlacementResult
+  - function castPlacementMessage: (result, {...}) => string
+  - function castOrderEtag: (version) => string
+  - function castOrderVersionFromEtag: (etag) => number | null
+  - interface GameCastOrder
+  - _...3 more_
 - `apps/website/server/utils/character-identity.ts`
   - function parseLocaleQuery: (value) => string | undefined
   - function throwCharacterRpcError: (error, action) => never
   - function characterSearchFilters: (text, locale) => string[]
   - function findCharacters: (supabase, text, locale, limit) => Promise<CharacterSearchHit[]>
-  - function tvdbCharacterUrl: (id) => string | null
-  - function tmdbLanguage: (locale) => string | undefined
-  - _...8 more_
+  - function sortCharacterAppearances: (appearances) => CharacterPageAppearance[]
+  - function sortCharacterRoles: (roles) => CharacterPageRole[]
+  - _...10 more_
 - `apps/website/server/utils/contribution/task-submission-validation.ts`
   - function isTaskClaimId: (value) => value is string
   - function authorizeTaskContribution: (input) => void
@@ -451,6 +460,7 @@
   - function dayDifference: (date, now) => number
   - _...4 more_
 - `apps/website/src/utils/error-message.ts` — function readErrorMessage: (err) => string | undefined
+- `apps/website/src/utils/game-cast-order.ts` — function sortRowsByCastRank: (rows, rankOf) => void, function moveItem: (items, from, to) => T[]
 - `apps/website/src/utils/legal-date.ts` — function formatLegalDate: (date) => void
 - `apps/website/src/utils/locale-preference.ts` — function resolvePreferredLocale: (savedChoice, browserLanguages) => SupportedLocale | null, const LOCALE_PREFERENCE_COOKIE
 - `apps/website/src/utils/media-cast.ts`

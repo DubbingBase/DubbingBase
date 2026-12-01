@@ -2,7 +2,7 @@
 
 > **Navigation aid.** Schema shapes and field types extracted via AST. Read the actual schema source files before writing migrations or query logic.
 
-**unknown** — 33 models
+**unknown** — 35 models
 
 ### voice_actors
 
@@ -341,11 +341,27 @@ pk: `id` (uuid) · fk: media_id, character_id
 - `created_by`: uuid _(required)_
 - `updated_by`: uuid _(required)_
 
+### game_cast_orders
+
+pk: `media_id` (bigint) · fk: media_id, updated_by
+
+- `media_id`: bigint _(pk, fk)_
+- `version`: bigint _(required)_
+- `updated_by`: uuid _(fk)_
+
+### game_cast_order_entries
+
+fk: game_character_id, media_id
+
+- `game_character_id`: uuid _(required, fk)_
+- `media_id`: bigint _(required, fk)_
+- `position`: integer _(required)_
+
 ## Schema Source Files
 
 Read and edit these files when adding columns, creating migrations, or changing relations:
 
-- `apps/website/server/utils/db/client.ts` — imported by **91** files
+- `apps/website/server/utils/db/client.ts` — imported by **94** files
 - `apps/website/server/utils/db/queries.ts` — imported by **10** files
 
 ---

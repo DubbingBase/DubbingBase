@@ -237,3 +237,13 @@
 - character_id: uuid (fk)
 - created_by: uuid (required)
 - updated_by: uuid (required)
+
+### game_cast_orders
+- media_id: bigint (pk, fk)
+- version: bigint (required)
+- updated_by: uuid (fk)
+
+### game_cast_order_entries
+- game_character_id: uuid (required, fk)
+- media_id: bigint (required, fk)
+- position: integer (required)

@@ -8,11 +8,13 @@
 
 ## Scale
 
-104 API routes · 33 database models · 153 UI components · 162 library files · 15 middleware layers · 52 environment variables
+108 API routes · 35 database models · 154 UI components · 165 library files · 15 middleware layers · 52 environment variables
 
 ## Subsystems
 
 - **[[characterId].patch](./[characterid].patch.md)** — 1 routes — touches: auth
+- **[[gameId].get](./[gameid].get.md)** — 1 routes — touches: auth
+- **[[gameId].put](./[gameid].put.md)** — 1 routes — touches: auth
 - **[[id].delete](./[id].delete.md)** — 1 routes — touches: auth, db, cache
 - **[[id].get](./[id].get.md)** — 13 routes — touches: auth, cache
 - **[[id].patch](./[id].patch.md)** — 2 routes — touches: auth
@@ -23,6 +25,8 @@
 - **[[workId].patch](./[workid].patch.md)** — 1 routes — touches: auth
 - **[Admin](./admin.md)** — 5 routes — touches: auth, queue, cache
 - **[Career-grid.get](./career-grid.get.md)** — 1 routes
+- **[Cast-order.get](./cast-order.get.md)** — 1 routes
+- **[Cast-order.put](./cast-order.put.md)** — 1 routes — touches: auth
 - **[Character-portraits.get](./character-portraits.get.md)** — 1 routes — touches: cache
 - **[Character.post](./character.post.md)** — 3 routes — touches: auth
 - **[Character.put](./character.put.md)** — 5 routes — touches: auth
@@ -80,21 +84,21 @@
 - **[Upload-profile-picture.post](./upload-profile-picture.post.md)** — 1 routes — touches: auth, upload
 - **[Voice-actors.get](./voice-actors.get.md)** — 1 routes
 
-**Database:** unknown, 33 models — see [database.md](./database.md)
+**Database:** unknown, 35 models — see [database.md](./database.md)
 
-**UI:** 153 components (vue) — see [ui.md](./ui.md)
+**UI:** 154 components (vue) — see [ui.md](./ui.md)
 
-**Libraries:** 162 files — see [libraries.md](./libraries.md)
+**Libraries:** 165 files — see [libraries.md](./libraries.md)
 
 ## High-Impact Files
 
 Changes to these files have the widest blast radius across the codebase:
 
-- `apps/website/server/utils/db/client.ts` — imported by **91** files
-- `apps/website/server/utils/auth-handlers.ts` — imported by **36** files
+- `apps/website/server/utils/db/client.ts` — imported by **94** files
+- `apps/website/server/utils/auth-handlers.ts` — imported by **38** files
 - `apps/website/server/utils/index.ts` — imported by **33** files
-- `apps/website/server/utils/api-v1/define.ts` — imported by **26** files
-- `apps/website/server/utils/api-v1/errors.ts` — imported by **22** files
+- `apps/website/server/utils/api-v1/define.ts` — imported by **28** files
+- `apps/website/server/utils/api-v1/errors.ts` — imported by **24** files
 - `apps/website/server/utils/cache/index.ts` — imported by **20** files
 
 ## Required Environment Variables

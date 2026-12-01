@@ -12,6 +12,8 @@ The Game-characters.post subsystem handles **1 routes** and touches: auth.
 ## Related Models
 
 - **game_characters** (7 fields) → [database.md](./database.md)
+- **game_cast_orders** (3 fields) → [database.md](./database.md)
+- **game_cast_order_entries** (3 fields) → [database.md](./database.md)
 
 ## Source Files
 

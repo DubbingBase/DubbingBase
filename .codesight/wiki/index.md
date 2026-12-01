@@ -11,6 +11,8 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 - [Overview](./overview.md)
 - [Database](./database.md)
 - [[characterid].patch](./[characterid].patch.md)
+- [[gameid].get](./[gameid].get.md)
+- [[gameid].put](./[gameid].put.md)
 - [[id].delete](./[id].delete.md)
 - [[id].get](./[id].get.md)
 - [[id].patch](./[id].patch.md)
@@ -21,6 +23,8 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 - [[workid].patch](./[workid].patch.md)
 - [Admin](./admin.md)
 - [Career-grid.get](./career-grid.get.md)
+- [Cast-order.get](./cast-order.get.md)
+- [Cast-order.put](./cast-order.put.md)
 - [Character-portraits.get](./character-portraits.get.md)
 - [Character.post](./character.post.md)
 - [Character.put](./character.put.md)
@@ -82,9 +86,9 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 
 ## Quick Stats
 
-- Routes: **104**
-- Models: **33**
-- Components: **153**
+- Routes: **108**
+- Models: **35**
+- Components: **154**
 - Env vars: **35** required, **17** with defaults
 
 ## How to Use
@@ -112,4 +116,4 @@ These exist in your codebase but are **not** reflected in wiki articles:
 When in doubt, search the source. The wiki is a starting point, not a complete inventory.
 
 ---
-_Last compiled: 2026-12-01 · 72 articles · [codesight](https://github.com/Houseofmvps/codesight)_
+_Last compiled: 2026-12-01 · 76 articles · [codesight](https://github.com/Houseofmvps/codesight)_

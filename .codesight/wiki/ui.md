@@ -2,7 +2,7 @@
 
 > **Navigation aid.** Component inventory and prop signatures extracted via AST. Read the source files before adding props or modifying component logic.
 
-**153 components** (vue)
+**154 components** (vue)
 
 ## Client Components
 
@@ -46,6 +46,7 @@
 - **EditorToast** — props: toast — `apps/website/src/components/admin/EditorToast.vue`
 - **FormCard** — props: title — `apps/website/src/components/admin/FormCard.vue`
 - **FormField** — props: label — `apps/website/src/components/admin/FormField.vue`
+- **GameCastOrderCard** — props: gameId, characters, projectCharacterIds — `apps/website/src/components/admin/GameCastOrderCard.vue`
 - **LanguageSelect** — props: id — `apps/website/src/components/admin/LanguageSelect.vue`
 - **ProjectCastWorkspace** — props: rows, selectedKey, showOriginalActor — `apps/website/src/components/admin/ProjectCastWorkspace.vue`
 - **ProjectCrewCard** — props: title, description, studioLabel, fields, crew, studioOptions, voiceActorOptions, lookups — `apps/website/src/components/admin/ProjectCrewCard.vue`

@@ -1,7 +1,7 @@
 # Test Coverage
 
-> **45%** of routes and models are covered by tests
-> 213 test files found
+> **44%** of routes and models are covered by tests
+> 217 test files found
 
 ## Covered Routes
 
@@ -69,3 +69,5 @@
 - characters
 - movie_characters
 - show_characters
+- game_cast_orders
+- game_cast_order_entries

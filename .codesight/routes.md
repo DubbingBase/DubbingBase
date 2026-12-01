@@ -26,6 +26,8 @@
 - `GET` `/api/episode/index`
 - `GET` `/api/find_duplicate_voice_actors` [auth] ✓
 - `GET` `/api/game/:id` params(id) [auth]
+- `GET` `/api/game-cast-order/:gameId` params(gameId) [auth]
+- `PUT` `/api/game-cast-order/:gameId` params(gameId) [auth]
 - `POST` `/api/game-characters/:id/character` params(id) [auth]
 - `PUT` `/api/game-characters/:id/character` params(id) [auth]
 - `PUT` `/api/game-characters/:id` params(id) [auth]
@@ -80,6 +82,8 @@
 - `POST` `/api/update_user_role` [auth]
 - `POST` `/api/upload-profile-picture` [auth, upload] ✓
 - `PUT` `/api/v1/:type/:id/cast/:castId/character` params(type, id, castId) [auth]
+- `GET` `/api/v1/:type/:id/cast-order` params(type, id)
+- `PUT` `/api/v1/:type/:id/cast-order` params(type, id) [auth]
 - `PUT` `/api/v1/:type/:id/characters/:characterId/character` params(type, id, characterId) [auth]
 - `GET` `/api/v1/:type/:id/credits/:workId` params(type, id, workId)
 - `PATCH` `/api/v1/:type/:id/credits/:workId` params(type, id, workId) [auth]
