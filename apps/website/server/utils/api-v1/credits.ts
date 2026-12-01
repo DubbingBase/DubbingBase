@@ -25,6 +25,9 @@ export const Credit = v.object({
   /** The provider's id for the on-screen cast member (TMDB person or IGDB character), if any. */
   actor_id: v.nullable(v.number()),
   game_character_id: v.nullable(v.string()),
+  /** The movie character this credit voices (movies only); see the characters endpoints. */
+  movie_character_id: v.nullable(v.string()),
+  show_character_id: v.nullable(v.string()),
   performance: v.nullable(performanceSchema),
   note: v.nullable(v.string()),
   highlight: v.nullable(v.boolean()),
@@ -35,13 +38,15 @@ export const Credit = v.object({
 
 export type CreditOutput = v.InferOutput<typeof Credit>;
 
-export const CREDIT_SELECT = `id, dubbing_project_id, character_name, actor_id, game_character_id, performance, note, highlight, reviewed_status, updated_at, voice_actors(id, firstname, lastname), dubbing_projects(language, ${MEDIA_EMBED})`;
+export const CREDIT_SELECT = `id, dubbing_project_id, character_name, actor_id, game_character_id, movie_character_id, show_character_id, performance, note, highlight, reviewed_status, updated_at, voice_actors(id, firstname, lastname), dubbing_projects(language, ${MEDIA_EMBED})`;
 
 const CreditRow = v.object({
   id: v.number(),
   character_name: v.nullable(v.string()),
   actor_id: v.nullable(v.number()),
   game_character_id: v.nullable(v.string()),
+  movie_character_id: v.nullable(v.string()),
+  show_character_id: v.nullable(v.string()),
   performance: v.nullable(v.string()),
   note: v.nullable(v.string()),
   highlight: v.nullable(v.boolean()),
@@ -76,6 +81,8 @@ export function toCredit(
       : null,
     actor_id: row.actor_id,
     game_character_id: row.game_character_id,
+    movie_character_id: row.movie_character_id,
+    show_character_id: row.show_character_id,
     performance: known.success ? known.output : null,
     note: row.note,
     highlight: row.highlight,

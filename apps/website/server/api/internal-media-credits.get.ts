@@ -1,6 +1,13 @@
 import { useIgdbClient, useTmdbClient } from "../utils";
 import { loadGameCharacterCatalog } from "../utils/game-characters";
-import { DEFAULT_LANGUAGE, resolveLocaleLanguage } from "@app/shared-logic";
+import { useSupabaseAdmin } from "../utils/db/client";
+import {
+  DEFAULT_LANGUAGE,
+  eqMediaRef,
+  isRecord,
+  MEDIA_FILTER_EMBED,
+  resolveLocaleLanguage,
+} from "@app/shared-logic";
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
   const mediaType = String(query.media_type ?? "");
@@ -17,7 +24,61 @@ export default defineEventHandler(async (event) => {
     const acceptLanguage = getRequestHeader(event, "accept-language")?.split(",")[0]?.split(";")[0];
     const language = resolveLocaleLanguage(acceptLanguage) ?? DEFAULT_LANGUAGE;
     const data = await useTmdbClient().fetchMediaCredits(mediaType, mediaId, language);
-    return { cast: data.cast ?? [] };
+    const cast = data.cast ?? [];
+    if (mediaType === "tv") {
+      // A show's cast entry whose only credit already has a role gives that role to the credit being
+      // linked; an entry with several characters links as the plain TMDB actor.
+      const { data: showRoles, error: showError } = await eqMediaRef(
+        useSupabaseAdmin(event)
+          .from("show_characters")
+          .select(`id, tmdb_credit_id, ${MEDIA_FILTER_EMBED}`)
+          .not("tmdb_credit_id", "is", null),
+        "tv",
+        mediaId,
+      );
+      if (showError) {
+        console.error("Failed to load the show roles of a cast", { code: showError.code });
+        return { cast };
+      }
+      const roleByCreditId = new Map(showRoles.map((role) => [role.tmdb_credit_id, role.id]));
+      return {
+        cast: cast.map((member: unknown) => {
+          const credits: unknown[] =
+            isRecord(member) && Array.isArray(member.roles) ? member.roles : [];
+          const [only] = credits;
+          const creditId = credits.length === 1 && isRecord(only) ? only.credit_id : undefined;
+          const roleId = typeof creditId === "string" ? roleByCreditId.get(creditId) : undefined;
+          return isRecord(member) && roleId !== undefined
+            ? { ...member, show_character_id: roleId }
+            : member;
+        }),
+      };
+    }
+
+    // A film's cast entry that already has a role gives that role to the credit being linked,
+    // like a game's local character does; an entry without one links as the plain TMDB actor.
+    const { data: roles, error } = await eqMediaRef(
+      useSupabaseAdmin(event)
+        .from("movie_characters")
+        .select(`id, tmdb_cast_id, ${MEDIA_FILTER_EMBED}`)
+        .not("tmdb_cast_id", "is", null),
+      "movie",
+      mediaId,
+    );
+    if (error) {
+      console.error("Failed to load the movie roles of a cast", { code: error.code });
+      return { cast };
+    }
+    const roleByCastId = new Map(roles.map((role) => [role.tmdb_cast_id, role.id]));
+    return {
+      cast: cast.map((member: unknown) => {
+        const castId = isRecord(member) ? member.cast_id : undefined;
+        const roleId = typeof castId === "number" ? roleByCastId.get(castId) : undefined;
+        return isRecord(member) && roleId !== undefined
+          ? { ...member, movie_character_id: roleId }
+          : member;
+      }),
+    };
   }
 
   if (mediaType === "video_game") {

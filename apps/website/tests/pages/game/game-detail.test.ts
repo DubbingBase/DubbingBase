@@ -54,6 +54,8 @@ registerEndpoint("/api/game/178361", () => ({
 }));
 
 const aliceId = "dc76b1e1-eece-41c9-9da5-12ac425a9883";
+const aliceCharacterId = "a5c789c6-49ea-4f9a-a6bb-41494826e92a";
+const connorId = "0b3d0a9e-6d6a-4d8e-9a53-5f0a2f1c7e11";
 
 registerEndpoint("/api/game/14362", () => ({
   game: { id: 14362, name: "Detroit: Become Human" },
@@ -64,17 +66,20 @@ registerEndpoint("/api/game/14362", () => ({
       name: "Alice",
       url: "https://www.igdb.com/characters/alice",
       game_character_id: aliceId,
+      character_id: aliceCharacterId,
       mug_shot: { image_id: "abc123" },
     },
     { id: 11768, name: "Amanda" },
+    // A local role that is not linked to a DubbingBase character has no public page.
+    { id: 11769, name: "Connor", game_character_id: connorId },
   ],
   dubbingProjects: [],
 }));
 
 describe("game detail", () => {
-  it("links the character name and portrait when a character page exists", async () => {
+  it("links the character name and portrait to the DubbingBase character page", async () => {
     const page = await mountSuspended(GameDetail, { route: "/game/14362" });
-    const [portraitLink, nameLink] = page.findAll(`a[href="/character/game/${aliceId}"]`);
+    const [portraitLink, nameLink] = page.findAll(`a[href="/characters/${aliceCharacterId}"]`);
 
     expect(portraitLink?.get("img").attributes("src")).toContain("abc123");
     expect(nameLink?.text()).toBe("Alice");
@@ -82,6 +87,13 @@ describe("game detail", () => {
     expect(nameLink?.classes()).not.toContain("underline");
     expect(page.get('[title="Amanda"]').element.closest("a")).toBeNull();
     expect(page.get('[title="Amanda"]').find("a").exists()).toBe(false);
+  });
+
+  it("does not link visitors to the internal role page of an unlinked character", async () => {
+    const page = await mountSuspended(GameDetail, { route: "/game/14362" });
+
+    expect(page.find(`a[href="/character/game/${connorId}"]`).exists()).toBe(false);
+    expect(page.get('[title="Connor"]').find("a").exists()).toBe(false);
   });
 
   it("links the character's IGDB page from the IGDB logo", async () => {

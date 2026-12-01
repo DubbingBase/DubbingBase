@@ -23,7 +23,13 @@ export function getEditableDubbingProjectStatus(value: string | null): DubbingPr
 export type WorkExpectedValues = Pick<
   Tables<"work">,
   "actor_id" | "character_name" | "voice_actor_id" | "performance" | "note" | "highlight" | "status"
-> & { game_character_id?: Tables<"work">["game_character_id"] };
+> & {
+  game_character_id?: Tables<"work">["game_character_id"];
+  /** Sent by the movie editor, which compares the role too; other editors leave it out. */
+  movie_character_id?: Tables<"work">["movie_character_id"];
+  /** Sent by the show editor, like `movie_character_id` by the movie editor. */
+  show_character_id?: Tables<"work">["show_character_id"];
+};
 
 export type DubbingProjectCrewSaveRow = Pick<
   Tables<"dubbing_project_crew">,
@@ -35,6 +41,8 @@ export type DubbingProjectCastSaveRow = Partial<
     TablesInsert<"work">,
     | "actor_id"
     | "game_character_id"
+    | "movie_character_id"
+    | "show_character_id"
     | "character_name"
     | "voice_actor_id"
     | "performance"
@@ -107,6 +115,26 @@ export interface DubbingProjectSaveRequest {
   crew: DubbingProjectCrewSaveRow[];
   cast: DubbingProjectCastSaveRow[];
   new_game_characters?: Record<string, string>;
+  /** Roles to register with the save, by the draft id the cast rows carry in `movie_character_id`. */
+  new_movie_characters?: Record<string, NewMovieCharacter>;
+  /** Roles to register with the save, by the draft id the cast rows carry in `show_character_id`. */
+  new_show_characters?: Record<string, NewShowCharacter>;
+}
+
+/** A show role registered by the save: the TMDB credit it stands for, when there is one. */
+export interface NewShowCharacter {
+  name: string;
+  tmdb_credit_id: string | null;
+  /** The TVDB character it stands for, when TVDB lists one for it. */
+  tvdb_character_id?: number | null;
+}
+
+/** A film role registered by the save: the TMDB cast entry it stands for, when there is one. */
+export interface NewMovieCharacter {
+  name: string;
+  tmdb_cast_id: number | null;
+  /** The TVDB character it stands for, when TVDB lists one for it. */
+  tvdb_character_id?: number | null;
 }
 
 export interface DubbingProjectSaveResponse {

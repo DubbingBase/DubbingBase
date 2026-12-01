@@ -34,6 +34,8 @@ interface LinkBody {
   performance: (typeof PERFORMANCES)[number];
   actor_id: number | null;
   game_character_id: string | null;
+  movie_character_id: string | null;
+  show_character_id: string | null;
   dubbing_language: string;
 }
 
@@ -83,6 +85,8 @@ function parseBody(value: unknown): LinkBody {
       "performance",
       "actor_id",
       "game_character_id",
+      "movie_character_id",
+      "show_character_id",
       "dubbing_language",
     ])
   ) {
@@ -91,6 +95,8 @@ function parseBody(value: unknown): LinkBody {
 
   const actorId = value.actor_id;
   const gameCharacterId = value.game_character_id;
+  const movieCharacterId = value.movie_character_id;
+  const showCharacterId = value.show_character_id;
   const mediaType = value.media_type;
   const mediaId = value.media_id;
   const characterName = value.character_name;
@@ -105,6 +111,8 @@ function parseBody(value: unknown): LinkBody {
     (mediaId < 0 && mediaType !== "advertisement" && mediaType !== "toy") ||
     (actorId !== undefined && actorId !== null && actorId !== 0 && !isPositiveId(actorId)) ||
     (gameCharacterId !== undefined && gameCharacterId !== null && !isUuid(gameCharacterId)) ||
+    (movieCharacterId !== undefined && movieCharacterId !== null && !isUuid(movieCharacterId)) ||
+    (showCharacterId !== undefined && showCharacterId !== null && !isUuid(showCharacterId)) ||
     typeof characterName !== "string" ||
     characterName.trim().length === 0 ||
     characterName.length > 300 ||
@@ -132,6 +140,21 @@ function parseBody(value: unknown): LinkBody {
     throw linkError(400, "Local game characters cannot use provider actor ids");
   }
 
+  const parsedMovieCharacterId =
+    movieCharacterId === undefined || movieCharacterId === null ? null : movieCharacterId;
+  if (parsedMovieCharacterId !== null && mediaType !== "movie") {
+    throw linkError(400, "Movie characters require a movie");
+  }
+
+  const parsedShowCharacterId =
+    showCharacterId === undefined || showCharacterId === null ? null : showCharacterId;
+  if (parsedShowCharacterId !== null && mediaType !== "tv") {
+    throw linkError(400, "Show characters require a show");
+  }
+  if (parsedShowCharacterId !== null && parsedMovieCharacterId !== null) {
+    throw linkError(400, "Use either a movie character or a show character");
+  }
+
   return {
     request_id: value.request_id,
     voice_actor_id: value.voice_actor_id,
@@ -141,6 +164,8 @@ function parseBody(value: unknown): LinkBody {
     performance,
     actor_id: parsedActorId,
     game_character_id: parsedGameCharacterId,
+    movie_character_id: parsedMovieCharacterId,
+    show_character_id: parsedShowCharacterId,
     dubbing_language: value.dubbing_language,
   };
 }
@@ -175,6 +200,32 @@ async function validateMediaReference(event: H3Event, body: LinkBody) {
       ) {
         throw linkError(422, "The selected actor does not belong to this media");
       }
+    }
+    if (body.movie_character_id) {
+      const supabase = event.context.supabaseAdmin || useSupabaseAdmin(event);
+      const { data, error } = await eqMediaRef(
+        supabase
+          .from("movie_characters")
+          .select(`id, ${MEDIA_FILTER_EMBED}`)
+          .eq("id", body.movie_character_id),
+        "movie",
+        body.media_id,
+      ).maybeSingle();
+      if (error) throw linkError(500, "Movie character could not be verified");
+      if (!data) throw linkError(422, "The selected character does not belong to this movie");
+    }
+    if (body.show_character_id) {
+      const supabase = event.context.supabaseAdmin || useSupabaseAdmin(event);
+      const { data, error } = await eqMediaRef(
+        supabase
+          .from("show_characters")
+          .select(`id, ${MEDIA_FILTER_EMBED}`)
+          .eq("id", body.show_character_id),
+        "tv",
+        body.media_id,
+      ).maybeSingle();
+      if (error) throw linkError(500, "Show character could not be verified");
+      if (!data) throw linkError(422, "The selected character does not belong to this show");
     }
     return;
   }
@@ -279,12 +330,20 @@ async function rejectUnlinkedSameNameCredit(
   body: LinkBody,
   dubbingLanguage: string,
 ) {
+  // Games, films and shows each identify a credit by their own kind of role.
+  const roleColumn =
+    body.media_type === "movie"
+      ? "movie_character_id"
+      : body.media_type === "tv"
+        ? "show_character_id"
+        : "game_character_id";
+  const roleId = body[roleColumn];
   const { data: projects, error } = await eqMediaRef(
     supabase
       .from("dubbing_projects")
       .select(`id, ${MEDIA_FILTER_EMBED}`)
       .eq("language", dubbingLanguage),
-    "video_game",
+    body.media_type === "tv" ? "tv" : body.media_type === "movie" ? "movie" : "video_game",
     body.media_id,
   );
   if (error) throw linkError(500, "Existing credits could not be checked");
@@ -292,7 +351,9 @@ async function rejectUnlinkedSameNameCredit(
 
   const { data: credits, error: creditsError } = await supabase
     .from("work")
-    .select("id, actor_id, character_name, game_character_id")
+    .select(
+      "id, actor_id, character_name, game_character_id, movie_character_id, show_character_id",
+    )
     .in(
       "dubbing_project_id",
       projects.map((project) => project.id),
@@ -300,10 +361,11 @@ async function rejectUnlinkedSameNameCredit(
     .eq("voice_actor_id", body.voice_actor_id);
   if (creditsError) throw linkError(500, "Existing credits could not be checked");
 
-  if (credits.some((credit) => credit.game_character_id === body.game_character_id)) return;
+  const roleOf = (credit: (typeof credits)[number]) => credit[roleColumn];
+  if (credits.some((credit) => roleOf(credit) === roleId)) return;
   const wanted = roleNameKey(body.character_name);
   const twin = credits.find(
-    (credit) => credit.game_character_id === null && roleNameKey(credit.character_name) === wanted,
+    (credit) => roleOf(credit) === null && roleNameKey(credit.character_name) === wanted,
   );
   if (twin) {
     throw createError({
@@ -352,7 +414,11 @@ export default defineUserHandler(async (event, user) => {
   }
 
   await validateMediaReference(event, body);
-  if (body.media_type === "video_game" && body.game_character_id) {
+  if (
+    (body.media_type === "video_game" && body.game_character_id) ||
+    (body.media_type === "movie" && body.movie_character_id) ||
+    (body.media_type === "tv" && body.show_character_id)
+  ) {
     await rejectUnlinkedSameNameCredit(supabase, body, dubbingLanguage);
   }
   const { data: result, error } = await supabase.rpc("create_voice_actor_work_link", {
@@ -364,6 +430,12 @@ export default defineUserHandler(async (event, user) => {
     p_language: dubbingLanguage,
     p_actor_person_id: body.actor_id,
     p_game_character_id: body.game_character_id,
+    ...(body.movie_character_id === null && body.show_character_id === null
+      ? {}
+      : {
+          p_movie_character_id: body.movie_character_id,
+          p_show_character_id: body.show_character_id,
+        }),
     p_character_name: body.character_name,
     p_performance: body.performance,
   });

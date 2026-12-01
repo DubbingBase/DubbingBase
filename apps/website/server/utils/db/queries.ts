@@ -76,6 +76,8 @@ export async function getDubbingProjects(contentId: number, contentType: string)
          actor_id,
          voice_actor_id,
          game_character_id,
+         movie_character_id,
+         show_character_id,
          character_name,
          performance,
          note,
@@ -125,6 +127,35 @@ const MEDIA_PAGE_DUBBING_PROJECTS_SELECT = `id,
     voice_actor:voice_actors(id, firstname, lastname, profile_picture, voice_actor_name)
   )`;
 
+// The dubbing crew shown next to the cast on the media pages (dubbing director, adaptation, mixing...).
+const PAGE_CREW_SELECT = `crew:dubbing_project_crew(
+    id,
+    job:jobs(id, name),
+    person:voice_actors(id, firstname, lastname, profile_picture, work(count))
+  )`;
+
+type CrewPerson = { work?: readonly { count: number }[] | null };
+
+/**
+ * Crew are not always voice actors: `has_credits` tells the page whether the person has voiced
+ * anything, i.e. whether their voice-actor page has something to show.
+ */
+function pageCrewPerson<Person extends CrewPerson>(person: Person | null | undefined) {
+  if (!person) return null;
+  const { work, ...fields } = person;
+  return { ...fields, has_credits: (work ?? []).some((credits) => credits.count > 0) };
+}
+
+function pageCrew<
+  Member extends { id: number; job?: { name: string } | null; person?: CrewPerson | null },
+>(crew: readonly Member[] | null | undefined) {
+  return (crew ?? []).map((member) => ({
+    id: member.id,
+    job: member.job ?? null,
+    person: pageCrewPerson(member.person),
+  }));
+}
+
 const MEDIA_DETAIL_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
   studio_data:studios(id, name, logo_url),
@@ -134,8 +165,11 @@ const MEDIA_DETAIL_PAGE_DUBBING_PROJECTS_SELECT = `id,
     character_name,
     note,
     reviewed_status,
+    movie_character:movie_characters(id, character_id),
+    show_character:show_characters(id, character_id),
     voice_actor:voice_actors(id, firstname, lastname, profile_picture)
-  )`;
+  ),
+  ${PAGE_CREW_SELECT}`;
 
 export async function getDubbingProjectsForMediaEndpoint(
   contentId: number,
@@ -174,7 +208,7 @@ const ADVERTISEMENT_PAGE_DUBBING_PROJECTS_SELECT = `id,
     id,
     person_id,
     job_id,
-    job:jobs(name),
+    job:jobs(id, name),
     person:voice_actors(id, firstname, lastname, profile_picture)
   )`;
 
@@ -225,6 +259,7 @@ export async function getMediaPageDubbingProjectData(contentId: number, contentT
     id: project.id,
     language: project.language,
     studio_data: project.studio_data ?? null,
+    crew: pageCrew(project.crew),
     works: (project.works || []).map((work) => {
       const voiceActorId = work.voice_actor?.id ?? null;
       if (voiceActorId !== null && !voiceActorsById.has(voiceActorId) && work.voice_actor) {
@@ -244,6 +279,11 @@ export async function getMediaPageDubbingProjectData(contentId: number, contentT
         note: work.note,
         reviewed_status: work.reviewed_status,
         voice_actor_id: voiceActorId,
+        // A film or show credit's role, and the DubbingBase character that role belongs to (null when unlinked).
+        movie_character_id: work.movie_character?.id ?? null,
+        show_character_id: work.show_character?.id ?? null,
+        character_id:
+          work.movie_character?.character_id ?? work.show_character?.character_id ?? null,
       };
     }),
   }));
@@ -297,7 +337,7 @@ export async function getMediaPageDubbingProjectSummaries(contentId: number, con
       works:work(actor_id),
       crew:dubbing_project_crew(
         id,
-        job:jobs(name),
+        job:jobs(id, name),
         person:voice_actors(id, firstname, lastname)
       ),
        ${MEDIA_FILTER_EMBED}`),
@@ -341,7 +381,7 @@ const PODCAST_PAGE_DUBBING_PROJECTS_SELECT = `id,
   ),
   crew:dubbing_project_crew(
     id,
-    job:jobs(name),
+    job:jobs(id, name),
     person:voice_actors(id, firstname, lastname)
   )`;
 
@@ -385,7 +425,7 @@ const TOY_PAGE_DUBBING_PROJECTS_SELECT = `id,
   ),
   crew:dubbing_project_crew(
     id,
-    job:jobs(name),
+    job:jobs(id, name),
     person:voice_actors(id, firstname, lastname)
   )`;
 
@@ -428,7 +468,8 @@ const GAME_PAGE_DUBBING_PROJECTS_SELECT = `id,
     note,
     highlight,
     voice_actor:voice_actors(id, firstname, lastname, profile_picture)
-  )`;
+  ),
+  ${PAGE_CREW_SELECT}`;
 
 export async function getGamePageDubbingProjects(contentId: number) {
   if (!(await isKnownMedia("video_game", contentId))) return [];
@@ -450,7 +491,7 @@ export async function getGamePageDubbingProjects(contentId: number) {
       voice_actor: work.voice_actor ?? null,
     })),
     studio_data: project.studio_data ?? null,
-    crew: [],
+    crew: pageCrew(project.crew),
   }));
 }
 

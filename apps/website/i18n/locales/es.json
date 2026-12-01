@@ -450,6 +450,9 @@
     "synopsis": "Sinopsis",
     "noSynopsis": "Sin sinopsis disponible.",
     "castAndCrew": "Reparto y equipo",
+    "tabCast": "Reparto",
+    "tabCrew": "Equipo",
+    "tabsLabel": "Reparto y equipo",
     "actor": "Actor",
     "character": "Personaje",
     "unknownCharacter": "Personaje desconocido",
@@ -1625,6 +1628,10 @@
     "credits": "Apariciones y doblajes",
     "noCredits": "Todavía no hay apariciones ni créditos de doblaje disponibles para este personaje.",
     "gameAppearance": "Ver juego",
+    "movieRole": "Personaje de película",
+    "movieBack": "Ver película",
+    "showRole": "Personaje de serie",
+    "showBack": "Ver serie",
     "showAppearance": "Aparición en serie",
     "movieAppearance": "Aparición en película",
     "originalPerformer": "Intérprete original",
@@ -1645,6 +1652,8 @@
     "appearances": "Apariciones",
     "noAppearances": "Ningún título está vinculado todavía a este personaje.",
     "gameFallback": "Juego n.º {id}",
+    "movieFallback": "Película n.º {id}",
+    "showFallback": "Serie n.º {id}",
     "noCredits": "Aún no hay créditos de doblaje registrados para este papel.",
     "creditedAs": "Acreditado como {name}",
     "defaultName": "Nombre por defecto",
@@ -1657,7 +1666,13 @@
     "saveNames": "Guardar nombres",
     "namesSaved": "Nombres guardados.",
     "loadError": "No se pudo cargar este personaje.",
-    "notFound": "Personaje no encontrado."
+    "notFound": "Personaje no encontrado.",
+    "statTitles": "Título | Títulos",
+    "statActors": "Actor de doblaje | Actores de doblaje",
+    "statLanguages": "Idioma | Idiomas",
+    "rolePage": "Página del papel",
+    "igdbGame": "Juego en IGDB",
+    "igdbCharacter": "Personaje en IGDB"
   },
   "browse": {
     "title": "Explorar {type}",
@@ -1676,5 +1691,19 @@
     "apply": "Recortar y usar",
     "loadError": "No se pudo cargar esta imagen.",
     "exportError": "No se pudo recortar la imagen. Prueba con otro archivo."
+  },
+  "crewJobs": {
+    "artisticDirection": "Dirección artística",
+    "adaptation": "Adaptación",
+    "recording": "Grabación",
+    "editing": "Montaje",
+    "mixing": "Mezcla",
+    "projectManager": "Responsable de proyecto",
+    "creativeSupervision": "Supervisión creativa",
+    "projectManagement": "Gestión de proyectos",
+    "productionManager": "Responsable de producción",
+    "translation": "Traducción",
+    "detection": "Detección",
+    "calligraphy": "Caligrafía rítmica"
   }
 }

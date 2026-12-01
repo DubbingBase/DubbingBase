@@ -35,6 +35,10 @@ export const route = defineApiRoute({
       actor_id: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1)))),
       /** A character registered for this game (games only); null removes the link. */
       game_character_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid(), v.toLowerCase()))),
+      /** A movie character registered for this movie (movies only); null removes the link. */
+      movie_character_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid(), v.toLowerCase()))),
+      /** A show character registered for this show (shows only); null removes the link. */
+      show_character_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid(), v.toLowerCase()))),
       /** Flags the credit as a main character (true) or clears the flag (false). */
       highlight: v.optional(v.boolean()),
     }),
@@ -42,6 +46,13 @@ export const route = defineApiRoute({
     v.check(
       (body) => !(body.actor_id != null && body.game_character_id != null),
       "Use either actor_id or game_character_id.",
+    ),
+    v.check(
+      (body) =>
+        [body.game_character_id, body.movie_character_id, body.show_character_id].filter(
+          (id) => id != null,
+        ).length <= 1,
+      "Use only one of game_character_id, movie_character_id and show_character_id.",
     ),
   ),
   response: Credit,
@@ -89,6 +100,8 @@ export const route = defineApiRoute({
         character_name: v.nullable(v.string()),
         actor_id: v.nullable(v.number()),
         game_character_id: v.nullable(v.string()),
+        movie_character_id: v.nullable(v.string()),
+        show_character_id: v.nullable(v.string()),
       }),
       written?.after,
     );

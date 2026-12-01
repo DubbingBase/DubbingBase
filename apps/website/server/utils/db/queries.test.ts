@@ -83,6 +83,21 @@ describe("dubbing project detail queries", () => {
           name: "Studio",
           logo_url: "https://example.com/studio.png",
         },
+        crew: [
+          {
+            id: 70,
+            person_id: 9,
+            job: { id: 1, name: "Dubbing director" },
+            person: {
+              id: 9,
+              firstname: "Crew",
+              lastname: "Member",
+              profile_picture: null,
+              work: [{ count: 3 }],
+            },
+          },
+          { id: 71, job: null, person: null },
+        ],
         works: [
           {
             id: 12,
@@ -104,6 +119,7 @@ describe("dubbing project detail queries", () => {
             character_name: "Second Character",
             performance: "Unused role label",
             note: null,
+            show_character: { id: "role-1", character_id: "global-1" },
             voice_actor: {
               id: 5,
               firstname: "Voice",
@@ -129,6 +145,21 @@ describe("dubbing project detail queries", () => {
             name: "Studio",
             logo_url: "https://example.com/studio.png",
           },
+          // Only what the page shows: the id, the job name and the person.
+          crew: [
+            {
+              id: 70,
+              job: { id: 1, name: "Dubbing director" },
+              person: {
+                id: 9,
+                firstname: "Crew",
+                lastname: "Member",
+                profile_picture: null,
+                has_credits: true,
+              },
+            },
+            { id: 71, job: null, person: null },
+          ],
           works: [
             {
               id: 12,
@@ -136,6 +167,9 @@ describe("dubbing project detail queries", () => {
               character_name: "Character",
               note: "Note",
               voice_actor_id: 5,
+              movie_character_id: null,
+              show_character_id: null,
+              character_id: null,
             },
             {
               id: 13,
@@ -143,6 +177,10 @@ describe("dubbing project detail queries", () => {
               character_name: "Second Character",
               note: null,
               voice_actor_id: 5,
+              // A credit linked to a film role carries the role and its DubbingBase character.
+              movie_character_id: null,
+              show_character_id: "role-1",
+              character_id: "global-1",
             },
           ],
         },
@@ -158,6 +196,7 @@ describe("dubbing project detail queries", () => {
     });
     expect(queryMocks.selectedColumns[0]).not.toContain("*");
     expect(queryMocks.selectedColumns[0]).toContain("voice_actor:voice_actors");
+    expect(queryMocks.selectedColumns[0]).toContain("crew:dubbing_project_crew");
     expect(queryMocks.selectedColumns[0]).toContain("studio_data:studios");
     expect(queryMocks.selectedColumns[0]).not.toContain("performance");
     expect(queryMocks.selectedColumns[0]).not.toContain("voice_actor_name");
@@ -507,7 +546,7 @@ describe("dubbing project detail queries", () => {
     expect(queryMocks.selectedColumns[0]).toContain("studio_data:studios(id, name)");
     expect(queryMocks.selectedColumns[0]).toContain("voice_actor:voice_actors(id");
     expect(queryMocks.selectedColumns[0]).toContain("crew:dubbing_project_crew");
-    expect(queryMocks.selectedColumns[0]).toContain("job:jobs(name)");
+    expect(queryMocks.selectedColumns[0]).toContain("job:jobs(id, name)");
   });
 
   it("selects game page fields while retaining character links and studio data", async () => {

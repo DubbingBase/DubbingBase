@@ -39,7 +39,15 @@
             </h1>
             <div class="mt-4 flex flex-wrap items-center gap-2">
               <DetailsMetaChip variant="tag">
-                {{ character.source === "tvdb" ? "TVDB" : $t("game.characters") }}
+                {{
+                  character.source === "tvdb"
+                    ? "TVDB"
+                    : character.source === "movie"
+                      ? $t("character.movieRole")
+                      : character.source === "show"
+                        ? $t("character.showRole")
+                        : $t("game.characters")
+                }}
               </DetailsMetaChip>
               <DetailsMetaChip
                 v-if="character.source === 'game' && character.igdbCharacterId"
@@ -48,8 +56,18 @@
               >
                 #{{ character.igdbCharacterId }}
               </DetailsMetaChip>
+              <DetailsMetaChip
+                v-if="
+                  (character.source === 'movie' || character.source === 'show') &&
+                  character.tvdbCharacterId
+                "
+                variant="tag"
+                label="TVDB"
+              >
+                #{{ character.tvdbCharacterId }}
+              </DetailsMetaChip>
               <NuxtLink
-                v-if="character.source === 'game' && character.globalCharacter"
+                v-if="character.source !== 'tvdb' && character.globalCharacter"
                 :to="localePath(`/characters/${character.globalCharacter.id}`)"
                 class="text-sm font-medium theme-primary-text hover:underline"
               >
@@ -66,6 +84,16 @@
             v-if="character.source === 'game' && character.gameId"
             :to="localePath(`/game/${character.gameId}`)"
             :label="$t('character.gameAppearance')"
+          />
+          <DetailsBackLink
+            v-else-if="character.source === 'movie'"
+            :to="localePath(`/movie/${character.movieId}`)"
+            :label="$t('character.movieBack')"
+          />
+          <DetailsBackLink
+            v-else-if="character.source === 'show'"
+            :to="localePath(`/show/${character.showId}`)"
+            :label="$t('character.showBack')"
           />
           <DetailsExternalLink
             v-else-if="character.externalUrl"
@@ -84,8 +112,13 @@
 
       <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 md:px-8 md:py-10">
         <CharacterLinkPanel
-          v-if="character.source === 'game'"
+          v-if="
+            character.source === 'game' ||
+            character.source === 'movie' ||
+            character.source === 'show'
+          "
           class="mb-8 max-w-4xl"
+          :role-kind="character.source"
           :role-id="character.id"
           :role-name="character.name"
           :updated-at="character.updatedAt"
@@ -212,6 +245,7 @@ import DetailsActionBar from "../../../components/layout/details/DetailsActionBa
 import DetailsShareButton from "../../../components/layout/details/DetailsShareButton.vue";
 import DetailsPage from "../../../components/layout/details/DetailsPage.vue";
 import PersonSkeleton from "../../../components/PersonSkeleton.vue";
+import { useClientUser } from "~/composables/useClientUser";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
 
@@ -237,6 +271,34 @@ const {
       ? { mediaType: route.query.mediaType, mediaId: route.query.mediaId }
       : { locale: locale.value },
 });
+
+// Game and movie roles are an editing surface: visitors get the global character page (or the game when the
+// role is not linked yet). Admins open a role with `?manage=1`, which the global page links to.
+// The server redirects everyone without it, so the cached HTML never shows a role to visitors.
+const { isAdmin } = useClientUser();
+const managesRole = computed(() => route.query.manage === "1");
+function visitorDestination(): string | null {
+  const value = character.value;
+  if (value?.source !== "game" && value?.source !== "movie" && value?.source !== "show") {
+    return null;
+  }
+  if (value.globalCharacter) return localePath(`/characters/${value.globalCharacter.id}`);
+  if (value.source === "movie") return localePath(`/movie/${value.movieId}`);
+  if (value.source === "show") return localePath(`/show/${value.showId}`);
+  return value.gameId ? localePath(`/game/${value.gameId}`) : null;
+}
+if (!managesRole.value) {
+  const destination = visitorDestination();
+  if (destination) await navigateTo(destination, { replace: true });
+}
+onMounted(() => {
+  // The signed-in user is only known on the client, so `?manage=1` is checked here.
+  if (managesRole.value && !isAdmin.value) {
+    const destination = visitorDestination();
+    if (destination) void navigateTo(destination, { replace: true });
+  }
+});
+
 type CharacterAppearance = NonNullable<typeof character.value>["appearances"][number];
 const appearances = computed<readonly CharacterAppearance[]>(
   () => character.value?.appearances ?? [],

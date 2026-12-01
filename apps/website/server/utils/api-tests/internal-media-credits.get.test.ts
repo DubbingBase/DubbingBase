@@ -8,15 +8,30 @@ import {
 } from "h3";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const routeMocks = vi.hoisted(() => ({
-  fetchMediaCredits: vi.fn(),
-  useTmdbClient: vi.fn(),
-  useIgdbClient: vi.fn(),
-}));
+const routeMocks = vi.hoisted(() => {
+  const roles: { data: unknown[]; error: { code: string } | null } = { data: [], error: null };
+  return {
+    roles,
+    fetchMediaCredits: vi.fn(),
+    useTmdbClient: vi.fn(),
+    useIgdbClient: vi.fn(),
+  };
+});
 
 vi.mock("../../utils", () => ({
   useTmdbClient: routeMocks.useTmdbClient,
   useIgdbClient: routeMocks.useIgdbClient,
+}));
+vi.mock("../db/client", () => ({
+  useSupabaseAdmin: () => {
+    const chain = {
+      select: () => chain,
+      not: () => chain,
+      eq: () => chain,
+      then: (resolve: (value: unknown) => unknown) => resolve(routeMocks.roles),
+    };
+    return { from: () => chain };
+  },
 }));
 vi.mock("../../utils/game-characters", () => ({
   loadGameCharacterCatalog: vi.fn(),
@@ -34,6 +49,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  routeMocks.roles = { data: [], error: null };
   routeMocks.fetchMediaCredits.mockResolvedValue({ cast: [] });
   routeMocks.useTmdbClient.mockReturnValue({
     fetchMediaCredits: routeMocks.fetchMediaCredits,
@@ -42,14 +58,14 @@ beforeEach(() => {
 
 afterAll(() => vi.unstubAllGlobals());
 
-async function getCredits(acceptLanguage?: string): Promise<Response> {
+async function getCredits(acceptLanguage?: string, mediaType = "movie"): Promise<Response> {
   const app = createApp();
   app.use(
     "/",
     defineEventHandler((event) => handler(event)),
   );
   return toWebHandler(app)(
-    new Request("http://localhost/?media_type=movie&media_id=42", {
+    new Request(`http://localhost/?media_type=${mediaType}&media_id=42`, {
       headers: acceptLanguage ? { "accept-language": acceptLanguage } : {},
     }),
   );
@@ -68,5 +84,65 @@ describe("GET /api/internal-media-credits", () => {
 
     expect(response.status).toBe(200);
     expect(routeMocks.fetchMediaCredits).toHaveBeenCalledWith("movie", 42, "en-US");
+  });
+
+  it("gives a film cast entry the role already registered for it, and leaves the others as TMDB lists them", async () => {
+    routeMocks.fetchMediaCredits.mockResolvedValue({
+      cast: [
+        { id: 19506, cast_id: 40, name: "James Arnold Taylor", character: "Ratchet (voice)" },
+        { id: 7, cast_id: 41, name: "David Kaye", character: "Clank (voice)" },
+      ],
+    });
+    routeMocks.roles = { data: [{ id: "role-1", tmdb_cast_id: 40 }], error: null };
+
+    const body = await (await getCredits()).json();
+
+    expect(body.cast).toEqual([
+      expect.objectContaining({ id: 19506, movie_character_id: "role-1" }),
+      { id: 7, cast_id: 41, name: "David Kaye", character: "Clank (voice)" },
+    ]);
+  });
+
+  it("still lists the cast when the roles cannot be read", async () => {
+    routeMocks.fetchMediaCredits.mockResolvedValue({ cast: [{ id: 7, cast_id: 41 }] });
+    routeMocks.roles = { data: [], error: { code: "XX000" } };
+
+    const response = await getCredits();
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).cast).toEqual([{ id: 7, cast_id: 41 }]);
+  });
+
+  it("gives a show's cast entry the role already registered for its only credit", async () => {
+    routeMocks.fetchMediaCredits.mockResolvedValue({
+      cast: [
+        { id: 1, name: "Billy West", roles: [{ credit_id: "5256c8c219c2956ff604858a" }] },
+        {
+          id: 2,
+          name: "Katey Sagal",
+          roles: [{ credit_id: "5256c8c219c2956ff604858b" }],
+        },
+        {
+          id: 3,
+          name: "Two Parts",
+          roles: [
+            { credit_id: "5256c8c219c2956ff604858a" },
+            { credit_id: "5256c8c219c2956ff604858c" },
+          ],
+        },
+      ],
+    });
+    routeMocks.roles = {
+      data: [{ id: "role-fry", tmdb_credit_id: "5256c8c219c2956ff604858a" }],
+      error: null,
+    };
+
+    const response = await getCredits(undefined, "tv");
+    const { cast } = await response.json();
+
+    expect(cast[0]).toMatchObject({ id: 1, show_character_id: "role-fry" });
+    // No role for the credit, or several characters for the person: the plain TMDB actor.
+    expect(cast[1]).not.toHaveProperty("show_character_id");
+    expect(cast[2]).not.toHaveProperty("show_character_id");
   });
 });

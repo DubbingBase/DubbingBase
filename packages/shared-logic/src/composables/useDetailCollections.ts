@@ -67,6 +67,8 @@ export type GameDetailCastCard = {
   id: number | string;
   name: string;
   game_character_id?: string | null;
+  /** The linked DubbingBase character, which has its own page across titles. */
+  character_id?: string | null;
   /** IGDB's public page for the character, when it comes from IGDB. */
   url?: string;
   mug_shot?: { image_id?: string; url?: string | null } | null;
@@ -178,6 +180,7 @@ export function formatGameDetailCastCards(
     id: number | null;
     stable_id?: string;
     game_character_id?: string | null;
+    character_id?: string | null;
     igdb_character_id?: number | null;
     /** The local game character's own name; `name` may be the linked IGDB character's. */
     local_name?: string | null;

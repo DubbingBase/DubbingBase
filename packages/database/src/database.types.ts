@@ -445,6 +445,64 @@ export type Database = {
         };
         Relationships: [];
       };
+      movie_characters: {
+        Row: {
+          character_id: string | null;
+          created_at: string;
+          created_by: string;
+          id: string;
+          media_id: number;
+          name: string;
+          tmdb_cast_id: number | null;
+          tvdb_character_id: number | null;
+          updated_at: string;
+          updated_by: string;
+          wikidata_qid: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          character_id?: string | null;
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          media_id: number;
+          name: string;
+          tmdb_cast_id?: number | null;
+          tvdb_character_id?: number | null;
+          updated_at?: string;
+          updated_by: string;
+          wikidata_qid?: string | null;
+        };
+        Update: {
+          character_id?: string | null;
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          media_id?: number;
+          name?: string;
+          tmdb_cast_id?: number | null;
+          tvdb_character_id?: number | null;
+          updated_at?: string;
+          updated_by?: string;
+          wikidata_qid?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "movie_characters_character_id_fkey";
+            columns: ["character_id"];
+            isOneToOne: false;
+            referencedRelation: "characters";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "movie_characters_media_id_fkey";
+            columns: ["media_id"];
+            isOneToOne: false;
+            referencedRelation: "media";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       project_attachments: {
         Row: {
           created_at: string | null;
@@ -480,6 +538,64 @@ export type Database = {
             columns: ["dubbing_project_id"];
             isOneToOne: false;
             referencedRelation: "dubbing_projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      show_characters: {
+        Row: {
+          character_id: string | null;
+          created_at: string;
+          created_by: string;
+          id: string;
+          media_id: number;
+          name: string;
+          tmdb_credit_id: string | null;
+          tvdb_character_id: number | null;
+          updated_at: string;
+          updated_by: string;
+          wikidata_qid: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          character_id?: string | null;
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          media_id: number;
+          name: string;
+          tmdb_credit_id?: string | null;
+          tvdb_character_id?: number | null;
+          updated_at?: string;
+          updated_by: string;
+          wikidata_qid?: string | null;
+        };
+        Update: {
+          character_id?: string | null;
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          media_id?: number;
+          name?: string;
+          tmdb_credit_id?: string | null;
+          tvdb_character_id?: number | null;
+          updated_at?: string;
+          updated_by?: string;
+          wikidata_qid?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "show_characters_character_id_fkey";
+            columns: ["character_id"];
+            isOneToOne: false;
+            referencedRelation: "characters";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "show_characters_media_id_fkey";
+            columns: ["media_id"];
+            isOneToOne: false;
+            referencedRelation: "media";
             referencedColumns: ["id"];
           },
         ];
@@ -870,9 +986,11 @@ export type Database = {
           game_character_id: string | null;
           highlight: boolean | null;
           id: number;
+          movie_character_id: string | null;
           note: string | null;
           performance: string | null;
           reviewed_status: string | null;
+          show_character_id: string | null;
           status: string | null;
           updated_at: string;
           updated_by: string | null;
@@ -888,9 +1006,11 @@ export type Database = {
           game_character_id?: string | null;
           highlight?: boolean | null;
           id?: number;
+          movie_character_id?: string | null;
           note?: string | null;
           performance?: string | null;
           reviewed_status?: string | null;
+          show_character_id?: string | null;
           status?: string | null;
           updated_at?: string;
           updated_by?: string | null;
@@ -905,9 +1025,11 @@ export type Database = {
           game_character_id?: string | null;
           highlight?: boolean | null;
           id?: number;
+          movie_character_id?: string | null;
           note?: string | null;
           performance?: string | null;
           reviewed_status?: string | null;
+          show_character_id?: string | null;
           status?: string | null;
           updated_at?: string;
           updated_by?: string | null;
@@ -926,6 +1048,20 @@ export type Database = {
             columns: ["game_character_id"];
             isOneToOne: false;
             referencedRelation: "game_characters";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_movie_character_id_fkey";
+            columns: ["movie_character_id"];
+            isOneToOne: false;
+            referencedRelation: "movie_characters";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_show_character_id_fkey";
+            columns: ["show_character_id"];
+            isOneToOne: false;
+            referencedRelation: "show_characters";
             referencedColumns: ["id"];
           },
           {
@@ -963,6 +1099,26 @@ export type Database = {
           p_game_character_id: string;
           p_name?: string;
           p_request_id: string;
+        };
+        Returns: Json;
+      };
+      api_create_character_for_movie_character: {
+        Args: {
+          p_actor_id: string;
+          p_expected_updated_at: string;
+          p_movie_character_id: string;
+          p_name?: string;
+          p_request_id: string;
+        };
+        Returns: Json;
+      };
+      api_create_character_for_show_character: {
+        Args: {
+          p_actor_id: string;
+          p_expected_updated_at: string;
+          p_name?: string;
+          p_request_id: string;
+          p_show_character_id: string;
         };
         Returns: Json;
       };
@@ -1006,6 +1162,28 @@ export type Database = {
         };
         Returns: Json;
       };
+      api_create_movie_character: {
+        Args: {
+          p_actor_id: string;
+          p_name: string;
+          p_request_id: string;
+          p_tmdb_cast_id?: number;
+          p_tmdb_movie_id: number;
+          p_tvdb_character_id?: number;
+        };
+        Returns: Json;
+      };
+      api_create_show_character: {
+        Args: {
+          p_actor_id: string;
+          p_name: string;
+          p_request_id: string;
+          p_tmdb_credit_id?: string;
+          p_tmdb_show_id: number;
+          p_tvdb_character_id?: number;
+        };
+        Returns: Json;
+      };
       api_create_voice_actor: {
         Args: {
           p_actor_id: string;
@@ -1032,6 +1210,26 @@ export type Database = {
         };
         Returns: Json;
       };
+      api_set_movie_character_character: {
+        Args: {
+          p_actor_id: string;
+          p_character_id: string | null;
+          p_expected_updated_at: string;
+          p_movie_character_id: string;
+          p_request_id: string;
+        };
+        Returns: Json;
+      };
+      api_set_show_character_character: {
+        Args: {
+          p_actor_id: string;
+          p_character_id: string | null;
+          p_expected_updated_at: string;
+          p_request_id: string;
+          p_show_character_id: string;
+        };
+        Returns: Json;
+      };
       api_sync_dubbing_project_crew: {
         Args: { p_actor_id: string; p_assignments: Json; p_dry_run: boolean; p_project_id: number };
         Returns: Json;
@@ -1047,6 +1245,26 @@ export type Database = {
           p_game_character_id: string;
           p_references: Json;
           p_request_id: string;
+        };
+        Returns: Json;
+      };
+      api_update_movie_character_references: {
+        Args: {
+          p_actor_id: string;
+          p_expected_updated_at: string;
+          p_movie_character_id: string;
+          p_references: Json;
+          p_request_id: string;
+        };
+        Returns: Json;
+      };
+      api_update_show_character_references: {
+        Args: {
+          p_actor_id: string;
+          p_expected_updated_at: string;
+          p_references: Json;
+          p_request_id: string;
+          p_show_character_id: string;
         };
         Returns: Json;
       };
@@ -1275,6 +1493,28 @@ export type Database = {
               p_language: string;
               p_performance: string;
               p_request_id: string;
+              p_user_id: string;
+              p_voice_actor_id: number;
+            };
+            Returns: {
+              audit_log_id: string;
+              project_id: number;
+              replayed: boolean;
+              work_id: number;
+            }[];
+          }
+        | {
+            Args: {
+              p_actor_person_id: number;
+              p_character_name: string;
+              p_content_id: number;
+              p_content_type: string;
+              p_game_character_id: string;
+              p_language: string;
+              p_movie_character_id: string;
+              p_performance: string;
+              p_request_id: string;
+              p_show_character_id?: string;
               p_user_id: string;
               p_voice_actor_id: number;
             };
@@ -1647,6 +1887,42 @@ export type Database = {
           updated_at: string;
         }[];
       };
+      save_dubbing_project_editor_with_movie_characters: {
+        Args: {
+          p_actor_id: string;
+          p_cast: Json;
+          p_crew: Json;
+          p_expected_updated_at: string;
+          p_new_movie_characters: Json;
+          p_project: Json;
+          p_project_id: number;
+          p_request_id: string;
+        };
+        Returns: {
+          audit_log_id: string;
+          project_id: number;
+          replayed: boolean;
+          updated_at: string;
+        }[];
+      };
+      save_dubbing_project_editor_with_show_characters: {
+        Args: {
+          p_actor_id: string;
+          p_cast: Json;
+          p_crew: Json;
+          p_expected_updated_at: string;
+          p_new_show_characters: Json;
+          p_project: Json;
+          p_project_id: number;
+          p_request_id: string;
+        };
+        Returns: {
+          audit_log_id: string;
+          project_id: number;
+          replayed: boolean;
+          updated_at: string;
+        }[];
+      };
       save_regional_project_actor_assignments:
         | {
             Args: {
@@ -1810,6 +2086,15 @@ export type Database = {
       work_contribution_privilege: {
         Args: { p_user_id: string; p_voice_actor_id: number };
         Returns: boolean;
+      };
+      work_credit_role_key: {
+        Args: {
+          p_character_name: string;
+          p_game_character_id: string;
+          p_movie_character_id: string;
+          p_show_character_id: string;
+        };
+        Returns: string;
       };
       work_role_identity_key: {
         Args: { p_character_id: number; p_character_name: string };

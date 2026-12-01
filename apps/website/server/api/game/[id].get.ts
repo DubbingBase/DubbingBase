@@ -60,6 +60,7 @@ function processIgdbCharacter(char: ResolvedGameCharacter, pageProjection: boole
     url: char.url,
     stable_id: char.stable_id,
     game_character_id: char.game_character_id,
+    character_id: char.character_id,
     igdb_character_id: char.igdb_character_id,
     identity_source: char.identity_source,
     local_name: char.local_name,

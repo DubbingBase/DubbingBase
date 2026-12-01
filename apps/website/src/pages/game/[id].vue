@@ -123,188 +123,214 @@
 
         <!-- Voice Cast -->
         <section>
-          <DetailsCastHeader
-            v-model:search="searchInput"
-            :title="$t('details.castAndCrew')"
-            :searchable="completeCastItems.length > 0"
-            :subtitle="
-              castTotal > 0
-                ? $t('media.rolesCount', { shown: castItems.length, total: castTotal })
-                : undefined
-            "
+          <DetailsSectionTabs
+            v-if="hasCrew"
+            v-model="activeTab"
+            :tabs="tabs"
+            :label="$t('details.tabsLabel')"
+            id-prefix="cast-crew"
           />
-
-          <DetailsEmptyState v-if="castTotal === 0">
-            {{ completeCastItems.length > 0 ? $t("search.noResults") : $t("details.noCast") }}
-          </DetailsEmptyState>
-
-          <PaginatedResponsiveGrid
-            v-else
-            :key="searchQuery"
-            :items="castItems"
-            :total-items="castTotal"
-            :page="castPage"
-            :page-size="MEDIA_CAST_PAGE_SIZE"
-            grid-class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6"
-            :item-key="(character) => character.id"
-            @update:page="setCastPage"
+          <div
+            v-show="activeTab === 'cast'"
+            id="cast-crew-panel-cast"
+            :role="hasCrew ? 'tabpanel' : undefined"
+            :aria-labelledby="hasCrew ? 'cast-crew-tab-cast' : undefined"
           >
-            <template #default="{ item: char }">
-              <div
-                :key="char.id"
-                class="theme-input border theme-border-subtle theme-border rounded-2xl p-4 shadow-sm transition-colors theme-hover-border [content-visibility:auto] [contain-intrinsic-size:auto_260px]"
-              >
-                <!-- 2 Column Layout for Games (Character -> Voice Actor) -->
-                <div class="flex flex-col sm:grid sm:grid-cols-2 gap-4">
-                  <!-- Character -->
-                  <div
-                    class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start"
-                  >
-                    <component
-                      :is="char.characterDetailPath ? NuxtLink : 'div'"
-                      :to="char.characterDetailPath"
-                      class="w-16 sm:w-full relative block overflow-hidden rounded-xl aspect-[2/3] theme-surface-muted sm:mb-3 flex-shrink-0"
-                    >
-                      <img
-                        decoding="async"
-                        loading="lazy"
-                        v-if="char.mug_shot?.image_id || char.mug_shot?.url"
-                        :src="
-                          mediaImage(char.mug_shot?.image_id || char.mug_shot?.url, {
-                            igdbSize: '1080p',
-                          })
-                        "
-                        class="w-full h-full object-cover"
-                        alt=""
-                      />
-                      <div
-                        v-else
-                        class="w-full h-full flex items-center justify-center theme-text-muted"
-                      >
-                        <UserIcon class="w-8 h-8 opacity-50" />
-                      </div>
-                    </component>
-                    <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
-                      <div
-                        class="flex items-center gap-1.5 text-[10px] theme-text-muted uppercase tracking-widest font-semibold mb-1"
-                      >
-                        <UserIcon class="w-3 h-3 flex-shrink-0" />
-                        <span class="truncate block w-full">{{ $t("details.character") }}</span>
-                      </div>
-                      <div
-                        class="flex items-center gap-1 font-bold text-sm theme-text w-full min-w-0"
-                        :title="char.name"
-                      >
-                        <component
-                          :is="char.characterDetailPath ? NuxtLink : 'span'"
-                          :to="char.characterDetailPath"
-                          class="truncate"
-                          :class="{ 'hover:underline': char.characterDetailPath }"
-                        >
-                          {{ char.name }}
-                        </component>
-                        <a
-                          v-if="char.url"
-                          :href="char.url"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          :aria-label="`${char.name} (IGDB)`"
-                          title="IGDB"
-                          class="flex-shrink-0 rounded theme-text-muted theme-hover-text transition-colors"
-                        >
-                          <IgdbIcon class="w-5 h-5" />
-                        </a>
-                      </div>
-                    </div>
-                  </div>
+            <DetailsCastHeader
+              v-model:search="searchInput"
+              :title="$t('details.castAndCrew')"
+              :searchable="completeCastItems.length > 0"
+              :subtitle="
+                castTotal > 0
+                  ? $t('media.rolesCount', { shown: castItems.length, total: castTotal })
+                  : undefined
+              "
+            />
 
-                  <!-- Voice Actor -->
-                  <div
-                    class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start border-t theme-border-subtle theme-border sm:border-t-0 pt-4 sm:pt-0 mt-2 sm:mt-0"
-                  >
-                    <template v-if="char.voiceActor">
-                      <NuxtLink
-                        :to="char.voiceActorProfilePath"
-                        class="w-16 sm:w-full group relative block overflow-hidden rounded-xl aspect-[2/3] theme-surface-muted sm:mb-3 flex-shrink-0"
+            <DetailsEmptyState v-if="castTotal === 0">
+              {{ completeCastItems.length > 0 ? $t("search.noResults") : $t("details.noCast") }}
+            </DetailsEmptyState>
+
+            <PaginatedResponsiveGrid
+              v-else
+              :key="searchQuery"
+              :items="castItems"
+              :total-items="castTotal"
+              :page="castPage"
+              :page-size="MEDIA_CAST_PAGE_SIZE"
+              grid-class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6"
+              :item-key="(character) => character.id"
+              @update:page="setCastPage"
+            >
+              <template #default="{ item: char }">
+                <div
+                  :key="char.id"
+                  class="theme-input border theme-border-subtle theme-border rounded-2xl p-4 shadow-sm transition-colors theme-hover-border [content-visibility:auto] [contain-intrinsic-size:auto_260px]"
+                >
+                  <!-- 2 Column Layout for Games (Character -> Voice Actor) -->
+                  <div class="flex flex-col sm:grid sm:grid-cols-2 gap-4">
+                    <!-- Character -->
+                    <div
+                      class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start"
+                    >
+                      <component
+                        :is="char.characterDetailPath ? NuxtLink : 'div'"
+                        :to="char.characterDetailPath"
+                        class="w-16 sm:w-full relative block overflow-hidden rounded-xl aspect-[2/3] theme-surface-muted sm:mb-3 flex-shrink-0"
                       >
                         <img
                           decoding="async"
                           loading="lazy"
-                          v-if="char.voiceActor.profile_picture"
+                          v-if="char.mug_shot?.image_id || char.mug_shot?.url"
                           :src="
-                            mediaImage(char.voiceActor.profile_picture, {
-                              storageBucket: 'voice_actor_profile_pictures',
+                            mediaImage(char.mug_shot?.image_id || char.mug_shot?.url, {
+                              igdbSize: '1080p',
                             })
                           "
-                          class="w-full h-full object-cover transition-transform duration-300"
-                          alt="Voice Actor"
+                          class="w-full h-full object-cover"
+                          alt=""
                         />
                         <div
                           v-else
-                          class="w-full h-full flex items-center justify-center text-2xl font-bold theme-text-muted uppercase theme-surface-muted"
-                        >
-                          {{ char.voiceActor.firstname?.[0] }}{{ char.voiceActor.lastname?.[0] }}
-                        </div>
-                      </NuxtLink>
-                      <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
-                        <div
-                          class="flex items-center gap-1.5 text-[10px] theme-text-muted uppercase tracking-widest font-semibold mb-1"
-                        >
-                          <MicIcon class="w-3 h-3 flex-shrink-0" />
-                          <span class="truncate block w-full">{{ $t("details.voiceActor") }}</span>
-                        </div>
-                        <NuxtLink
-                          :to="char.voiceActorProfilePath"
-                          class="font-bold text-sm theme-text truncate hover:underline block w-full"
-                          :title="char.voiceActor.firstname + ' ' + char.voiceActor.lastname"
-                        >
-                          {{ char.voiceActor.firstname }}
-                          {{ char.voiceActor.lastname }}
-                        </NuxtLink>
-                        <div
-                          v-if="char.voiceActor.performance"
-                          class="text-xs theme-primary-text truncate mt-1"
-                        >
-                          {{ char.voiceActor.performance }}
-                        </div>
-                        <div v-if="char.voiceActor.note" class="text-xs theme-text-muted mt-1">
-                          {{ char.voiceActor.note }}
-                        </div>
-                      </div>
-                    </template>
-                    <template v-else>
-                      <div
-                        class="w-16 sm:w-full relative block overflow-hidden rounded-xl aspect-[2/3] theme-surface-muted sm:mb-3 flex-shrink-0"
-                      >
-                        <div
                           class="w-full h-full flex items-center justify-center theme-text-muted"
                         >
                           <UserIcon class="w-8 h-8 opacity-50" />
                         </div>
-                      </div>
+                      </component>
                       <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
                         <div
                           class="flex items-center gap-1.5 text-[10px] theme-text-muted uppercase tracking-widest font-semibold mb-1"
                         >
-                          <MicIcon class="w-3 h-3 opacity-50 flex-shrink-0" />
-                          <span class="truncate block w-full">{{ $t("details.voiceActor") }}</span>
+                          <UserIcon class="w-3 h-3 flex-shrink-0" />
+                          <span class="truncate block w-full">{{ $t("details.character") }}</span>
                         </div>
-                        <div class="text-sm theme-text-muted italic truncate block w-full">
-                          {{ $t("details.notSpecified") }}
+                        <div
+                          class="flex items-center gap-1 font-bold text-sm theme-text w-full min-w-0"
+                          :title="char.name"
+                        >
+                          <component
+                            :is="char.characterDetailPath ? NuxtLink : 'span'"
+                            :to="char.characterDetailPath"
+                            class="truncate"
+                            :class="{ 'hover:underline': char.characterDetailPath }"
+                          >
+                            {{ char.name }}
+                          </component>
+                          <a
+                            v-if="char.url"
+                            :href="char.url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            :aria-label="`${char.name} (IGDB)`"
+                            title="IGDB"
+                            class="flex-shrink-0 rounded theme-text-muted theme-hover-text transition-colors"
+                          >
+                            <IgdbIcon class="w-5 h-5" />
+                          </a>
                         </div>
                       </div>
-                    </template>
+                    </div>
+
+                    <!-- Voice Actor -->
+                    <div
+                      class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start border-t theme-border-subtle theme-border sm:border-t-0 pt-4 sm:pt-0 mt-2 sm:mt-0"
+                    >
+                      <template v-if="char.voiceActor">
+                        <NuxtLink
+                          :to="char.voiceActorProfilePath"
+                          class="w-16 sm:w-full group relative block overflow-hidden rounded-xl aspect-[2/3] theme-surface-muted sm:mb-3 flex-shrink-0"
+                        >
+                          <img
+                            decoding="async"
+                            loading="lazy"
+                            v-if="char.voiceActor.profile_picture"
+                            :src="
+                              mediaImage(char.voiceActor.profile_picture, {
+                                storageBucket: 'voice_actor_profile_pictures',
+                              })
+                            "
+                            class="w-full h-full object-cover transition-transform duration-300"
+                            alt="Voice Actor"
+                          />
+                          <div
+                            v-else
+                            class="w-full h-full flex items-center justify-center text-2xl font-bold theme-text-muted uppercase theme-surface-muted"
+                          >
+                            {{ char.voiceActor.firstname?.[0] }}{{ char.voiceActor.lastname?.[0] }}
+                          </div>
+                        </NuxtLink>
+                        <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
+                          <div
+                            class="flex items-center gap-1.5 text-[10px] theme-text-muted uppercase tracking-widest font-semibold mb-1"
+                          >
+                            <MicIcon class="w-3 h-3 flex-shrink-0" />
+                            <span class="truncate block w-full">{{
+                              $t("details.voiceActor")
+                            }}</span>
+                          </div>
+                          <NuxtLink
+                            :to="char.voiceActorProfilePath"
+                            class="font-bold text-sm theme-text truncate hover:underline block w-full"
+                            :title="char.voiceActor.firstname + ' ' + char.voiceActor.lastname"
+                          >
+                            {{ char.voiceActor.firstname }}
+                            {{ char.voiceActor.lastname }}
+                          </NuxtLink>
+                          <div
+                            v-if="char.voiceActor.performance"
+                            class="text-xs theme-primary-text truncate mt-1"
+                          >
+                            {{ char.voiceActor.performance }}
+                          </div>
+                          <div v-if="char.voiceActor.note" class="text-xs theme-text-muted mt-1">
+                            {{ char.voiceActor.note }}
+                          </div>
+                        </div>
+                      </template>
+                      <template v-else>
+                        <div
+                          class="w-16 sm:w-full relative block overflow-hidden rounded-xl aspect-[2/3] theme-surface-muted sm:mb-3 flex-shrink-0"
+                        >
+                          <div
+                            class="w-full h-full flex items-center justify-center theme-text-muted"
+                          >
+                            <UserIcon class="w-8 h-8 opacity-50" />
+                          </div>
+                        </div>
+                        <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
+                          <div
+                            class="flex items-center gap-1.5 text-[10px] theme-text-muted uppercase tracking-widest font-semibold mb-1"
+                          >
+                            <MicIcon class="w-3 h-3 opacity-50 flex-shrink-0" />
+                            <span class="truncate block w-full">{{
+                              $t("details.voiceActor")
+                            }}</span>
+                          </div>
+                          <div class="text-sm theme-text-muted italic truncate block w-full">
+                            {{ $t("details.notSpecified") }}
+                          </div>
+                        </div>
+                      </template>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </template>
-          </PaginatedResponsiveGrid>
-          <span v-if="castTotal > 0" class="block text-xs theme-text-muted mt-4">{{
-            $t("media.rolesCount", {
-              shown: castItems.length,
-              total: castTotal,
-            })
-          }}</span>
+              </template>
+            </PaginatedResponsiveGrid>
+            <span v-if="castTotal > 0" class="block text-xs theme-text-muted mt-4">{{
+              $t("media.rolesCount", {
+                shown: castItems.length,
+                total: castTotal,
+              })
+            }}</span>
+          </div>
+          <div
+            v-if="activeTab === 'crew'"
+            id="cast-crew-panel-crew"
+            role="tabpanel"
+            aria-labelledby="cast-crew-tab-crew"
+          >
+            <DetailsCrewList :crew="crewMembers" />
+          </div>
         </section>
       </template>
     </MediaDetailsLayout>
@@ -386,6 +412,9 @@
 
 <script setup lang="ts">
 import MediaSkeleton from "../../components/MediaSkeleton.vue";
+import DetailsCrewList from "../../components/layout/details/DetailsCrewList.vue";
+import DetailsSectionTabs from "../../components/layout/details/DetailsSectionTabs.vue";
+import { useCastCrewTabs } from "~/composables/useCastCrewTabs";
 import MediaDetailsLayout from "../../components/layout/MediaDetailsLayout.vue";
 import DetailsDubTabs from "../../components/layout/details/DetailsDubTabs.vue";
 import DetailsStudioLink from "../../components/layout/details/DetailsStudioLink.vue";
@@ -399,6 +428,7 @@ import DetailsEmptyState from "../../components/layout/details/DetailsEmptyState
 import IgdbIcon from "../../components/IgdbIcon.vue";
 import { NuxtLink } from "#components";
 import { useRoute, useRouter } from "vue-router";
+import type { DubbingProjectCrewMember } from "@app/shared-logic";
 import {
   fetchGameData,
   filterDetailCollectionItems,
@@ -417,6 +447,7 @@ interface GameDubbingProject {
   id: number;
   language?: string | null;
   works?: GameDubbingWork[] | null;
+  crew?: DubbingProjectCrewMember[];
   studio_data?: {
     id: number;
     logo_url?: string | null;
@@ -591,9 +622,13 @@ const castItems = computed(() =>
   paginateDetailCollection(filteredCastItems.value, castPage.value, MEDIA_CAST_PAGE_SIZE).map(
     (card) => ({
       ...card,
-      characterDetailPath: card.game_character_id
-        ? localePath(`/character/game/${card.game_character_id}`)
-        : undefined,
+      // Linked roles open the character's page across titles. Unlinked roles have no public
+      // page; admins reach the link panel from them.
+      characterDetailPath: card.character_id
+        ? localePath(`/characters/${card.character_id}`)
+        : card.game_character_id && isAdmin.value
+          ? localePath(`/character/game/${card.game_character_id}?manage=1`)
+          : undefined,
       voiceActorProfilePath: card.voiceActor
         ? localePath(`/voice-actor/${card.voiceActor.id}`)
         : undefined,
@@ -675,4 +710,9 @@ useHead({
     { rel: "dns-prefetch", href: "https://images.igdb.com" },
   ],
 });
+
+const { activeTab, tabs, hasCrew, crewMembers } = useCastCrewTabs(
+  () => activeDubProject.value?.crew,
+  () => castTotal.value,
+);
 </script>
