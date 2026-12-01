@@ -76,6 +76,7 @@ const credit = (overrides: Record<string, unknown> = {}) => ({
   actor_id: 19506,
   game_character_id: null,
   movie_character_id: null,
+  show_character_id: null,
   highlight: false,
   performance: "dialogues",
   updated_at: version,
@@ -269,6 +270,7 @@ describe("PATCH /movies/{id}/credits/{workId}", () => {
     actor_id: 19506,
     game_character_id: null,
     movie_character_id: movieCharacterId,
+    show_character_id: null,
   });
 
   beforeEach(() => {

@@ -407,7 +407,7 @@ describe("PUT /shows/{id}/cast/{creditId}/character", () => {
 });
 
 describe("GET /shows/{id}/characters", () => {
-  it("shows the show characters with their link, merged with credits of the same name once", async () => {
+  it("shows the show characters with their link, on the entry of the credits that voice them", async () => {
     tables.dubbing_projects = [{ id: 71, language: "fr-FR", media: show }];
     tables.work = [
       {
@@ -415,18 +415,22 @@ describe("GET /shows/{id}/characters", () => {
         character_name: "Philip J. Fry",
         game_character_id: null,
         movie_character_id: null,
+        show_character_id: roleId,
       },
       {
         dubbing_project_id: 71,
-        character_name: "philip j. fry",
+        // Credits of a role are one entry whatever name they were written under.
+        character_name: "Fry",
         game_character_id: null,
         movie_character_id: null,
+        show_character_id: roleId,
       },
       {
         dubbing_project_id: 71,
         character_name: "Leela",
         game_character_id: null,
         movie_character_id: null,
+        show_character_id: null,
       },
     ];
     tables.show_characters = [

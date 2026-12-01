@@ -72,15 +72,17 @@ export const route = defineApiRoute({
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await supabase
           .from("work")
-          .select("dubbing_project_id, character_name, game_character_id, movie_character_id")
+          .select(
+            "dubbing_project_id, character_name, game_character_id, movie_character_id, show_character_id",
+          )
           .in("dubbing_project_id", [...languageOf.keys()])
           .order("id", { ascending: true })
           .range(from, from + PAGE - 1);
         if (error) throw error;
         for (const row of data ?? []) {
           const name = row.character_name?.trim() ?? "";
-          // A game or film credit is identified by its registered character even when it has no name.
-          const roleId = row.game_character_id ?? row.movie_character_id;
+          // A game, film or show credit is identified by its registered character even when it has no name.
+          const roleId = row.game_character_id ?? row.movie_character_id ?? row.show_character_id;
           if (!name && !roleId) continue;
           const id = roleId ?? `|${name.toLowerCase()}`;
           const group = groups.get(id) ?? {
@@ -91,7 +93,7 @@ export const route = defineApiRoute({
             character_id: null,
             movie_character_id: row.movie_character_id,
             tmdb_cast_id: null,
-            show_character_id: null,
+            show_character_id: row.show_character_id,
             tmdb_credit_id: null,
             languages: new Set<string>(),
             credits: 0,
@@ -187,7 +189,8 @@ export const route = defineApiRoute({
       }
     }
     if (key.contentType === "tv") {
-      // A show's characters appear with their link, the same way a movie's do.
+      // A show's characters appear with their link, on the entry of their credits; a role without
+      // credits stands alone.
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await eqMediaRef(
           supabase
@@ -201,9 +204,9 @@ export const route = defineApiRoute({
         if (error) throw error;
         for (const role of data ?? []) {
           const name = role.name.trim();
-          const group = groups.get(`|${name.toLowerCase()}`);
-          if (group && group.show_character_id === null) {
-            group.show_character_id = role.id;
+          const group = groups.get(role.id);
+          if (group) {
+            if (!group.name) group.name = name;
             group.tmdb_credit_id = role.tmdb_credit_id;
             group.wikidata_qid = role.wikidata_qid;
             group.character_id = role.character_id;

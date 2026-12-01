@@ -984,6 +984,7 @@ export type Database = {
           note: string | null;
           performance: string | null;
           reviewed_status: string | null;
+          show_character_id: string | null;
           status: string | null;
           updated_at: string;
           updated_by: string | null;
@@ -1003,6 +1004,7 @@ export type Database = {
           note?: string | null;
           performance?: string | null;
           reviewed_status?: string | null;
+          show_character_id?: string | null;
           status?: string | null;
           updated_at?: string;
           updated_by?: string | null;
@@ -1021,6 +1023,7 @@ export type Database = {
           note?: string | null;
           performance?: string | null;
           reviewed_status?: string | null;
+          show_character_id?: string | null;
           status?: string | null;
           updated_at?: string;
           updated_by?: string | null;
@@ -1046,6 +1049,13 @@ export type Database = {
             columns: ["movie_character_id"];
             isOneToOne: false;
             referencedRelation: "movie_characters";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_show_character_id_fkey";
+            columns: ["show_character_id"];
+            isOneToOne: false;
+            referencedRelation: "show_characters";
             referencedColumns: ["id"];
           },
           {
@@ -1496,6 +1506,7 @@ export type Database = {
               p_movie_character_id: string;
               p_performance: string;
               p_request_id: string;
+              p_show_character_id?: string;
               p_user_id: string;
               p_voice_actor_id: number;
             };
@@ -2055,6 +2066,7 @@ export type Database = {
           p_character_name: string;
           p_game_character_id: string;
           p_movie_character_id: string;
+          p_show_character_id: string;
         };
         Returns: string;
       };

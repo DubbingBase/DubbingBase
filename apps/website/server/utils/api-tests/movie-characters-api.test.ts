@@ -457,6 +457,7 @@ describe("GET /movies/{id}/characters", () => {
         character_name: "Ratchet",
         game_character_id: null,
         movie_character_id: roleId,
+        show_character_id: null,
       },
       {
         dubbing_project_id: 71,
@@ -464,12 +465,14 @@ describe("GET /movies/{id}/characters", () => {
         character_name: "Ratchet (young)",
         game_character_id: null,
         movie_character_id: roleId,
+        show_character_id: null,
       },
       {
         dubbing_project_id: 71,
         character_name: "Clank",
         game_character_id: null,
         movie_character_id: null,
+        show_character_id: null,
       },
       // A credit with no role is its own entry, even when a role has the same name.
       {
@@ -477,6 +480,7 @@ describe("GET /movies/{id}/characters", () => {
         character_name: "Guard",
         game_character_id: null,
         movie_character_id: null,
+        show_character_id: null,
       },
     ];
     tables.movie_characters = [
