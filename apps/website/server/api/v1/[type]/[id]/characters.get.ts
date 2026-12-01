@@ -24,6 +24,8 @@ export const route = defineApiRoute({
         /** The IGDB character this game character is linked to, if any (games only). */
         igdb_character_id: v.nullable(v.number()),
         wikidata_qid: v.nullable(v.string()),
+        /** The TVDB character this role is linked to, if any (movies and shows). */
+        tvdb_character_id: v.nullable(v.number()),
         /**
          * The DubbingBase character this role belongs to across titles, if any (games, movies and shows). Its page is
          * `/characters/{id}` on the website.
@@ -59,6 +61,7 @@ export const route = defineApiRoute({
         game_character_id: string | null;
         igdb_character_id: number | null;
         wikidata_qid: string | null;
+        tvdb_character_id: number | null;
         character_id: string | null;
         movie_character_id: string | null;
         tmdb_cast_id: number | null;
@@ -90,6 +93,7 @@ export const route = defineApiRoute({
             game_character_id: row.game_character_id,
             igdb_character_id: null,
             wikidata_qid: null,
+            tvdb_character_id: null,
             character_id: null,
             movie_character_id: row.movie_character_id,
             tmdb_cast_id: null,
@@ -135,6 +139,7 @@ export const route = defineApiRoute({
             game_character_id: character.id,
             igdb_character_id: character.igdb_character_id,
             wikidata_qid: character.wikidata_qid,
+            tvdb_character_id: null,
             character_id: character.character_id,
             movie_character_id: null,
             tmdb_cast_id: null,
@@ -154,7 +159,9 @@ export const route = defineApiRoute({
         const { data, error } = await eqMediaRef(
           supabase
             .from("movie_characters")
-            .select(`id, name, tmdb_cast_id, wikidata_qid, character_id, ${MEDIA_FILTER_EMBED}`),
+            .select(
+              `id, name, tmdb_cast_id, tvdb_character_id, wikidata_qid, character_id, ${MEDIA_FILTER_EMBED}`,
+            ),
           key.contentType,
           key.contentId,
         )
@@ -167,6 +174,7 @@ export const route = defineApiRoute({
           if (group) {
             if (!group.name) group.name = name;
             group.tmdb_cast_id = role.tmdb_cast_id;
+            group.tvdb_character_id = role.tvdb_character_id;
             group.wikidata_qid = role.wikidata_qid;
             group.character_id = role.character_id;
             continue;
@@ -176,6 +184,7 @@ export const route = defineApiRoute({
             game_character_id: null,
             igdb_character_id: null,
             wikidata_qid: role.wikidata_qid,
+            tvdb_character_id: role.tvdb_character_id,
             character_id: role.character_id,
             movie_character_id: role.id,
             tmdb_cast_id: role.tmdb_cast_id,
@@ -195,7 +204,9 @@ export const route = defineApiRoute({
         const { data, error } = await eqMediaRef(
           supabase
             .from("show_characters")
-            .select(`id, name, tmdb_credit_id, wikidata_qid, character_id, ${MEDIA_FILTER_EMBED}`),
+            .select(
+              `id, name, tmdb_credit_id, tvdb_character_id, wikidata_qid, character_id, ${MEDIA_FILTER_EMBED}`,
+            ),
           key.contentType,
           key.contentId,
         )
@@ -208,6 +219,7 @@ export const route = defineApiRoute({
           if (group) {
             if (!group.name) group.name = name;
             group.tmdb_credit_id = role.tmdb_credit_id;
+            group.tvdb_character_id = role.tvdb_character_id;
             group.wikidata_qid = role.wikidata_qid;
             group.character_id = role.character_id;
             continue;
@@ -217,6 +229,7 @@ export const route = defineApiRoute({
             game_character_id: null,
             igdb_character_id: null,
             wikidata_qid: role.wikidata_qid,
+            tvdb_character_id: role.tvdb_character_id,
             character_id: role.character_id,
             movie_character_id: null,
             tmdb_cast_id: null,

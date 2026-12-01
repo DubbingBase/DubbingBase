@@ -7,7 +7,9 @@ export function useMovieCharacterRoles() {
 
   async function fetchMovieRoles(tmdbMovieId: number): Promise<MovieRoleOption[]> {
     const { data, error } = await eqMediaRef(
-      supabase.from("movie_characters").select(`id, name, tmdb_cast_id, ${MEDIA_FILTER_EMBED}`),
+      supabase
+        .from("movie_characters")
+        .select(`id, name, tmdb_cast_id, tvdb_character_id, ${MEDIA_FILTER_EMBED}`),
       "movie",
       tmdbMovieId,
     );
@@ -16,6 +18,7 @@ export function useMovieCharacterRoles() {
       id: role.id,
       name: role.name,
       tmdb_cast_id: role.tmdb_cast_id,
+      tvdb_character_id: role.tvdb_character_id,
     }));
   }
 

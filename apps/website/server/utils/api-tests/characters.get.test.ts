@@ -262,7 +262,15 @@ describe("GET /api/characters/[id]", () => {
   it("lists the films a character appears in, with the credits of its movie roles", async () => {
     const ratchetClank = { id: 5680, kind: "movie", content_id: 234004 };
     mockDatabase({
-      movieRoles: [{ id: "m-ratchet", name: "Ratchet", wikidata_qid: null, media: ratchetClank }],
+      movieRoles: [
+        {
+          id: "m-ratchet",
+          name: "Ratchet",
+          wikidata_qid: null,
+          tvdb_character_id: 7777,
+          media: ratchetClank,
+        },
+      ],
       works: [
         ...works,
         {
@@ -296,6 +304,8 @@ describe("GET /api/characters/[id]", () => {
         name: "Ratchet",
         igdbCharacterId: null,
         igdbUrl: null,
+        tvdbCharacterId: 7777,
+        tvdbUrl: "https://thetvdb.com/characters/7777",
         credits: [expect.objectContaining({ id: 21, language: "fr-FR" })],
       }),
     ]);
@@ -342,6 +352,7 @@ describe("GET /api/characters/[id]", () => {
           id: "s-fry",
           name: "Philip J. Fry",
           wikidata_qid: null,
+          tvdb_character_id: null,
           media: { id: 5681, kind: "tv", content_id: 615 },
         },
       ],
@@ -378,6 +389,8 @@ describe("GET /api/characters/[id]", () => {
       expect.objectContaining({
         id: "s-fry",
         name: "Philip J. Fry",
+        tvdbCharacterId: null,
+        tvdbUrl: null,
         credits: [expect.objectContaining({ id: 31, language: "fr-FR" })],
       }),
     ]);

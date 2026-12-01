@@ -5,6 +5,8 @@ export interface MovieRoleOption {
   id: string;
   name: string;
   tmdb_cast_id: number | null;
+  /** The TVDB character the role already stands for. */
+  tvdb_character_id?: number | null;
 }
 
 /** What the plan needs of a cast row. */

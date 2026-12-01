@@ -5,6 +5,7 @@
   <AppChip v-if="role.igdbUrl" :href="role.igdbUrl" size="md">
     {{ $t("characterIdentity.igdbCharacter") }}
   </AppChip>
+  <AppChip v-if="role.tvdbUrl" :href="role.tvdbUrl" size="md">TVDB</AppChip>
   <AppChip v-if="wikidataUrl" :href="wikidataUrl" size="md">Wikidata</AppChip>
 </template>
 
@@ -17,7 +18,12 @@ const { isAdmin } = useClientUser();
 // The role page edits the roles of one medium: games and films each have their own.
 const props = defineProps<{
   kind: "game" | "movie" | "show";
-  role: { id: string; igdbUrl: string | null; wikidataQid: string | null };
+  role: {
+    id: string;
+    igdbUrl: string | null;
+    tvdbUrl: string | null;
+    wikidataQid: string | null;
+  };
 }>();
 
 const localePath = useLocalePath();

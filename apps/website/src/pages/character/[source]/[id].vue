@@ -56,6 +56,16 @@
               >
                 #{{ character.igdbCharacterId }}
               </DetailsMetaChip>
+              <DetailsMetaChip
+                v-if="
+                  (character.source === 'movie' || character.source === 'show') &&
+                  character.tvdbCharacterId
+                "
+                variant="tag"
+                label="TVDB"
+              >
+                #{{ character.tvdbCharacterId }}
+              </DetailsMetaChip>
               <NuxtLink
                 v-if="character.source !== 'tvdb' && character.globalCharacter"
                 :to="localePath(`/characters/${character.globalCharacter.id}`)"

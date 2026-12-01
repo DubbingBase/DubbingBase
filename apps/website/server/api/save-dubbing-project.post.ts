@@ -286,7 +286,8 @@ function parseBody(value: unknown): ProjectSaveBody {
         id !== id.toLowerCase() ||
         id === value.request_id.toLowerCase() ||
         !isRecord(role) ||
-        !hasOnlyKeys(role, ["name", "tmdb_cast_id"]) ||
+        !hasOnlyKeys(role, ["name", "tmdb_cast_id", "tvdb_character_id"]) ||
+        ("tvdb_character_id" in role && !isOptionalId(role.tvdb_character_id)) ||
         typeof role.name !== "string" ||
         role.name.length === 0 ||
         role.name.length > 300 ||
@@ -296,7 +297,13 @@ function parseBody(value: unknown): ProjectSaveBody {
       ) {
         throw projectSaveError(400, "Invalid new movie character fields");
       }
-      newMovieCharacters[id] = { name: role.name, tmdb_cast_id: role.tmdb_cast_id };
+      newMovieCharacters[id] = {
+        name: role.name,
+        tmdb_cast_id: role.tmdb_cast_id,
+        ...(isPositiveId(role.tvdb_character_id)
+          ? { tvdb_character_id: role.tvdb_character_id }
+          : {}),
+      };
     }
   }
 
@@ -311,7 +318,8 @@ function parseBody(value: unknown): ProjectSaveBody {
         id !== id.toLowerCase() ||
         id === value.request_id.toLowerCase() ||
         !isRecord(role) ||
-        !hasOnlyKeys(role, ["name", "tmdb_credit_id"]) ||
+        !hasOnlyKeys(role, ["name", "tmdb_credit_id", "tvdb_character_id"]) ||
+        ("tvdb_character_id" in role && !isOptionalId(role.tvdb_character_id)) ||
         typeof role.name !== "string" ||
         role.name.length === 0 ||
         role.name.length > 300 ||
@@ -324,7 +332,13 @@ function parseBody(value: unknown): ProjectSaveBody {
       ) {
         throw projectSaveError(400, "Invalid new show character fields");
       }
-      newShowCharacters[id] = { name: role.name, tmdb_credit_id: role.tmdb_credit_id };
+      newShowCharacters[id] = {
+        name: role.name,
+        tmdb_credit_id: role.tmdb_credit_id,
+        ...(isPositiveId(role.tvdb_character_id)
+          ? { tvdb_character_id: role.tvdb_character_id }
+          : {}),
+      };
     }
   }
 

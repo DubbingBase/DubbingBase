@@ -73,6 +73,7 @@ const role = {
   movie_character_id: roleId,
   name: "Ratchet",
   tmdb_cast_id: castId,
+  tvdb_character_id: null,
   wikidata_qid: null,
   updated_at: "2026-11-30T10:05:00+00:00",
 };
@@ -179,6 +180,36 @@ describe("POST /movies/{id}/characters", () => {
     });
   });
 
+  it("registers the movie character with the TVDB character it stands for", async () => {
+    routeMocks.rpc.mockResolvedValue({
+      data: { ...role, tvdb_character_id: 7777, created: true },
+      error: null,
+    });
+
+    const response = await call("POST", "/movies/234004/characters", {
+      name: "Ratchet",
+      tmdb_cast_id: castId,
+      tvdb_character_id: 7777,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ tvdb_character_id: 7777 });
+    expect(routeMocks.rpc).toHaveBeenCalledWith(
+      "api_create_movie_character",
+      expect.objectContaining({ p_tvdb_character_id: 7777 }),
+    );
+  });
+
+  it("refuses a TVDB character on a game", async () => {
+    const response = await call("POST", "/games/1942/characters", {
+      name: "Ratchet",
+      tvdb_character_id: 7777,
+    });
+
+    expect(response.status).toBe(422);
+    expect(routeMocks.rpc).not.toHaveBeenCalled();
+  });
+
   it("refuses an IGDB id on a movie and a TMDB cast entry on a game", async () => {
     const igdbOnMovie = await call("POST", "/movies/234004/characters", {
       name: "Ratchet",
@@ -209,6 +240,25 @@ describe("PATCH /movies/{id}/characters/{characterId}", () => {
       p_expected_updated_at: roleVersion,
       p_references: { wikidata_qid: "Q1" },
     });
+  });
+
+  it("sets and clears the TVDB character, and refuses it on a game", async () => {
+    routeMocks.rpc.mockResolvedValue({ data: role, error: null });
+
+    const set = await call("PATCH", rolePath, { references: { tvdb_character_id: 7777 } });
+    const clear = await call("PATCH", rolePath, { references: { tvdb_character_id: null } });
+
+    expect([set.status, clear.status]).toEqual([200, 200]);
+    expect(routeMocks.rpc).toHaveBeenLastCalledWith(
+      "api_update_movie_character_references",
+      expect.objectContaining({ p_references: { tvdb_character_id: null } }),
+    );
+    routeMocks.rpc.mockClear();
+    const onGame = await call("PATCH", `/games/1942/characters/${roleId}`, {
+      references: { tvdb_character_id: 7777 },
+    });
+    expect(onGame.status).toBe(422);
+    expect(routeMocks.rpc).not.toHaveBeenCalled();
   });
 
   it("refuses an IGDB reference on a movie and returns 404 for another movie's character", async () => {
@@ -488,6 +538,7 @@ describe("GET /movies/{id}/characters", () => {
         id: roleId,
         name: "Ratchet",
         tmdb_cast_id: castId,
+        tvdb_character_id: null,
         wikidata_qid: null,
         character_id: globalId,
         media: movie,
@@ -496,6 +547,7 @@ describe("GET /movies/{id}/characters", () => {
         id: "22222222-2222-4222-8222-222222222222",
         name: "Guard",
         tmdb_cast_id: 41,
+        tvdb_character_id: null,
         wikidata_qid: null,
         character_id: null,
         media: movie,

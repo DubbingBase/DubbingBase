@@ -38,6 +38,8 @@ export const route = defineApiRoute({
         tmdb_cast_id: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1)))),
         /** Shows only: TMDB's `credit_id` of the role, stored as given; null clears it. */
         tmdb_credit_id: v.optional(v.nullable(tmdbCreditId)),
+        /** Movies and shows: the TVDB character this role stands for, stored as given; null clears it. */
+        tvdb_character_id: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1)))),
       }),
       v.check((references) => Object.keys(references).length > 0, "give at least one reference"),
     ),
@@ -51,14 +53,17 @@ export const route = defineApiRoute({
       igdb_character_id: igdbId,
       tmdb_cast_id: castId,
       tmdb_credit_id: creditId,
+      tvdb_character_id: tvdbId,
     } = body.references;
     const misplaced =
       params.type === "games"
-        ? castId !== undefined
-          ? "tmdb_cast_id only applies to movies."
-          : creditId !== undefined
-            ? "tmdb_credit_id only applies to shows."
-            : null
+        ? tvdbId !== undefined
+          ? "tvdb_character_id only applies to movies and shows."
+          : castId !== undefined
+            ? "tmdb_cast_id only applies to movies."
+            : creditId !== undefined
+              ? "tmdb_credit_id only applies to shows."
+              : null
         : igdbId !== undefined
           ? "igdb_character_id only applies to games."
           : params.type === "movies"

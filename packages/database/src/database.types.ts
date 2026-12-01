@@ -454,6 +454,7 @@ export type Database = {
           media_id: number;
           name: string;
           tmdb_cast_id: number | null;
+          tvdb_character_id: number | null;
           updated_at: string;
           updated_by: string;
           wikidata_qid: string | null;
@@ -467,6 +468,7 @@ export type Database = {
           media_id: number;
           name: string;
           tmdb_cast_id?: number | null;
+          tvdb_character_id?: number | null;
           updated_at?: string;
           updated_by: string;
           wikidata_qid?: string | null;
@@ -479,6 +481,7 @@ export type Database = {
           media_id?: number;
           name?: string;
           tmdb_cast_id?: number | null;
+          tvdb_character_id?: number | null;
           updated_at?: string;
           updated_by?: string;
           wikidata_qid?: string | null;
@@ -548,6 +551,7 @@ export type Database = {
           media_id: number;
           name: string;
           tmdb_credit_id: string | null;
+          tvdb_character_id: number | null;
           updated_at: string;
           updated_by: string;
           wikidata_qid: string | null;
@@ -561,6 +565,7 @@ export type Database = {
           media_id: number;
           name: string;
           tmdb_credit_id?: string | null;
+          tvdb_character_id?: number | null;
           updated_at?: string;
           updated_by: string;
           wikidata_qid?: string | null;
@@ -573,6 +578,7 @@ export type Database = {
           media_id?: number;
           name?: string;
           tmdb_credit_id?: string | null;
+          tvdb_character_id?: number | null;
           updated_at?: string;
           updated_by?: string;
           wikidata_qid?: string | null;
@@ -1163,6 +1169,7 @@ export type Database = {
           p_request_id: string;
           p_tmdb_cast_id?: number;
           p_tmdb_movie_id: number;
+          p_tvdb_character_id?: number;
         };
         Returns: Json;
       };
@@ -1173,6 +1180,7 @@ export type Database = {
           p_request_id: string;
           p_tmdb_credit_id?: string;
           p_tmdb_show_id: number;
+          p_tvdb_character_id?: number;
         };
         Returns: Json;
       };

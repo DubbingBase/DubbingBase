@@ -44,6 +44,11 @@ export const route = defineApiRoute({
      * use `PUT /shows/{id}/cast/{creditId}/character` to have it checked against TMDB.
      */
     tmdb_credit_id: v.optional(v.nullable(tmdbCreditId), null),
+    /**
+     * Movies and shows: the id of the TVDB character this role stands for, taken from TVDB itself. Stored as
+     * given: the API never calls TVDB, so it cannot confirm the id belongs to this title.
+     */
+    tvdb_character_id: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1))), null),
   }),
   response: v.union([GameCharacterWrite, MovieCharacterWrite, ShowCharacterWrite]),
   handler: async ({ event, auth, params, body, idempotencyKey }) => {
@@ -52,11 +57,13 @@ export const route = defineApiRoute({
     const key = mediaKey(params.type, params.id);
     const misplaced =
       params.type === "games"
-        ? body.tmdb_cast_id !== null
-          ? "tmdb_cast_id only applies to movies."
-          : body.tmdb_credit_id !== null
-            ? "tmdb_credit_id only applies to shows."
-            : null
+        ? body.tvdb_character_id !== null
+          ? "tvdb_character_id only applies to movies and shows."
+          : body.tmdb_cast_id !== null
+            ? "tmdb_cast_id only applies to movies."
+            : body.tmdb_credit_id !== null
+              ? "tmdb_credit_id only applies to shows."
+              : null
         : body.igdb_character_id !== null
           ? "igdb_character_id only applies to games."
           : params.type === "movies"
@@ -77,6 +84,9 @@ export const route = defineApiRoute({
           p_tmdb_show_id: key.contentId,
           p_name: body.name,
           ...(body.tmdb_credit_id === null ? {} : { p_tmdb_credit_id: body.tmdb_credit_id }),
+          ...(body.tvdb_character_id === null
+            ? {}
+            : { p_tvdb_character_id: body.tvdb_character_id }),
         },
       );
       if (error) throw showCharacterError(error, "api_create_show_character");
@@ -103,6 +113,9 @@ export const route = defineApiRoute({
           p_tmdb_movie_id: key.contentId,
           p_name: body.name,
           ...(body.tmdb_cast_id === null ? {} : { p_tmdb_cast_id: body.tmdb_cast_id }),
+          ...(body.tvdb_character_id === null
+            ? {}
+            : { p_tvdb_character_id: body.tvdb_character_id }),
         },
       );
       if (error) throw movieCharacterError(error, "api_create_movie_character");

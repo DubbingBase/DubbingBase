@@ -125,12 +125,16 @@ export interface DubbingProjectSaveRequest {
 export interface NewShowCharacter {
   name: string;
   tmdb_credit_id: string | null;
+  /** The TVDB character it stands for, when TVDB lists one for it. */
+  tvdb_character_id?: number | null;
 }
 
 /** A film role registered by the save: the TMDB cast entry it stands for, when there is one. */
 export interface NewMovieCharacter {
   name: string;
   tmdb_cast_id: number | null;
+  /** The TVDB character it stands for, when TVDB lists one for it. */
+  tvdb_character_id?: number | null;
 }
 
 export interface DubbingProjectSaveResponse {

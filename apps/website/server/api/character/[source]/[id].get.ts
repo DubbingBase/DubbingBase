@@ -225,7 +225,7 @@ export default defineEventHandler(async (event) => {
     const { data: role, error } = await supabase
       .from("movie_characters")
       .select(
-        `id, name, tmdb_cast_id, updated_at, global:character_id(id, name, localized_names), ${MEDIA_EMBED}`,
+        `id, name, tmdb_cast_id, tvdb_character_id, updated_at, global:character_id(id, name, localized_names), ${MEDIA_EMBED}`,
       )
       .eq("id", id)
       .maybeSingle();
@@ -257,6 +257,7 @@ export default defineEventHandler(async (event) => {
       gameId: null,
       movieId,
       igdbCharacterId: null,
+      tvdbCharacterId: role.tvdb_character_id,
       updatedAt: role.updated_at,
       globalCharacter: role.global
         ? {
@@ -302,7 +303,7 @@ export default defineEventHandler(async (event) => {
     const { data: role, error } = await supabase
       .from("show_characters")
       .select(
-        `id, name, tmdb_credit_id, updated_at, global:character_id(id, name, localized_names), ${MEDIA_EMBED}`,
+        `id, name, tmdb_credit_id, tvdb_character_id, updated_at, global:character_id(id, name, localized_names), ${MEDIA_EMBED}`,
       )
       .eq("id", id)
       .maybeSingle();
@@ -334,6 +335,7 @@ export default defineEventHandler(async (event) => {
       gameId: null,
       showId,
       igdbCharacterId: null,
+      tvdbCharacterId: role.tvdb_character_id,
       updatedAt: role.updated_at,
       globalCharacter: role.global
         ? {

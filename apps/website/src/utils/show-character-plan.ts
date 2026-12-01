@@ -5,6 +5,8 @@ export interface ShowRoleOption {
   id: string;
   name: string;
   tmdb_credit_id: string | null;
+  /** The TVDB character the role already stands for. */
+  tvdb_character_id?: number | null;
 }
 
 /** One character a TMDB person plays in the show (an entry of the aggregate credits' `roles`). */

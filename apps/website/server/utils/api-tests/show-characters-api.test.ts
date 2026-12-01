@@ -89,6 +89,7 @@ const role = {
   show_character_id: roleId,
   name: "Philip J. Fry",
   tmdb_credit_id: creditId,
+  tvdb_character_id: null,
   wikidata_qid: null,
   updated_at: "2026-11-30T10:05:00+00:00",
 };
@@ -192,6 +193,26 @@ describe("POST /shows/{id}/characters", () => {
     });
   });
 
+  it("registers the show character with the TVDB character it stands for", async () => {
+    routeMocks.rpc.mockResolvedValue({
+      data: { ...role, tvdb_character_id: 7777, created: true },
+      error: null,
+    });
+
+    const response = await call("POST", "/shows/615/characters", {
+      name: "Philip J. Fry",
+      tmdb_credit_id: creditId,
+      tvdb_character_id: 7777,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ tvdb_character_id: 7777 });
+    expect(routeMocks.rpc).toHaveBeenCalledWith(
+      "api_create_show_character",
+      expect.objectContaining({ p_tvdb_character_id: 7777 }),
+    );
+  });
+
   it("refuses the references of another medium", async () => {
     const igdbOnShow = await call("POST", "/shows/615/characters", {
       name: "Fry",
@@ -237,6 +258,20 @@ describe("PATCH /shows/{id}/characters/{characterId}", () => {
       p_expected_updated_at: roleVersion,
       p_references: { tmdb_credit_id: creditId, wikidata_qid: "Q1234" },
     });
+  });
+
+  it("sets the TVDB character", async () => {
+    routeMocks.rpc.mockResolvedValue({ data: role, error: null });
+
+    const response = await call("PATCH", `/shows/615/characters/${roleId}`, {
+      references: { tvdb_character_id: 7777 },
+    });
+
+    expect(response.status).toBe(200);
+    expect(routeMocks.rpc).toHaveBeenCalledWith(
+      "api_update_show_character_references",
+      expect.objectContaining({ p_references: { tvdb_character_id: 7777 } }),
+    );
   });
 
   it("refuses another medium's reference and returns 404 for another show's character", async () => {
@@ -438,6 +473,7 @@ describe("GET /shows/{id}/characters", () => {
         id: roleId,
         name: "Philip J. Fry",
         tmdb_credit_id: creditId,
+        tvdb_character_id: null,
         wikidata_qid: null,
         character_id: globalId,
         media: show,
@@ -446,6 +482,7 @@ describe("GET /shows/{id}/characters", () => {
         id: "22222222-2222-4222-8222-222222222222",
         name: "Zoidberg",
         tmdb_credit_id: null,
+        tvdb_character_id: null,
         wikidata_qid: null,
         character_id: null,
         media: show,

@@ -11,6 +11,8 @@ export const ShowCharacter = v.object({
   name: v.string(),
   /** TMDB's `credit_id` of this role in the show's credits (24 hex digits), not the person's id. */
   tmdb_credit_id: v.nullable(v.string()),
+  /** The TVDB character this role stands for, when known. */
+  tvdb_character_id: v.nullable(v.number()),
   wikidata_qid: v.nullable(v.string()),
   /** Last change; the API handles concurrency itself, so you never send it back. */
   updated_at: v.string(),

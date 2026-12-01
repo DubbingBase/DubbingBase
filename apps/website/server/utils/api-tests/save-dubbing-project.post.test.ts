@@ -472,6 +472,29 @@ describe("POST /api/save-dubbing-project", () => {
       expect(rpc).not.toHaveBeenCalled();
     });
 
+    it("passes the TVDB character of a new role, and refuses a malformed one", async () => {
+      const { rpc } = createSupabaseMock(saved);
+      const body = movieDraftBody();
+      const role = body.new_movie_characters[movieDraftId];
+
+      const withTvdb = {
+        ...body,
+        new_movie_characters: { [movieDraftId]: { ...role, tvdb_character_id: 7777 } },
+      };
+      expect((await post(withTvdb)).status).toBe(200);
+      expect(rpc.mock.calls[0]?.[1]).toMatchObject({
+        p_new_movie_characters: {
+          [movieDraftId]: expect.objectContaining({ tvdb_character_id: 7777 }),
+        },
+      });
+
+      const malformed = {
+        ...body,
+        new_movie_characters: { [movieDraftId]: { ...role, tvdb_character_id: "7777" } },
+      };
+      expect((await post(malformed)).status).toBe(400);
+    });
+
     it("accepts a new role for a character TMDB does not list", async () => {
       const { rpc } = createSupabaseMock(saved);
       const body = movieDraftBody();
@@ -616,6 +639,29 @@ describe("POST /api/save-dubbing-project", () => {
       const otherActor = { ...body, cast: [{ ...body.cast[0], actor_id: 13 }] };
       expect((await post(otherActor)).status).toBe(422);
       expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("passes the TVDB character of a new role, and refuses a malformed one", async () => {
+      const { rpc } = createSupabaseMock(saved);
+      const body = showDraftBody();
+      const role = body.new_show_characters[showDraftId];
+
+      const withTvdb = {
+        ...body,
+        new_show_characters: { [showDraftId]: { ...role, tvdb_character_id: 7777 } },
+      };
+      expect((await post(withTvdb)).status).toBe(200);
+      expect(rpc.mock.calls[0]?.[1]).toMatchObject({
+        p_new_show_characters: {
+          [showDraftId]: expect.objectContaining({ tvdb_character_id: 7777 }),
+        },
+      });
+
+      const malformed = {
+        ...body,
+        new_show_characters: { [showDraftId]: { ...role, tvdb_character_id: 0 } },
+      };
+      expect((await post(malformed)).status).toBe(400);
     });
 
     it("accepts a new role for a character TMDB does not list", async () => {

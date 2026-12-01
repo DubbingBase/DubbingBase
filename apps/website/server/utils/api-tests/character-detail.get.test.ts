@@ -274,6 +274,7 @@ describe("GET /api/character/:source/:id", () => {
       id: roleId,
       name: "Ratchet",
       tmdb_cast_id: 40,
+      tvdb_character_id: 7777,
       updated_at: "2026-11-30T10:00:00+00:00",
       media: { id: 7, kind: "movie", content_id: 234004 },
       global: { id: globalId, name: "Ratchet", localized_names: {} },
@@ -334,6 +335,7 @@ describe("GET /api/character/:source/:id", () => {
       expect(routeMocks.fetchMediaSummary).toHaveBeenCalledWith(234004, "movie", "fr-FR");
       expect(body).toMatchObject({
         source: "movie",
+        tvdbCharacterId: 7777,
         id: roleId,
         name: "Ratchet",
         movieId: 234004,
@@ -386,6 +388,7 @@ describe("GET /api/character/:source/:id", () => {
       id: roleId,
       name: "Philip J. Fry",
       tmdb_credit_id: "5256c8c219c2956ff604858a",
+      tvdb_character_id: 4242,
       updated_at: "2026-11-30T10:00:00+00:00",
       media: { id: 7, kind: "tv", content_id: 615 },
       global: { id: globalId, name: "Philip J. Fry", localized_names: {} },
@@ -450,6 +453,7 @@ describe("GET /api/character/:source/:id", () => {
       expect(routeMocks.fetchMediaSummary).toHaveBeenCalledWith(615, "tv", "fr-FR");
       expect(body).toMatchObject({
         source: "show",
+        tvdbCharacterId: 4242,
         id: roleId,
         name: "Philip J. Fry",
         showId: 615,

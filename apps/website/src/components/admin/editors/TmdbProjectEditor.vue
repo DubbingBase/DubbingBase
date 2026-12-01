@@ -414,7 +414,11 @@ const characterRequestFor = (characterName: string) => ({
 const characterRequests = computed(() =>
   castRows.value.slice(0, 48).map((row) => characterRequestFor(characterNameFor(row))),
 );
-const { imageFor: characterImageFor, reportImageError } = useCharacterImages(characterRequests);
+const {
+  imageFor: characterImageFor,
+  characterIdFor: tvdbCharacterIdFor,
+  reportImageError,
+} = useCharacterImages(characterRequests);
 // A character image that fails in the browser is re-requested from the next source (PR #389).
 const reportCharacterImageError = (key: string) => {
   const row = castRows.value.find((item) => item.key === key);
@@ -555,6 +559,32 @@ const saveProject = async () => {
       config.contentType === "tv"
         ? planShowRoles(castRows.value, tmdbRolesByPerson.value, showRoles.value, showDraftIdFor)
         : null;
+
+    // A new role also carries the TVDB character TVDB lists for its row, when the lookup found one that no
+    // other role of the title has.
+    const takenTvdbIds = new Set<number>(
+      [...movieRoles.value, ...showRoles.value].flatMap((role) =>
+        role.tvdb_character_id ? [role.tvdb_character_id] : [],
+      ),
+    );
+    const withTvdbIds = <Role extends { tvdb_character_id?: number | null }>(
+      plan: { roles: Map<string, string>; drafts: Record<string, Role> } | null,
+    ) => {
+      if (!plan) return null;
+      for (const row of castRows.value) {
+        const draftId = plan.roles.get(row.key);
+        const draft = draftId === undefined ? undefined : plan.drafts[draftId];
+        if (!draft || draft.tvdb_character_id !== undefined) continue;
+        const found = Number(tvdbCharacterIdFor(characterRequestFor(characterNameFor(row))));
+        if (Number.isSafeInteger(found) && found > 0 && !takenTvdbIds.has(found)) {
+          takenTvdbIds.add(found);
+          draft.tvdb_character_id = found;
+        }
+      }
+      return plan;
+    };
+    withTvdbIds(rolePlan);
+    withTvdbIds(showPlan);
 
     const cast: DubbingProjectCastSaveRow[] = castRows.value.flatMap((row) => {
       if (!row.voice_actor_id && !row.character_name) return [];

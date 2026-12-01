@@ -111,6 +111,9 @@ export interface CharacterPageRole {
   image: string | null;
   /** IGDB's public page for the character, when the role is matched to an IGDB character. */
   igdbUrl: string | null;
+  /** TVDB's character for a film or show role, and its public page. */
+  tvdbCharacterId: number | null;
+  tvdbUrl: string | null;
   description: string | null;
   species: string | null;
   credits: CharacterPageCredit[];
@@ -181,6 +184,11 @@ async function readAllRows<Row>(
     rows.push(...data);
     if (data.length < READ_PAGE_SIZE) return rows;
   }
+}
+
+/** TVDB's public page of a character. */
+export function tvdbCharacterUrl(id: number | null): string | null {
+  return id === null ? null : `https://thetvdb.com/characters/${id}`;
 }
 
 const CHARACTER_PAGE_CREDIT_SELECT = `id, game_character_id, movie_character_id, show_character_id, performance, note,
@@ -354,7 +362,7 @@ export async function loadCharacterPage(
     movieRoles = await readAllRows((from, to) =>
       supabase
         .from("movie_characters")
-        .select(`id, name, wikidata_qid, ${MEDIA_EMBED}`)
+        .select(`id, name, wikidata_qid, tvdb_character_id, ${MEDIA_EMBED}`)
         .eq("character_id", characterId)
         .order("name")
         .order("id")
@@ -369,7 +377,7 @@ export async function loadCharacterPage(
     showRoles = await readAllRows((from, to) =>
       supabase
         .from("show_characters")
-        .select(`id, name, wikidata_qid, ${MEDIA_EMBED}`)
+        .select(`id, name, wikidata_qid, tvdb_character_id, ${MEDIA_EMBED}`)
         .eq("character_id", characterId)
         .order("name")
         .order("id")
@@ -465,6 +473,7 @@ export async function loadCharacterPage(
       id: string;
       name: string;
       wikidata_qid: string | null;
+      tvdb_character_id: number | null;
       media: Parameters<typeof mediaRefFromEmbed>[0];
     }[],
   ): Promise<CharacterPageAppearance[]> {
@@ -499,6 +508,8 @@ export async function loadCharacterPage(
           wikidataQid: role.wikidata_qid,
           image: null,
           igdbUrl: null,
+          tvdbCharacterId: role.tvdb_character_id,
+          tvdbUrl: tvdbCharacterUrl(role.tvdb_character_id),
           description: null,
           species: null,
           credits: creditsByRole.get(role.id) ?? [],
@@ -532,6 +543,8 @@ export async function loadCharacterPage(
             wikidataQid: role.wikidata_qid,
             image: igdbCharacter?.image ?? null,
             igdbUrl: igdbCharacter?.url ?? null,
+            tvdbCharacterId: null,
+            tvdbUrl: null,
             description: igdbCharacter?.description ?? null,
             species: igdbCharacter?.species ?? null,
             credits: creditsByRole.get(role.id) ?? [],
