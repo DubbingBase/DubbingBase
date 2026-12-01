@@ -271,8 +271,9 @@ export function formatGameDetailCastCards(
       voiceActor: formatGameVoiceActor(work),
     }));
 
-  // Ranked characters first, by their cast order position. Then voiced ones; the sort is stable,
-  // so each group keeps the catalog's alphabetical order.
+  // Ranked characters first, by their cast order position. Then voiced ones, then the others; within
+  // each group by displayed name, so credits that match no catalog character sort in too. The sort
+  // is stable, so cards with the same name keep the catalog's order.
   const relevance = (card: GameDetailCastCard): number => (card.voiceActor ? 1 : 0);
   const allCards: GameDetailCastCard[] = [...cards, ...unmatchedCards];
   return allCards.sort((left, right) => {
@@ -281,7 +282,7 @@ export function formatGameDetailCastCards(
       if (right.castRank === undefined) return -1;
       if (left.castRank !== right.castRank) return left.castRank - right.castRank;
     }
-    return relevance(right) - relevance(left);
+    return relevance(right) - relevance(left) || left.name.localeCompare(right.name);
   });
 }
 

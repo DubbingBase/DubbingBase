@@ -479,11 +479,13 @@ describe("GET /api/detail-collections", () => {
           { id: 1, actor_id: 3, voice_actor: voiceActor },
           { id: 2, actor_id: 4, voice_actor: voiceActor },
           { id: 3, actor_id: 99, character_name: "Zed", voice_actor: voiceActor },
+          // A voiced credit that matches no catalog character still sorts by name.
+          { id: 4, actor_id: 98, character_name: "Aaron", voice_actor: voiceActor },
         ],
       },
     );
 
-    expect(cards.map(({ name }) => name)).toEqual(["Cara", "Dan", "Zed", "Alice", "Bob"]);
+    expect(cards.map(({ name }) => name)).toEqual(["Aaron", "Cara", "Dan", "Zed", "Alice", "Bob"]);
   });
 
   it("prefers the credit's character name over the linked IGDB name, keeping the IGDB image", () => {

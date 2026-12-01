@@ -1,7 +1,7 @@
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
 BEGIN;
-SELECT plan(37);
+SELECT plan(38);
 
 -- Grants and RLS --------------------------------------------------------------------------------
 SELECT ok(
@@ -331,10 +331,18 @@ SET CONSTRAINTS ALL DEFERRED;
 SELECT is(
   (SELECT count(*) FROM before_credits AS saved
    JOIN public.work AS work ON work.id = (saved.row ->> 'id')::BIGINT
-   WHERE (pg_catalog.to_jsonb(work) - 'updated_at' - 'updated_by' - 'performance')
-       = (saved.row - 'updated_at' - 'updated_by' - 'performance')),
+   -- Only credit 881303 had its performance changed on purpose, alongside a rank.
+   WHERE (pg_catalog.to_jsonb(work) - 'updated_at' - 'updated_by'
+          - CASE WHEN work.id = 881303 THEN 'performance' ELSE '' END)
+       = (saved.row - 'updated_at' - 'updated_by'
+          - CASE WHEN work.id = 881303 THEN 'performance' ELSE '' END)),
   6::BIGINT,
   'ranking never changes a credit''s character, cast id or other fields'
+);
+SELECT is(
+  (SELECT performance FROM public.work WHERE id = 881303),
+  'narration',
+  'the change sent with a rank is applied'
 );
 SELECT is(
   (SELECT count(*) FROM public.game_cast_order_entries AS entry

@@ -6,7 +6,8 @@
 --    any of its credits, in any language, is. Characters already in the order keep their positions,
 --    so pages keep showing the same order. Highlighted credits without a game character cannot be
 --    ordered and simply lose the flag. Each changed order is written through
---    private.write_game_cast_order (versioned, audited), attributed to the first administrator.
+--    private.write_game_cast_order (versioned, audited), attributed to the first administrator
+--    (required only when some order is written).
 -- 2. The credit functions stop reading or writing the flag.
 -- 3. The column is dropped.
 --
@@ -17,6 +18,15 @@
 -- Recovery: the flag cannot be rebuilt from the orders (an order is not a set of flags). The audit
 -- rows of the backfill (`metadata.source = 'retire_work_highlight'`) list every order it wrote; the
 -- previous flags themselves are only in database backups taken before this migration.
+
+-- One explicit transaction (the Supabase CLI adds none), so the backfill, the function changes and the
+-- column drop apply together or not at all. Lock credits first so no writer can set a highlight after
+-- the backfill reads them (the lock is held through the column drop), and block cast order writes so
+-- the backfill never appends to an order that changes under it. Readers of cast orders are not blocked.
+BEGIN;
+
+LOCK TABLE public.work IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE public.game_cast_orders, public.game_cast_order_entries IN SHARE ROW EXCLUSIVE MODE;
 
 DO $$
 DECLARE
@@ -30,16 +40,6 @@ BEGIN
     WHERE work.highlight IS TRUE AND work.game_character_id IS NOT NULL
   ) THEN
     RETURN;
-  END IF;
-
-  SELECT users.id INTO v_actor
-  FROM auth.users AS users
-  WHERE users.raw_app_meta_data ->> 'role' = 'admin'
-    AND COALESCE(users.raw_app_meta_data ->> 'blocked', '') <> 'true'
-  ORDER BY users.created_at, users.id
-  LIMIT 1;
-  IF v_actor IS NULL THEN
-    RAISE EXCEPTION 'No administrator to attribute the cast order backfill to' USING ERRCODE = '55000';
   END IF;
 
   FOR v_game IN
@@ -59,18 +59,32 @@ BEGIN
         highlighted.voiced DESC, pg_catalog.lower(highlighted.name), highlighted.name, highlighted.id), '{}')
     INTO v_after
     FROM (
+      -- Voiced by any of the character's credits in the game; eligible when any of them is highlighted.
       SELECT character.id, character.name,
         pg_catalog.bool_or(work.voice_actor_id IS NOT NULL) AS voiced
       FROM public.game_characters AS character
-      JOIN public.work AS work ON work.game_character_id = character.id AND work.highlight IS TRUE
+      JOIN public.work AS work ON work.game_character_id = character.id
       JOIN public.dubbing_projects AS project
         ON project.id = work.dubbing_project_id AND project.media_id = v_game.media_id
       WHERE character.media_id = v_game.media_id
         AND NOT (character.id = ANY (v_before))
       GROUP BY character.id, character.name
+      HAVING pg_catalog.bool_or(work.highlight IS TRUE)
     ) AS highlighted;
 
     IF pg_catalog.cardinality(v_after) > pg_catalog.cardinality(v_before) THEN
+      -- Attribution is only needed when an order is written.
+      IF v_actor IS NULL THEN
+        SELECT users.id INTO v_actor
+        FROM auth.users AS users
+        WHERE users.raw_app_meta_data ->> 'role' = 'admin'
+          AND COALESCE(users.raw_app_meta_data ->> 'blocked', '') <> 'true'
+        ORDER BY users.created_at, users.id
+        LIMIT 1;
+        IF v_actor IS NULL THEN
+          RAISE EXCEPTION 'No administrator to attribute the cast order backfill to' USING ERRCODE = '55000';
+        END IF;
+      END IF;
       PERFORM private.write_game_cast_order(v_actor, v_game.media_id, v_after, NULL, 'retire_work_highlight');
     END IF;
   END LOOP;
@@ -752,7 +766,7 @@ BEGIN
        OR v_after_crew IS DISTINCT FROM v_existing_audit.new_value -> 'crew'
        OR v_after_cast IS DISTINCT FROM (
          -- Snapshots stored before the legacy columns were dropped still carry them.
-         SELECT COALESCE(jsonb_agg(entry.value - 'character_id' - 'suggestions' - 'source_id' ORDER BY entry.position), '[]'::JSONB)
+         SELECT COALESCE(jsonb_agg(entry.value - 'character_id' - 'suggestions' - 'source_id' - 'highlight' ORDER BY entry.position), '[]'::JSONB)
          FROM jsonb_array_elements(
            CASE WHEN jsonb_typeof(v_existing_audit.new_value -> 'cast') = 'array'
              THEN v_existing_audit.new_value -> 'cast' ELSE '[]'::JSONB END
@@ -1225,3 +1239,5 @@ END;
 $function$;
 
 ALTER TABLE public.work DROP COLUMN highlight;
+
+COMMIT;
