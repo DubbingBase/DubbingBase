@@ -58,14 +58,14 @@ beforeEach(() => {
 
 afterAll(() => vi.unstubAllGlobals());
 
-async function getCredits(acceptLanguage?: string): Promise<Response> {
+async function getCredits(acceptLanguage?: string, mediaType = "movie"): Promise<Response> {
   const app = createApp();
   app.use(
     "/",
     defineEventHandler((event) => handler(event)),
   );
   return toWebHandler(app)(
-    new Request("http://localhost/?media_type=movie&media_id=42", {
+    new Request(`http://localhost/?media_type=${mediaType}&media_id=42`, {
       headers: acceptLanguage ? { "accept-language": acceptLanguage } : {},
     }),
   );
@@ -111,5 +111,38 @@ describe("GET /api/internal-media-credits", () => {
 
     expect(response.status).toBe(200);
     expect((await response.json()).cast).toEqual([{ id: 7, cast_id: 41 }]);
+  });
+
+  it("gives a show's cast entry the role already registered for its only credit", async () => {
+    routeMocks.fetchMediaCredits.mockResolvedValue({
+      cast: [
+        { id: 1, name: "Billy West", roles: [{ credit_id: "5256c8c219c2956ff604858a" }] },
+        {
+          id: 2,
+          name: "Katey Sagal",
+          roles: [{ credit_id: "5256c8c219c2956ff604858b" }],
+        },
+        {
+          id: 3,
+          name: "Two Parts",
+          roles: [
+            { credit_id: "5256c8c219c2956ff604858a" },
+            { credit_id: "5256c8c219c2956ff604858c" },
+          ],
+        },
+      ],
+    });
+    routeMocks.roles = {
+      data: [{ id: "role-fry", tmdb_credit_id: "5256c8c219c2956ff604858a" }],
+      error: null,
+    };
+
+    const response = await getCredits(undefined, "tv");
+    const { cast } = await response.json();
+
+    expect(cast[0]).toMatchObject({ id: 1, show_character_id: "role-fry" });
+    // No role for the credit, or several characters for the person: the plain TMDB actor.
+    expect(cast[1]).not.toHaveProperty("show_character_id");
+    expect(cast[2]).not.toHaveProperty("show_character_id");
   });
 });

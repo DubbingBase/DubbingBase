@@ -25,7 +25,35 @@ export default defineEventHandler(async (event) => {
     const language = resolveLocaleLanguage(acceptLanguage) ?? DEFAULT_LANGUAGE;
     const data = await useTmdbClient().fetchMediaCredits(mediaType, mediaId, language);
     const cast = data.cast ?? [];
-    if (mediaType === "tv") return { cast };
+    if (mediaType === "tv") {
+      // A show's cast entry whose only credit already has a role gives that role to the credit being
+      // linked; an entry with several characters links as the plain TMDB actor.
+      const { data: showRoles, error: showError } = await eqMediaRef(
+        useSupabaseAdmin(event)
+          .from("show_characters")
+          .select(`id, tmdb_credit_id, ${MEDIA_FILTER_EMBED}`)
+          .not("tmdb_credit_id", "is", null),
+        "tv",
+        mediaId,
+      );
+      if (showError) {
+        console.error("Failed to load the show roles of a cast", { code: showError.code });
+        return { cast };
+      }
+      const roleByCreditId = new Map(showRoles.map((role) => [role.tmdb_credit_id, role.id]));
+      return {
+        cast: cast.map((member: unknown) => {
+          const credits: unknown[] =
+            isRecord(member) && Array.isArray(member.roles) ? member.roles : [];
+          const [only] = credits;
+          const creditId = credits.length === 1 && isRecord(only) ? only.credit_id : undefined;
+          const roleId = typeof creditId === "string" ? roleByCreditId.get(creditId) : undefined;
+          return isRecord(member) && roleId !== undefined
+            ? { ...member, show_character_id: roleId }
+            : member;
+        }),
+      };
+    }
 
     // A film's cast entry that already has a role gives that role to the credit being linked,
     // like a game's local character does; an entry without one links as the plain TMDB actor.

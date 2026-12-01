@@ -11,10 +11,12 @@ import {
   type DubbingProjectMediaType,
   type DubbingProjectSaveRequest,
   type NewMovieCharacter,
+  type NewShowCharacter,
   type WorkExpectedValues,
 } from "../../src/utils/dubbing-project-save";
 import { eqMediaRef, isRecord } from "@app/shared-logic";
 import { findTmdbCastEntry } from "../utils/api-v1/movie-characters";
+import { findTmdbCreditRole } from "../utils/api-v1/show-characters";
 
 function projectSaveError(statusCode: number, message: string) {
   return createError({ statusCode, statusMessage: message, message });
@@ -75,6 +77,7 @@ function isExpectedValues(value: unknown): value is WorkExpectedValues {
       "actor_id",
       "game_character_id",
       "movie_character_id",
+      "show_character_id",
       "character_name",
       "voice_actor_id",
       "performance",
@@ -96,6 +99,7 @@ function isExpectedValues(value: unknown): value is WorkExpectedValues {
     isOptionalId(value.actor_id) &&
     (!("game_character_id" in value) || isOptionalUuid(value.game_character_id)) &&
     (!("movie_character_id" in value) || isOptionalUuid(value.movie_character_id)) &&
+    (!("show_character_id" in value) || isOptionalUuid(value.show_character_id)) &&
     isOptionalText(value.character_name) &&
     isOptionalId(value.voice_actor_id) &&
     isOptionalText(value.performance) &&
@@ -115,6 +119,7 @@ function parseCastRow(value: unknown, contentType: MediaType): CastSaveRow {
       "actor_id",
       "game_character_id",
       "movie_character_id",
+      "show_character_id",
       "character_name",
       "voice_actor_id",
       "performance",
@@ -134,6 +139,7 @@ function parseCastRow(value: unknown, contentType: MediaType): CastSaveRow {
     ("actor_id" in value && !isOptionalId(value.actor_id)) ||
     ("game_character_id" in value && !isOptionalUuid(value.game_character_id)) ||
     ("movie_character_id" in value && !isOptionalUuid(value.movie_character_id)) ||
+    ("show_character_id" in value && !isOptionalUuid(value.show_character_id)) ||
     ("voice_actor_id" in value && !isOptionalId(value.voice_actor_id)) ||
     ("character_name" in value && !isOptionalText(value.character_name)) ||
     ("performance" in value && !isOptionalText(value.performance)) ||
@@ -141,7 +147,8 @@ function parseCastRow(value: unknown, contentType: MediaType): CastSaveRow {
     ("highlight" in value && value.highlight !== null && typeof value.highlight !== "boolean") ||
     ("actor_id" in value && contentType !== "movie" && contentType !== "tv") ||
     ("game_character_id" in value && contentType !== "video_game") ||
-    ("movie_character_id" in value && contentType !== "movie")
+    ("movie_character_id" in value && contentType !== "movie") ||
+    ("show_character_id" in value && contentType !== "tv")
   ) {
     throw projectSaveError(400, "Invalid or protected cast fields");
   }
@@ -159,6 +166,8 @@ function parseCastRow(value: unknown, contentType: MediaType): CastSaveRow {
     row.game_character_id = value.game_character_id;
   if ("movie_character_id" in value && isOptionalUuid(value.movie_character_id))
     row.movie_character_id = value.movie_character_id;
+  if ("show_character_id" in value && isOptionalUuid(value.show_character_id))
+    row.show_character_id = value.show_character_id;
   if ("voice_actor_id" in value && isOptionalId(value.voice_actor_id))
     row.voice_actor_id = value.voice_actor_id;
   if ("character_name" in value && isOptionalText(value.character_name))
@@ -186,6 +195,7 @@ function parseBody(value: unknown): ProjectSaveBody {
       "cast",
       "new_game_characters",
       "new_movie_characters",
+      "new_show_characters",
     ])
   ) {
     throw projectSaveError(400, "Invalid project save request");
@@ -290,10 +300,39 @@ function parseBody(value: unknown): ProjectSaveBody {
     }
   }
 
+  const newShowCharacters: Record<string, NewShowCharacter> = {};
+  if ("new_show_characters" in value) {
+    if (contentType !== "tv" || !isRecord(value.new_show_characters)) {
+      throw projectSaveError(400, "Invalid new show characters");
+    }
+    for (const [id, role] of Object.entries(value.new_show_characters)) {
+      if (
+        !isOptionalUuid(id) ||
+        id !== id.toLowerCase() ||
+        id === value.request_id.toLowerCase() ||
+        !isRecord(role) ||
+        !hasOnlyKeys(role, ["name", "tmdb_credit_id"]) ||
+        typeof role.name !== "string" ||
+        role.name.length === 0 ||
+        role.name.length > 300 ||
+        role.name !== role.name.trim() ||
+        !("tmdb_credit_id" in role) ||
+        !(
+          role.tmdb_credit_id === null ||
+          (typeof role.tmdb_credit_id === "string" && /^[0-9a-f]{24}$/.test(role.tmdb_credit_id))
+        )
+      ) {
+        throw projectSaveError(400, "Invalid new show character fields");
+      }
+      newShowCharacters[id] = { name: role.name, tmdb_credit_id: role.tmdb_credit_id };
+    }
+  }
+
   const cast: CastSaveRow[] = [];
   const castIds = new Set<number>();
   const assignedDrafts = new Set<string>();
   const assignedMovieDrafts = new Set<string>();
+  const assignedShowDrafts = new Set<string>();
   for (const item of value.cast) {
     const row = parseCastRow(item, contentType);
     if (row.id !== undefined && castIds.has(row.id)) {
@@ -309,7 +348,13 @@ function parseBody(value: unknown): ProjectSaveBody {
     if (row.movie_character_id && Object.hasOwn(newMovieCharacters, row.movie_character_id)) {
       assignedMovieDrafts.add(row.movie_character_id);
     }
+    if (row.show_character_id && Object.hasOwn(newShowCharacters, row.show_character_id)) {
+      assignedShowDrafts.add(row.show_character_id);
+    }
     cast.push(row);
+  }
+  if (assignedShowDrafts.size !== Object.keys(newShowCharacters).length) {
+    throw projectSaveError(400, "Every new show character must be assigned to the cast");
   }
   if (assignedMovieDrafts.size !== Object.keys(newMovieCharacters).length) {
     throw projectSaveError(400, "Every new movie character must be assigned to the cast");
@@ -339,6 +384,7 @@ function parseBody(value: unknown): ProjectSaveBody {
     cast,
     ...(assignedDrafts.size > 0 ? { new_game_characters: newGameCharacters } : {}),
     ...(assignedMovieDrafts.size > 0 ? { new_movie_characters: newMovieCharacters } : {}),
+    ...(assignedShowDrafts.size > 0 ? { new_show_characters: newShowCharacters } : {}),
   };
 }
 
@@ -373,6 +419,14 @@ async function validateExternalReferences(body: ProjectSaveBody, event: H3EventT
       }
       // A role registered with the save stands for one TMDB cast entry of this movie, played by
       // the actor of the row that uses it.
+      for (const [draftId, role] of Object.entries(body.new_show_characters ?? {})) {
+        if (role.tmdb_credit_id === null) continue;
+        const entry = findTmdbCreditRole(credits, role.tmdb_credit_id);
+        const users = body.cast.filter((row) => row.show_character_id === draftId);
+        if (!entry || users.some((row) => row.actor_id !== entry.personId)) {
+          throw projectSaveError(422, "A new show character does not match a TMDB credit");
+        }
+      }
       for (const [draftId, role] of Object.entries(body.new_movie_characters ?? {})) {
         if (role.tmdb_cast_id === null) continue;
         const entry = findTmdbCastEntry(credits, role.tmdb_cast_id);
@@ -479,7 +533,12 @@ export default defineAdminHandler(async (event, user) => {
           ...args,
           p_new_movie_characters: body.new_movie_characters,
         })
-      : await supabase.rpc("save_dubbing_project_editor", args);
+      : body.new_show_characters
+        ? await supabase.rpc("save_dubbing_project_editor_with_show_characters", {
+            ...args,
+            p_new_show_characters: body.new_show_characters,
+          })
+        : await supabase.rpc("save_dubbing_project_editor", args);
 
   if (error) {
     if (error.code === "42501") {

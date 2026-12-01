@@ -486,6 +486,152 @@ describe("POST /api/save-dubbing-project", () => {
     });
   });
 
+  describe("show characters", () => {
+    const showDraftId = "33333333-3333-4333-8333-333333333333";
+    const roleId = "44444444-4444-4444-8444-444444444444";
+    const creditId = "5256c8c219c2956ff604858a";
+    const saved = {
+      data: [{ project_id: 51, updated_at: null, audit_log_id: "audit-1", replayed: false }],
+      error: null,
+    };
+
+    function showBody() {
+      const body = validBody();
+      return { ...body, project: { ...body.project, content_type: "tv" } };
+    }
+
+    function showDraftBody() {
+      const body = showBody();
+      return {
+        ...body,
+        project_id: null,
+        expected_updated_at: null,
+        cast: [
+          {
+            show_character_id: showDraftId,
+            actor_id: 12,
+            character_name: "Fry",
+            voice_actor_id: 8,
+          },
+        ],
+        new_show_characters: { [showDraftId]: { name: "Fry", tmdb_credit_id: creditId } },
+      };
+    }
+
+    beforeEach(() => {
+      routeMocks.fetchTmdb.mockResolvedValue({ id: 90 });
+      // A show's cast is its aggregate credits: one entry per person, one credit per character.
+      routeMocks.fetchTmdbCredits.mockResolvedValue({
+        cast: [
+          { id: 12, roles: [{ credit_id: creditId, character: "Fry" }] },
+          { id: 13, roles: [{ credit_id: "5256c8c219c2956ff604858b", character: "Leela" }] },
+        ],
+      });
+    });
+
+    it("registers new roles with the save in one atomic RPC", async () => {
+      const { rpc } = createSupabaseMock(saved);
+      const body = showDraftBody();
+
+      expect((await post(body)).status).toBe(200);
+      expect(rpc).toHaveBeenCalledExactlyOnceWith(
+        "save_dubbing_project_editor_with_show_characters",
+        {
+          p_actor_id: "admin-1",
+          p_request_id: body.request_id,
+          p_project_id: null,
+          p_expected_updated_at: null,
+          p_project: body.project,
+          p_crew: body.crew,
+          p_cast: body.cast,
+          p_new_show_characters: body.new_show_characters,
+        },
+      );
+    });
+
+    it("passes an existing role (and the one the credit is expected to have) through the plain save", async () => {
+      const { rpc } = createSupabaseMock(saved);
+      const body = showBody();
+      const [row] = body.cast;
+      const cast = [
+        {
+          ...row,
+          show_character_id: roleId,
+          expected: { ...row?.expected, show_character_id: null },
+        },
+      ];
+
+      expect((await post({ ...body, cast })).status).toBe(200);
+      expect(rpc).toHaveBeenCalledExactlyOnceWith(
+        "save_dubbing_project_editor",
+        expect.objectContaining({ p_cast: cast }),
+      );
+    });
+
+    it("rejects roles the cast does not use, malformed drafts, and roles on other media", async () => {
+      const { rpc } = createSupabaseMock({ data: null, error: null });
+      const body = showDraftBody();
+
+      expect((await post({ ...body, cast: [] })).status).toBe(400);
+      expect(
+        (
+          await post({
+            ...body,
+            new_show_characters: { [showDraftId]: { name: " Fry", tmdb_credit_id: creditId } },
+          })
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await post({
+            ...body,
+            new_show_characters: { [showDraftId]: { name: "Fry", tmdb_credit_id: "42" } },
+          })
+        ).status,
+      ).toBe(400);
+      // Show drafts only exist for shows; a film's cast cannot carry a show role.
+      expect(
+        (await post({ ...body, project: { ...body.project, content_type: "movie" } })).status,
+      ).toBe(400);
+      const game = gameDraftBody();
+      expect(
+        (await post({ ...game, cast: [{ ...game.cast[0], show_character_id: showDraftId }] }))
+          .status,
+      ).toBe(400);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("refuses a new role whose TMDB credit is missing or belongs to another actor", async () => {
+      const { rpc } = createSupabaseMock({ data: null, error: null });
+      const body = showDraftBody();
+
+      const unknownCredit = {
+        ...body,
+        new_show_characters: {
+          [showDraftId]: { name: "Fry", tmdb_credit_id: "ffffffffffffffffffffffff" },
+        },
+      };
+      expect((await post(unknownCredit)).status).toBe(422);
+
+      const otherActor = { ...body, cast: [{ ...body.cast[0], actor_id: 13 }] };
+      expect((await post(otherActor)).status).toBe(422);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("accepts a new role for a character TMDB does not list", async () => {
+      const { rpc } = createSupabaseMock(saved);
+      const body = showDraftBody();
+      const custom = {
+        ...body,
+        cast: [{ show_character_id: showDraftId, character_name: "Narrator", voice_actor_id: 8 }],
+        new_show_characters: { [showDraftId]: { name: "Narrator", tmdb_credit_id: null } },
+      };
+
+      expect((await post(custom)).status).toBe(200);
+      expect(rpc).toHaveBeenCalledOnce();
+    });
+  });
+
   it("returns a conflict instead of success for a stale RPC result", async () => {
     const { rpc } = createSupabaseMock({
       data: null,
