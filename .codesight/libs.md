@@ -30,6 +30,7 @@
 - `apps/website/server/utils/api-v1/define.ts`
   - function defineApiRoute: (definition, TQuery, TResponse, TBody>) => void
   - function operationFor: (docs, components) => void
+  - interface UploadedFile
   - interface ApiRouteDefinition
   - interface ApiRouteDocs
   - type SchemaComponents
@@ -308,6 +309,14 @@
   - _...3 more_
 - `apps/website/server/utils/testing/supabase-server-stub.ts` — function serverSupabaseClient: () => Promise<never>
 - `apps/website/server/utils/urls/tmdb.ts` — function cleanCharacterName, const processMedia
+- `apps/website/server/utils/voice-actor-picture.ts`
+  - function checkPictureFile: (data, declaredType) => void
+  - function isActorPicturePath: (path, voiceActorId) => boolean
+  - function removePictureBestEffort: (supabaseAdmin, path, logMessage) => Promise<void>
+  - function getUploadRateLimiter: (event) => UploadRateLimiter | undefined
+  - function enforceUploadLimit: (limiter, key) => Promise<void>
+  - function storeVoiceActorPicture: (supabaseAdmin, input) => Promise<string>
+  - _...3 more_
 - `apps/website/server/utils/voice-actor-record.ts` — function isVoiceActorRecord: (value) => value is VoiceActorRecord, type VoiceActorRecord
 - `apps/website/server/utils/wiki-check-disposition.ts`
   - function wikiCheckDisposition: (evidence, candidateSectionIndexes, requestedLanguage?) => WikiCheckDisposition

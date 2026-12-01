@@ -53,6 +53,7 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 - [Merge_voice_actor_duplicates.post](./merge_voice_actor_duplicates.post.md)
 - [Movies.get](./movies.get.md)
 - [Openapi.json.get](./openapi.json.get.md)
+- [Picture.post](./picture.post.md)
 - [Prepare-trending-media.post](./prepare-trending-media.post.md)
 - [Prepare_game.post](./prepare_game.post.md)
 - [Process-media-queue.post](./process-media-queue.post.md)
@@ -81,7 +82,7 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 
 ## Quick Stats
 
-- Routes: **103**
+- Routes: **104**
 - Models: **33**
 - Components: **153**
 - Env vars: **35** required, **17** with defaults
@@ -111,4 +112,4 @@ These exist in your codebase but are **not** reflected in wiki articles:
 When in doubt, search the source. The wiki is a starting point, not a complete inventory.
 
 ---
-_Last compiled: 2026-12-01 · 71 articles · [codesight](https://github.com/Houseofmvps/codesight)_
+_Last compiled: 2026-12-01 · 72 articles · [codesight](https://github.com/Houseofmvps/codesight)_

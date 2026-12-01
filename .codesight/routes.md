@@ -78,7 +78,7 @@
 - `GET` `/api/trending/voice-actors`
 - `POST` `/api/update-voice-actor` [auth, cache, upload] ✓
 - `POST` `/api/update_user_role` [auth]
-- `POST` `/api/upload-profile-picture` [auth, cache, upload] ✓
+- `POST` `/api/upload-profile-picture` [auth, upload] ✓
 - `PUT` `/api/v1/:type/:id/cast/:castId/character` params(type, id, castId) [auth]
 - `PUT` `/api/v1/:type/:id/characters/:characterId/character` params(type, id, characterId) [auth]
 - `GET` `/api/v1/:type/:id/credits/:workId` params(type, id, workId)
@@ -94,6 +94,7 @@
 - `GET` `/api/v1/projects/:projectId` params(projectId)
 - `PATCH` `/api/v1/projects/:projectId` params(projectId) [auth]
 - `GET` `/api/v1/voice-actors/:id/credits` params(id)
+- `POST` `/api/v1/voice-actors/:id/picture` params(id) [auth, upload]
 - `GET` `/api/v1/voice-actors/:id` params(id)
 - `PATCH` `/api/v1/voice-actors/:id` params(id) [auth]
 - `GET` `/api/v1/voice-actors/index`

@@ -8,7 +8,7 @@
 
 ## Scale
 
-103 API routes · 33 database models · 153 UI components · 161 library files · 15 middleware layers · 52 environment variables
+104 API routes · 33 database models · 153 UI components · 162 library files · 15 middleware layers · 52 environment variables
 
 ## Subsystems
 
@@ -55,6 +55,7 @@
 - **[Merge_voice_actor_duplicates.post](./merge_voice_actor_duplicates.post.md)** — 1 routes — touches: auth
 - **[Movies.get](./movies.get.md)** — 1 routes — touches: cache
 - **[Openapi.json.get](./openapi.json.get.md)** — 1 routes
+- **[Picture.post](./picture.post.md)** — 1 routes — touches: auth, upload
 - **[Prepare-trending-media.post](./prepare-trending-media.post.md)** — 1 routes — touches: auth, queue
 - **[Prepare_game.post](./prepare_game.post.md)** — 1 routes — touches: auth
 - **[Process-media-queue.post](./process-media-queue.post.md)** — 1 routes — touches: auth, cache, queue
@@ -76,24 +77,24 @@
 - **[Top-voice-actors.get](./top-voice-actors.get.md)** — 1 routes
 - **[Update-voice-actor.post](./update-voice-actor.post.md)** — 1 routes — touches: auth, cache, upload
 - **[Update_user_role.post](./update_user_role.post.md)** — 1 routes — touches: auth
-- **[Upload-profile-picture.post](./upload-profile-picture.post.md)** — 1 routes — touches: auth, cache, upload
+- **[Upload-profile-picture.post](./upload-profile-picture.post.md)** — 1 routes — touches: auth, upload
 - **[Voice-actors.get](./voice-actors.get.md)** — 1 routes
 
 **Database:** unknown, 33 models — see [database.md](./database.md)
 
 **UI:** 153 components (vue) — see [ui.md](./ui.md)
 
-**Libraries:** 161 files — see [libraries.md](./libraries.md)
+**Libraries:** 162 files — see [libraries.md](./libraries.md)
 
 ## High-Impact Files
 
 Changes to these files have the widest blast radius across the codebase:
 
-- `apps/website/server/utils/db/client.ts` — imported by **89** files
+- `apps/website/server/utils/db/client.ts` — imported by **91** files
 - `apps/website/server/utils/auth-handlers.ts` — imported by **36** files
 - `apps/website/server/utils/index.ts` — imported by **33** files
-- `apps/website/server/utils/api-v1/define.ts` — imported by **25** files
-- `apps/website/server/utils/api-v1/errors.ts` — imported by **21** files
+- `apps/website/server/utils/api-v1/define.ts` — imported by **26** files
+- `apps/website/server/utils/api-v1/errors.ts` — imported by **22** files
 - `apps/website/server/utils/cache/index.ts` — imported by **20** files
 
 ## Required Environment Variables
