@@ -247,3 +247,10 @@
 - game_character_id: uuid (required, fk)
 - media_id: bigint (required, fk)
 - position: integer (required)
+
+### images
+- bucket: text (required)
+- path: text (required)
+- author: text (required)
+- source_url: text
+- uploaded_by: uuid (fk)

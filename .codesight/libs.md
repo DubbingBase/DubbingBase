@@ -32,9 +32,10 @@
   - function defineApiRoute: (definition, TQuery, TResponse, TBody>) => void
   - function operationFor: (docs, components) => void
   - interface UploadedFile
+  - interface UploadDefinition
   - interface ApiRouteDefinition
   - interface ApiRouteDocs
-  - type SchemaComponents
+  - _...1 more_
 - `apps/website/server/utils/api-v1/errors.ts` — class ApiError
 - `apps/website/server/utils/api-v1/game-characters.ts`
   - function characterLinkError: (error, rpc) => ApiError
@@ -81,6 +82,14 @@
   - function authenticateApiToken: (event, token) => Promise<ApiPrincipal | null>
   - interface ApiPrincipal
   - const API_TOKEN_PREFIX
+- `apps/website/server/utils/api-v1/voice-actors.ts`
+  - function withPictureCredits: (supabase, rows) => void
+  - function withPictureCredit: (supabase, row) => void
+  - type JsonValue
+  - const VOICE_ACTOR_COLUMNS
+  - const Json: v.GenericSchema<JsonValue>
+  - const PictureCreditSchema
+  - _...4 more_
 - `apps/website/server/utils/auth-handlers.ts` — function defineUserHandler: (handler, user) => void, function defineAdminHandler: (handler, admin) => void
 - `apps/website/server/utils/auth-session.ts` — function hasSupabaseAuthCookie: (cookieHeader, cookiePrefix) => boolean
 - `apps/website/server/utils/auth.ts`
@@ -325,7 +334,7 @@
   - function getUploadRateLimiter: (event) => UploadRateLimiter | undefined
   - function enforceUploadLimit: (limiter, key) => Promise<void>
   - function storeVoiceActorPicture: (supabaseAdmin, input) => Promise<string>
-  - _...3 more_
+  - _...5 more_
 - `apps/website/server/utils/voice-actor-record.ts` — function isVoiceActorRecord: (value) => value is VoiceActorRecord, type VoiceActorRecord
 - `apps/website/server/utils/wiki-check-disposition.ts`
   - function wikiCheckDisposition: (evidence, candidateSectionIndexes, requestedLanguage?) => WikiCheckDisposition
@@ -420,6 +429,7 @@
 - `apps/website/src/composables/useTheme.ts` — function useTheme: () => void
 - `apps/website/src/composables/useUrlPagination.ts` — function readUrlPage: (value) => number, function useUrlPagination: (queryKey) => void
 - `apps/website/src/composables/useVoiceActorPageData.ts` — function fetchVoiceActorPageData: (id, lang?) => Promise<VoiceActorPageDataPayload | null>
+- `apps/website/src/composables/useVoiceActorPictureCredit.ts` — function useVoiceActorPictureCredit: () => void
 - `apps/website/src/composables/useVoiceActorProfileRecord.ts` — function useVoiceActorProfileRecord: () => void
 - `apps/website/src/lib/media-editor-routes.ts` — function getMediaEditorRoute: ({...}, mediaId, projectId, }) => string | null
 - `apps/website/src/lib/mediaQueue.ts` — function enqueueMedia: (params) => Promise<void>
@@ -585,6 +595,14 @@
   - interface MediaEmbed
   - interface MediaRef
   - type MediaKind
+  - _...3 more_
+- `packages/shared-logic/src/picture-credit.ts`
+  - function isPictureLicense: (value) => value is PictureLicense
+  - function parsePictureCredit: (input) => PictureCreditResult
+  - interface PictureCredit
+  - type PictureLicense
+  - type PictureCreditResult
+  - const PICTURE_LICENSES
   - _...3 more_
 - `packages/shared-logic/src/utils/character-identity.ts`
   - function parseCharacterLabels: (value) => CharacterLabels

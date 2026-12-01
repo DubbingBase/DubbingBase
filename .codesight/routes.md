@@ -98,12 +98,14 @@
 - `GET` `/api/v1/projects/:projectId` params(projectId)
 - `PATCH` `/api/v1/projects/:projectId` params(projectId) [auth]
 - `GET` `/api/v1/voice-actors/:id/credits` params(id)
+- `PUT` `/api/v1/voice-actors/:id/picture/credit` params(id) [auth, upload]
 - `POST` `/api/v1/voice-actors/:id/picture` params(id) [auth, upload]
 - `GET` `/api/v1/voice-actors/:id` params(id)
 - `PATCH` `/api/v1/voice-actors/:id` params(id) [auth]
 - `GET` `/api/v1/voice-actors/index`
 - `POST` `/api/v1/voice-actors/index` [auth, email]
 - `GET` `/api/voice-actor/:id` params(id)
+- `POST` `/api/voice-actor-picture-credit` [auth] ✓
 - `GET` `/routes/api/v1/docs`
 - `GET` `/routes/api/v1/openapi.json`
 - `ALL` `/routes/sitemap.xml`

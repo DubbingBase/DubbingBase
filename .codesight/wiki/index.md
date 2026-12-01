@@ -31,6 +31,7 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 - [Characters.get](./characters.get.md)
 - [Characters.post](./characters.post.md)
 - [Count-voice-actor-works.post](./count-voice-actor-works.post.md)
+- [Credit.put](./credit.put.md)
 - [Credits.get](./credits.get.md)
 - [Dashboard-stats.get](./dashboard-stats.get.md)
 - [Delete_user.post](./delete_user.post.md)
@@ -80,14 +81,15 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 - [Update-voice-actor.post](./update-voice-actor.post.md)
 - [Update_user_role.post](./update_user_role.post.md)
 - [Upload-profile-picture.post](./upload-profile-picture.post.md)
+- [Voice-actor-picture-credit.post](./voice-actor-picture-credit.post.md)
 - [Voice-actors.get](./voice-actors.get.md)
 - [Ui](./ui.md)
 - [Libraries](./libraries.md)
 
 ## Quick Stats
 
-- Routes: **108**
-- Models: **35**
+- Routes: **110**
+- Models: **36**
 - Components: **154**
 - Env vars: **35** required, **17** with defaults
 
@@ -116,4 +118,4 @@ These exist in your codebase but are **not** reflected in wiki articles:
 When in doubt, search the source. The wiki is a starting point, not a complete inventory.
 
 ---
-_Last compiled: 2026-12-01 · 76 articles · [codesight](https://github.com/Houseofmvps/codesight)_
+_Last compiled: 2026-12-01 · 78 articles · [codesight](https://github.com/Houseofmvps/codesight)_
