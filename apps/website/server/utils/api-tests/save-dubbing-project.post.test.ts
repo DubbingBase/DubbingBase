@@ -348,6 +348,144 @@ describe("POST /api/save-dubbing-project", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  describe("movie characters", () => {
+    const movieDraftId = "33333333-3333-4333-8333-333333333333";
+    const roleId = "44444444-4444-4444-8444-444444444444";
+    const saved = {
+      data: [{ project_id: 51, updated_at: null, audit_log_id: "audit-1", replayed: false }],
+      error: null,
+    };
+
+    function movieDraftBody() {
+      const body = validBody();
+      return {
+        ...body,
+        project_id: null,
+        expected_updated_at: null,
+        cast: [
+          {
+            movie_character_id: movieDraftId,
+            actor_id: 12,
+            character_name: "Ratchet",
+            voice_actor_id: 8,
+          },
+        ],
+        new_movie_characters: { [movieDraftId]: { name: "Ratchet", tmdb_cast_id: 40 } },
+      };
+    }
+
+    beforeEach(() => {
+      routeMocks.fetchTmdb.mockResolvedValue({
+        id: 90,
+        credits: { cast: [{ id: 12, cast_id: 40, character: "Ratchet (voice)" }] },
+      });
+    });
+
+    it("registers new roles with the save in one atomic RPC", async () => {
+      const { rpc } = createSupabaseMock(saved);
+      const body = movieDraftBody();
+
+      expect((await post(body)).status).toBe(200);
+      expect(rpc).toHaveBeenCalledExactlyOnceWith(
+        "save_dubbing_project_editor_with_movie_characters",
+        {
+          p_actor_id: "admin-1",
+          p_request_id: body.request_id,
+          p_project_id: null,
+          p_expected_updated_at: null,
+          p_project: body.project,
+          p_crew: body.crew,
+          p_cast: body.cast,
+          p_new_movie_characters: body.new_movie_characters,
+        },
+      );
+    });
+
+    it("passes an existing role (and the one the credit is expected to have) through the plain save", async () => {
+      const { rpc } = createSupabaseMock(saved);
+      const body = validBody();
+      const [row] = body.cast;
+      const cast = [
+        {
+          ...row,
+          movie_character_id: roleId,
+          expected: { ...row?.expected, movie_character_id: null },
+        },
+      ];
+
+      expect((await post({ ...body, cast })).status).toBe(200);
+      expect(rpc).toHaveBeenCalledExactlyOnceWith(
+        "save_dubbing_project_editor",
+        expect.objectContaining({ p_cast: cast }),
+      );
+    });
+
+    it("rejects roles the cast does not use, a draft that is not a movie's, and roles on other media", async () => {
+      const { rpc } = createSupabaseMock({ data: null, error: null });
+      const body = movieDraftBody();
+
+      expect((await post({ ...body, cast: [] })).status).toBe(400);
+      expect(
+        (await post({ ...body, new_movie_characters: { [movieDraftId]: { name: " Ratchet" } } }))
+          .status,
+      ).toBe(400);
+      expect(
+        (
+          await post({
+            ...body,
+            project: { ...body.project, content_type: "tv" },
+          })
+        ).status,
+      ).toBe(400);
+      const game = gameDraftBody();
+      expect(
+        (await post({ ...game, cast: [{ ...game.cast[0], movie_character_id: movieDraftId }] }))
+          .status,
+      ).toBe(400);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("refuses a new role whose TMDB cast entry is missing or belongs to another actor", async () => {
+      const { rpc } = createSupabaseMock({ data: null, error: null });
+      const body = movieDraftBody();
+
+      const unknownEntry = {
+        ...body,
+        new_movie_characters: { [movieDraftId]: { name: "Ratchet", tmdb_cast_id: 99 } },
+      };
+      expect((await post(unknownEntry)).status).toBe(422);
+
+      routeMocks.fetchTmdb.mockResolvedValue({
+        id: 90,
+        credits: {
+          cast: [
+            { id: 12, cast_id: 40 },
+            { id: 13, cast_id: 41 },
+          ],
+        },
+      });
+      const otherActor = {
+        ...body,
+        cast: [{ ...body.cast[0], actor_id: 13 }],
+      };
+      expect((await post(otherActor)).status).toBe(422);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("accepts a new role for a character TMDB does not list", async () => {
+      const { rpc } = createSupabaseMock(saved);
+      const body = movieDraftBody();
+      const custom = {
+        ...body,
+        cast: [{ movie_character_id: movieDraftId, character_name: "Narrator", voice_actor_id: 8 }],
+        new_movie_characters: { [movieDraftId]: { name: "Narrator", tmdb_cast_id: null } },
+      };
+
+      expect((await post(custom)).status).toBe(200);
+      expect(rpc).toHaveBeenCalledOnce();
+    });
+  });
+
   it("returns a conflict instead of success for a stale RPC result", async () => {
     const { rpc } = createSupabaseMock({
       data: null,

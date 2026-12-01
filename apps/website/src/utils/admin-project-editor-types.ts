@@ -30,6 +30,7 @@ export type EditorProjectWork = Pick<
   | "note"
   | "highlight"
   | "status"
+  | "movie_character_id"
 > & {
   /** Nullable here although the column is not: editors tolerate rows without a version stamp. */
   updated_at: Tables<"work">["updated_at"] | null;
@@ -69,6 +70,8 @@ export interface EditorTmdbCastMember {
   id: number | string;
   name: string;
   character?: string | null;
+  /** TMDB's id of this cast entry in a movie's credits (not the person's id); shows have none. */
+  cast_id?: number;
   profile_path?: string | null;
   roles?: { character?: string | null }[];
 }

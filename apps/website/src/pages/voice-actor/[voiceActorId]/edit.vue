@@ -652,6 +652,7 @@
               :key="
                 castMember.stable_id ||
                 castMember.game_character_id ||
+                castMember.movie_character_id ||
                 castMember.id ||
                 castMember.name
               "
@@ -659,6 +660,7 @@
                 submitWorkLink({
                   actorId: castMember.id,
                   gameCharacterId: castMember.game_character_id,
+                  movieCharacterId: castMember.movie_character_id,
                   characterName: castMember.character || castMember.name,
                 })
               "
@@ -939,6 +941,8 @@ type MediaSearchItem = {
 type InternalMediaCastMember = {
   id: number | null;
   game_character_id?: string | null;
+  /** A film cast entry that already has a role: the credit is linked to it. */
+  movie_character_id?: string | null;
   stable_id?: string;
   name: string;
   character?: string | null;
@@ -1453,6 +1457,7 @@ async function selectMediaItem(item: MediaSearchItem) {
       linkWorkCast.value = (credits.cast ?? []).map((castMember) => ({
         id: castMember.id,
         game_character_id: castMember.game_character_id,
+        movie_character_id: castMember.movie_character_id,
         stable_id: castMember.stable_id,
         name: castMember.name,
         character: castMember.character ?? castMember.name,
@@ -1489,6 +1494,7 @@ watch(selectedMediaType, () => {
 async function submitWorkLink(opts: {
   actorId?: number | null;
   gameCharacterId?: string | null;
+  movieCharacterId?: string | null;
   actorName?: string;
   characterName?: string;
 }) {
@@ -1501,6 +1507,7 @@ async function submitWorkLink(opts: {
       media_id: selectedMedia.value.id,
       actor_id: opts.actorId ?? 0,
       game_character_id: opts.gameCharacterId ?? null,
+      ...(opts.movieCharacterId ? { movie_character_id: opts.movieCharacterId } : {}),
       character_name: opts.characterName ?? "",
       performance: linkWorkPerformance.value,
       dubbing_language: dubbingLanguage.value,

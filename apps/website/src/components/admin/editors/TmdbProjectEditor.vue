@@ -209,6 +209,7 @@ import { ref, onMounted, computed, nextTick, watch, type Ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   createDubbingProjectSaveClient,
+  createRequestId,
   getDubbingProjectSaveErrorMessage,
   getEditableDubbingProjectStatus,
   type DubbingProjectStatus,
@@ -216,6 +217,8 @@ import {
   type DubbingProjectSaveResponse,
 } from "~/utils/dubbing-project-save";
 import { useAdminLookups, type AdminLookupOption } from "~/composables/useAdminLookups";
+import { useMovieCharacterRoles } from "~/composables/useMovieCharacterRoles";
+import { planMovieRoles, type MovieRoleOption } from "~/utils/movie-character-plan";
 import { createEditorRowKey, useEditorFormState } from "~/composables/useEditorFormState";
 import type {
   EditorCastRowBase,
@@ -294,6 +297,8 @@ let pendingVaSelect: ((id: number) => void) | null = null;
 interface CastRow extends EditorCastRowBase {
   actor_id: number | string | null;
   highlight: boolean;
+  /** The film role the saved credit voices (movies only). */
+  movie_character_id?: string | null;
 }
 const castRows = ref<CastRow[]>([]);
 
@@ -478,6 +483,29 @@ const onVoiceActorCreated = (voiceActor: AdminLookupOption) => {
   showToast(t("projectEditor.toastCreated", { name: voiceActor.name }), "success");
 };
 
+// Films: each credit belongs to the role of one TMDB cast entry, registered by the save when it is
+// new. The ids of roles to register stay the same across retries of a failed save.
+const { fetchMovieRoles } = useMovieCharacterRoles();
+const movieRoles = ref<MovieRoleOption[]>([]);
+const movieDraftIds = new Map<string, string>();
+const movieDraftIdFor = (draftKey: string): string => {
+  const known = movieDraftIds.get(draftKey);
+  if (known) return known;
+  const id = createRequestId();
+  movieDraftIds.set(draftKey, id);
+  return id;
+};
+const tmdbCastIds = computed(
+  () =>
+    new Map(
+      tmdbCast.value.flatMap((member) =>
+        typeof member.id === "number" && typeof member.cast_id === "number"
+          ? [[member.id, member.cast_id] as const]
+          : [],
+      ),
+    ),
+);
+
 const saveProject = async () => {
   if (!contentId.value) return showToast(t("projectEditor.tmdbIdRequired"), "error");
   if (!dubbingLanguage.value) {
@@ -489,6 +517,11 @@ const saveProject = async () => {
   try {
     let projectId = isEditMode.value ? Number(projectIdParam) : null;
     const crew = crewState.toSaveRows();
+
+    const isMovie = config.contentType === "movie";
+    const rolePlan = isMovie
+      ? planMovieRoles(castRows.value, tmdbCastIds.value, movieRoles.value, movieDraftIdFor)
+      : null;
 
     const cast: DubbingProjectCastSaveRow[] = castRows.value.flatMap((row) => {
       if (!row.voice_actor_id && !row.character_name) return [];
@@ -514,8 +547,15 @@ const saveProject = async () => {
         note: row.note || null,
         highlight: row.highlight ? true : false,
       };
+      const role = rolePlan?.roles.get(row.key);
+      // A saved credit keeps its role unless the row now stands for another one.
+      if (role !== undefined && (row.id === undefined || role !== row.movie_character_id)) {
+        savedRow.movie_character_id = role;
+      }
       return [savedRow];
     });
+    const newMovieCharacters =
+      rolePlan && Object.keys(rolePlan.drafts).length > 0 ? rolePlan.drafts : null;
 
     const result = await saveDubbingProject({
       project_id: projectId,
@@ -529,7 +569,9 @@ const saveProject = async () => {
       },
       crew,
       cast,
+      ...(newMovieCharacters ? { new_movie_characters: newMovieCharacters } : {}),
     });
+    movieDraftIds.clear();
     projectId = result.projectId;
     projectUpdatedAt.value = result.updatedAt;
 
@@ -565,6 +607,7 @@ const {
     let studioName: string | null = null;
     let crew: EditorProjectCrew[] = [];
     let works: EditorProjectWork[] = [];
+    let roles: MovieRoleOption[] = [];
 
     if (tmdbId.value) {
       // TMDB metadata
@@ -576,6 +619,7 @@ const {
 
       // Fetch all dubbing projects for this work for the tabs
       projects = await fetchProjectTabs(config.contentType, tmdbId.value);
+      if (config.contentType === "movie") roles = await fetchMovieRoles(tmdbId.value);
     }
 
     if (isEditMode.value) {
@@ -621,6 +665,7 @@ const {
       studioName,
       crew,
       works,
+      roles,
       initialStudios,
       initialVoiceActors,
     };
@@ -671,6 +716,7 @@ watch(
       }
       crewState.load(data.crew ?? []);
 
+      movieRoles.value = data.roles;
       if (data.works) {
         const selectedSavedId = selectedRow.value?.id;
         castRows.value = data.works.map((w) => {
@@ -688,6 +734,7 @@ watch(
             performance: w.performance || "dialogues",
             note: w.note || "",
             highlight: w.highlight ?? false,
+            movie_character_id: w.movie_character_id,
             expectedUpdatedAt: w.updated_at,
             expected: {
               actor_id: w.actor_id,
@@ -697,6 +744,9 @@ watch(
               note: w.note,
               highlight: w.highlight,
               status: w.status,
+              ...(config.contentType === "movie"
+                ? { movie_character_id: w.movie_character_id }
+                : {}),
             },
           };
         });

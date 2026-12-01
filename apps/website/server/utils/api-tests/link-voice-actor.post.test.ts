@@ -89,6 +89,7 @@ function createSupabaseMock(options?: {
     actor_id: number | null;
     character_name: string | null;
     game_character_id: string | null;
+    movie_character_id?: string | null;
   }>;
   rpcResult?: {
     data: Array<{
@@ -305,6 +306,106 @@ describe("POST /api/link-voice-actor", () => {
 
       expect((await post(gameBody())).status).toBe(200);
       expect(rpc).toHaveBeenCalled();
+    });
+  });
+
+  describe("linking a film credit to a movie character", () => {
+    const roleId = "55555555-5555-4555-8555-555555555555";
+
+    it("sends the movie character to the controlled function once it belongs to the movie", async () => {
+      const { rpc, from } = createSupabaseMock();
+
+      const response = await post({ ...validBody(), movie_character_id: roleId });
+
+      expect(response.status).toBe(200);
+      expect(from).toHaveBeenCalledWith("movie_characters");
+      expect(rpc).toHaveBeenCalledExactlyOnceWith(
+        "create_voice_actor_work_link",
+        expect.objectContaining({ p_movie_character_id: roleId, p_game_character_id: null }),
+      );
+    });
+
+    it("stops with the unlinked credit of the same performer and role name instead of adding a twin", async () => {
+      const { rpc } = createSupabaseMock({
+        existingCredits: [
+          {
+            id: 9,
+            actor_id: 12,
+            character_name: " rôle LIBRE",
+            game_character_id: null,
+            movie_character_id: null,
+          },
+        ],
+      });
+
+      const response = await post({ ...validBody(), movie_character_id: roleId });
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        data: { code: "unlinked_credit_exists", work_id: 9 },
+      });
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("lets a credit that already has the movie character through, and credits of other roles", async () => {
+      const { rpc } = createSupabaseMock({
+        existingCredits: [
+          {
+            id: 9,
+            actor_id: 12,
+            character_name: "Rôle libre",
+            game_character_id: null,
+            movie_character_id: roleId,
+          },
+          {
+            id: 10,
+            actor_id: 12,
+            character_name: "Rôle libre",
+            game_character_id: null,
+            movie_character_id: null,
+          },
+        ],
+      });
+
+      expect((await post({ ...validBody(), movie_character_id: roleId })).status).toBe(200);
+      expect(rpc).toHaveBeenCalled();
+    });
+
+    it("keeps the plain call when no movie character is sent", async () => {
+      const { rpc } = createSupabaseMock();
+
+      expect((await post(validBody())).status).toBe(200);
+      expect(rpc.mock.calls[0]?.[1]).not.toHaveProperty("p_movie_character_id");
+    });
+
+    it("refuses a movie character of another movie before any write", async () => {
+      const { rpc, from } = createSupabaseMock();
+      from.mockImplementation((table: string) =>
+        table === "movie_characters"
+          ? query({ data: null, error: null })
+          : query({ data: { id: 41 }, error: null }),
+      );
+
+      const response = await post({ ...validBody(), movie_character_id: roleId });
+
+      expect(response.status).toBe(422);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("rejects a movie character on another media type or with a bad id", async () => {
+      const { rpc } = createSupabaseMock();
+
+      expect(
+        (
+          await post({
+            ...validBody(),
+            media_type: "tv",
+            movie_character_id: roleId,
+          })
+        ).status,
+      ).toBe(400);
+      expect((await post({ ...validBody(), movie_character_id: "x" })).status).toBe(400);
+      expect(rpc).not.toHaveBeenCalled();
     });
   });
 
