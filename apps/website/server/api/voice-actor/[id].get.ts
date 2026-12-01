@@ -1,6 +1,8 @@
 import { useTmdbClient } from "../../utils";
 import { MediaService } from "../../utils/services/media";
 import { APP_LOCALES } from "@app/shared-logic";
+import { useSupabaseAdmin } from "../../utils/db/client";
+import { loadPictureCredits } from "../../utils/voice-actor-picture";
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, "id");
   if (!id) {
@@ -36,10 +38,16 @@ export default defineEventHandler(async (event) => {
         includePotentialWikipediaUrl: !pageProjection,
       },
     );
-    if (!pageProjection) return baseData;
+    const picturePath = baseData.voiceActor.profile_picture;
+    const pictureCredit = picturePath
+      ? ((await loadPictureCredits(useSupabaseAdmin(event), [picturePath])).get(picturePath) ??
+        null)
+      : null;
+    if (!pageProjection) return { ...baseData, pictureCredit };
 
     return {
       ...baseData,
+      pictureCredit,
       workCount: baseData.voiceActor.work.length,
       voiceActor: { ...baseData.voiceActor, work: [] },
       enhancedWorks: baseData.enhancedWorks.map(({ media, ...work }) => ({

@@ -1,6 +1,12 @@
 import * as v from "valibot";
 import { defineApiRoute } from "../../../utils/api-v1/define";
-import { positiveId, VoiceActor, VOICE_ACTOR_COLUMNS } from "../../../utils/api-v1/voice-actors";
+import {
+  positiveId,
+  VoiceActor,
+  VoiceActorRecord,
+  VOICE_ACTOR_COLUMNS,
+  withPictureCredits,
+} from "../../../utils/api-v1/voice-actors";
 import { useSupabaseAdmin } from "../../../utils/db/client";
 
 const MAX_LIMIT = 100;
@@ -31,7 +37,8 @@ export const route = defineApiRoute({
     next_cursor: v.nullable(v.string()),
   }),
   handler: async ({ event, query }) => {
-    let builder = useSupabaseAdmin(event)
+    const supabase = useSupabaseAdmin(event);
+    let builder = supabase
       .from("voice_actors")
       .select(VOICE_ACTOR_COLUMNS)
       .order("id", { ascending: true })
@@ -48,8 +55,8 @@ export const route = defineApiRoute({
     }
     const { data, error } = await builder;
     if (error) throw error;
-    const rows = v.parse(v.array(VoiceActor), data);
-    const page = rows.slice(0, query.limit);
+    const rows = v.parse(v.array(VoiceActorRecord), data);
+    const page = await withPictureCredits(supabase, rows.slice(0, query.limit));
     const last = page.at(-1);
     return {
       data: page,

@@ -61,8 +61,24 @@ beforeEach(() => {
   }));
 });
 
-function send(options: { id?: number; bytes?: Uint8Array; type?: string; field?: string } = {}) {
+const fullCredit = {
+  picture_author: "Jane Doe",
+  picture_license: "cc-by-sa-4.0",
+  picture_source_url: "https://commons.wikimedia.org/wiki/File:Jane.jpg",
+};
+
+function send(
+  options: {
+    id?: number;
+    bytes?: Uint8Array;
+    type?: string;
+    field?: string;
+    credit?: Record<string, string>;
+  } = {},
+) {
   const form = new FormData();
+  for (const [name, value] of Object.entries(options.credit ?? fullCredit))
+    form.append(name, value);
   form.append(
     options.field ?? "file",
     new Blob([options.bytes ?? png], { type: options.type ?? "image/png" }),
@@ -96,7 +112,50 @@ describe("POST /voice-actors/{id}/picture", () => {
       p_voice_actor_id: 2404,
       p_new_path: body.profile_picture,
       p_expected_previous: undefined,
+      p_author: "Jane Doe",
+      p_source_url: "https://commons.wikimedia.org/wiki/File:Jane.jpg",
+      p_license: "cc-by-sa-4.0",
     });
+    expect(body).toMatchObject({
+      picture_author: "Jane Doe",
+      picture_source_url: "https://commons.wikimedia.org/wiki/File:Jane.jpg",
+      picture_license: "cc-by-sa-4.0",
+    });
+  });
+
+  it("stores a credit without a source", async () => {
+    const response = await send({
+      credit: { picture_author: "  Jane Doe ", picture_license: "cc0-1.0" },
+    });
+
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      "controlled_set_voice_actor_picture",
+      expect.objectContaining({
+        p_author: "Jane Doe",
+        p_source_url: undefined,
+        p_license: "cc0-1.0",
+      }),
+    );
+  });
+
+  it.each([
+    ["no author", { picture_license: "cc0-1.0" }],
+    ["no licence", { picture_author: "Jane Doe" }],
+    ["an unknown licence", { picture_author: "Jane Doe", picture_license: "all-rights-reserved" }],
+    [
+      "a source that is not http(s)",
+      {
+        picture_author: "Jane Doe",
+        picture_license: "cc0-1.0",
+        picture_source_url: "javascript:x",
+      },
+    ],
+  ])("refuses a credit with %s before touching storage", async (_label, credit) => {
+    const response = await send({ credit });
+
+    expect(response.status).toBe(400);
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it("passes the current picture so a concurrent change is detected", async () => {

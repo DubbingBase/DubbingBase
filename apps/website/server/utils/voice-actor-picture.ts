@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readProperty } from "@app/shared-logic";
+import { isPictureLicense, readProperty, type PictureCredit } from "@app/shared-logic";
 import type { H3Event } from "h3";
 import type { useSupabaseAdmin } from "./db/client";
 
@@ -114,7 +114,7 @@ export async function enforceUploadLimit(limiter: UploadRateLimiter, key: string
 }
 
 /**
- * Stores the image under a fresh path and swaps it in as the voice actor's picture. The swap, the live
+ * Stores the image under a fresh path and swaps it in, with its credit, as the voice actor's picture. The swap, the live
  * permission checks and the audit row commit together in the database; a failed swap removes the staged file.
  * Returns the stored path.
  */
@@ -126,6 +126,8 @@ export async function storeVoiceActorPicture(
     data: Buffer;
     type: PictureType;
     previousPicture: string | null;
+    /** Stored with the picture; null stores it without a credit. */
+    credit: PictureCredit | null;
   },
 ): Promise<string> {
   const filePath = `${input.voiceActorId}/${randomUUID()}.${input.type.extension}`;
@@ -149,6 +151,9 @@ export async function storeVoiceActorPicture(
       p_voice_actor_id: input.voiceActorId,
       p_new_path: uploadedFile.path,
       p_expected_previous: input.previousPicture ?? undefined,
+      p_author: input.credit?.author,
+      p_source_url: input.credit?.sourceUrl ?? undefined,
+      p_license: input.credit?.license,
     },
   );
   if (swapError || !swapped?.[0]) {
@@ -168,8 +173,73 @@ export async function storeVoiceActorPicture(
       throw new PictureError(409, "Profile picture changed during upload. Try again.");
     }
     if (code === "P0002") throw new PictureError(404, "Voice actor not found");
+    if (code === "23514") throw new PictureError(400, "Picture credit is invalid");
     console.error("Failed to update voice actor profile picture");
     throw new PictureError(500, "Unable to save profile picture");
   }
   return uploadedFile.path;
+}
+
+/** The credit of each given voice actor picture path that has one, by path. Legacy pictures have none. */
+export async function loadPictureCredits(
+  supabase: ReturnType<typeof useSupabaseAdmin>,
+  paths: readonly (string | null | undefined)[],
+): Promise<Map<string, PictureCredit>> {
+  const wanted = [...new Set(paths.filter((path): path is string => Boolean(path)))];
+  const credits = new Map<string, PictureCredit>();
+  if (!wanted.length) return credits;
+  const { data, error } = await supabase
+    .from("images")
+    .select("path, author, source_url, license")
+    .eq("bucket", "voice_actor_profile_pictures")
+    .in("path", wanted);
+  if (error) throw error;
+  for (const row of data) {
+    if (!isPictureLicense(row.license)) continue;
+    credits.set(row.path, { author: row.author, sourceUrl: row.source_url, license: row.license });
+  }
+  return credits;
+}
+
+/**
+ * Sets or corrects the credit of the voice actor's current stored picture. `expectedPicture` is the
+ * picture the caller saw; the database refuses the change if it has been replaced since.
+ */
+export async function setVoiceActorPictureCredit(
+  supabaseAdmin: ReturnType<typeof useSupabaseAdmin>,
+  input: {
+    userId: string;
+    voiceActorId: number;
+    expectedPicture: string;
+    credit: PictureCredit;
+  },
+): Promise<void> {
+  const { error } = await supabaseAdmin.rpc("controlled_set_voice_actor_picture_credit", {
+    p_actor_id: input.userId,
+    p_voice_actor_id: input.voiceActorId,
+    p_expected_picture: input.expectedPicture,
+    p_author: input.credit.author,
+    // The database treats a blank source as none.
+    p_source_url: input.credit.sourceUrl ?? "",
+    p_license: input.credit.license,
+  });
+  if (!error) return;
+  switch (error.code) {
+    case "42501":
+      throw new PictureError(
+        403,
+        "Only trusted contributors and admins can change a picture credit",
+      );
+    case "40001":
+      throw new PictureError(409, "The picture changed while you edited its credit. Try again.");
+    case "P0002":
+      throw new PictureError(404, "Voice actor not found");
+    case "22023":
+      throw new PictureError(400, "Only an uploaded picture can be credited");
+    case "23514":
+      throw new PictureError(400, "Picture credit is invalid");
+    default:
+      console.error("Failed to set voice actor picture credit");
+      throw new PictureError(500, "Unable to save picture credit");
+  }
 }

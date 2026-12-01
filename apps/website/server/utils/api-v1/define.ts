@@ -28,6 +28,12 @@ export interface UploadedFile {
   type: string | undefined;
 }
 
+/** A `multipart/form-data` body: the `file` part and, optionally, named text parts. */
+export interface UploadDefinition {
+  description: string;
+  fields?: Readonly<Record<string, { description: string; required?: boolean }>>;
+}
+
 /**
  * One public API route, declared once. The same valibot schemas validate the request at
  * runtime, type the handler, validate the response, and generate the OpenAPI document
@@ -50,9 +56,10 @@ export interface ApiRouteDefinition<
   body?: TBody;
   /**
    * The route takes a `multipart/form-data` body with one `file` part instead of JSON. The handler receives
-   * it as `file` (null when the part is missing); the route checks the file itself.
+   * it as `file` (null when the part is missing); the route checks the file itself. Text parts named in
+   * `fields` reach the handler as `fields` (absent parts are left out) and are documented in the spec.
    */
-  upload?: { description: string };
+  upload?: UploadDefinition;
   /** Accepts an optional UUID `Idempotency-Key` header; one is generated when it is absent. */
   idempotent?: boolean;
   notFound?: string;
@@ -66,6 +73,8 @@ export interface ApiRouteDefinition<
     body: v.InferOutput<TBody>;
     /** The uploaded file of an `upload` route; null on other routes or when the part is missing. */
     file: UploadedFile | null;
+    /** The declared text parts of an `upload` route, by name; empty on other routes. */
+    fields: Readonly<Record<string, string>>;
     /** The `Idempotency-Key` header (or a generated one) on `idempotent` routes, otherwise null. */
     idempotencyKey: string | null;
   }) => v.InferInput<TResponse> | Promise<v.InferInput<TResponse>>;
@@ -80,7 +89,7 @@ export interface ApiRouteDocs {
   params: ObjectSchema;
   query: ObjectSchema;
   body?: v.GenericSchema;
-  upload?: { description: string };
+  upload?: UploadDefinition;
   idempotent?: boolean;
   notFound?: string;
   conflict?: string;
@@ -146,9 +155,15 @@ export function defineApiRoute<
       const query = v.safeParse(definition.query, getQuery(event));
       const rawBody: unknown = definition.body ? await readBody(event) : undefined;
       let file: UploadedFile | null = null;
+      const fields: Record<string, string> = {};
       if (definition.upload) {
-        const part = (await readMultipartFormData(event))?.find((field) => field.name === "file");
+        const parts = (await readMultipartFormData(event)) ?? [];
+        const part = parts.find((field) => field.name === "file");
         if (part) file = { data: part.data, type: part.type };
+        for (const name of Object.keys(definition.upload.fields ?? {})) {
+          const text = parts.find((field) => field.name === name && !field.filename);
+          if (text) fields[name] = text.data.toString("utf8");
+        }
       }
       const body = v.safeParse(definition.body ?? v.undefined(), rawBody);
       if (!params.success || !query.success || !body.success) {
@@ -177,6 +192,7 @@ export function defineApiRoute<
         query: query.output,
         body: body.output,
         file,
+        fields,
         idempotencyKey,
       });
       return v.parse(definition.response, result);
@@ -293,8 +309,19 @@ export function operationFor(docs: ApiRouteDocs, components: SchemaComponents) {
                       format: "binary",
                       description: docs.upload.description,
                     },
+                    ...Object.fromEntries(
+                      Object.entries(docs.upload.fields ?? {}).map(([name, field]) => [
+                        name,
+                        { type: "string", description: field.description },
+                      ]),
+                    ),
                   },
-                  required: ["file"],
+                  required: [
+                    "file",
+                    ...Object.entries(docs.upload.fields ?? {})
+                      .filter(([, field]) => field.required)
+                      .map(([name]) => name),
+                  ],
                 },
               },
             },

@@ -440,6 +440,37 @@ export type Database = {
         };
         Relationships: [];
       };
+      images: {
+        Row: {
+          author: string;
+          bucket: string;
+          created_at: string;
+          license: string;
+          path: string;
+          source_url: string | null;
+          uploaded_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          author: string;
+          bucket: string;
+          created_at?: string;
+          license: string;
+          path: string;
+          source_url?: string | null;
+          uploaded_by?: string | null;
+        };
+        Update: {
+          author?: string;
+          bucket?: string;
+          created_at?: string;
+          license?: string;
+          path?: string;
+          source_url?: string | null;
+          uploaded_by?: string | null;
+        };
+        Relationships: [];
+      };
       jobs: {
         Row: {
           created_at: string | null;
@@ -1440,14 +1471,28 @@ export type Database = {
       controlled_set_voice_actor_picture: {
         Args: {
           p_actor_id: string;
+          p_author?: string;
           p_expected_previous?: string;
+          p_license?: string;
           p_new_path: string;
+          p_source_url?: string;
           p_voice_actor_id: number;
         };
         Returns: {
           audit_log_id: string;
           previous_picture: string;
         }[];
+      };
+      controlled_set_voice_actor_picture_credit: {
+        Args: {
+          p_actor_id: string;
+          p_author: string;
+          p_expected_picture: string;
+          p_license: string;
+          p_source_url: string;
+          p_voice_actor_id: number;
+        };
+        Returns: string;
       };
       controlled_update_voice_actor: {
         Args: {

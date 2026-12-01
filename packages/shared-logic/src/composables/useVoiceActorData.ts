@@ -24,6 +24,7 @@ export async function fetchVoiceActorData(
 import { ref, shallowRef, computed, watch, unref, type MaybeRef } from "vue";
 import type { MovieModel, SerieModel, PersonData, Actor, Tables } from "../types";
 import type { ProjectMediaRef } from "./useStudioData";
+import type { PictureCredit } from "../picture-credit";
 
 type VoiceActorCastMember = {
   id: number;
@@ -72,6 +73,8 @@ export type VoiceActorResponse = {
   enhancedWorks?: EnhancedWorkItem[];
   medias: VoiceActorMedia[];
   potentialWikipediaUrl?: string | null;
+  /** Credit for `voiceActor.profile_picture`; null when the picture has none. */
+  pictureCredit?: PictureCredit | null;
 };
 
 export type EnhancedWorkItem = {
@@ -105,6 +108,7 @@ export type VoiceActorDataPayload = {
   medias: VoiceActorResponse["medias"];
   potentialWikipediaUrl: string | null;
   profilePicture?: string | null;
+  pictureCredit?: PictureCredit | null;
   backdropPath?: string | null;
 };
 

@@ -39,9 +39,13 @@ export function buildOpenApiSpec() {
           "Follow the returned path to `GET /projects/{projectId}` for its details or `PATCH /projects/{projectId}` to set its status or studio.",
         "## Voice actor photos",
         "Send the photo of a voice actor with `POST /voice-actors/{id}/picture` as `multipart/form-data`, the image in the `file` part: " +
-          "`curl -X POST -H 'Authorization: Bearer …' -F file=@photo.jpg …/api/v1/voice-actors/2404/picture`. " +
-          "JPEG, PNG or WebP up to 5 MiB; the content is checked, not just the declared type. The response gives the stored `profile_picture` and its `url`. " +
-          "It needs `voice-actors:update`. Anyone may add a first picture; replacing one needs an administrator or trusted account (otherwise `403`).",
+          "`curl -X POST -H 'Authorization: Bearer …' -F file=@photo.jpg -F picture_author='Jane Doe' -F picture_license=cc-by-sa-4.0 …/api/v1/voice-actors/2404/picture`. " +
+          "JPEG, PNG or WebP up to 5 MiB; the content is checked, not just the declared type. " +
+          "Credit the photo in the same request: `picture_author` and `picture_license` are required, `picture_source_url` is optional. " +
+          "The response gives the stored `profile_picture`, its `url` and its credit. " +
+          "It needs `voice-actors:update`. Anyone may add a first picture; replacing one needs an administrator or trusted account (otherwise `403`). " +
+          'To credit or correct the credit of the current photo without sending it again, send `{"author":"Jane Doe","license":"cc-by-4.0"}` to `PUT /voice-actors/{id}/picture/credit`; ' +
+          "anyone may add a missing credit, changing an existing one needs an administrator or trusted account. Voice actor reads return the credit as `picture_credit`.",
         "## Maintaining project crew",
         "Use `GET /jobs` for job IDs and `GET /voice-actors?q=` for person IDs. " +
           "Use `GET /projects/{projectId}/crew` to read assignments, including names. " +
