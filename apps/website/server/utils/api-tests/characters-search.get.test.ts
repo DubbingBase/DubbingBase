@@ -30,6 +30,7 @@ function mockDatabase() {
       localized_names: { es: "Homero" },
       roles: [{ count: 3 }],
       movieRoles: [{ count: 2 }],
+      showRoles: [{ count: 3 }],
     },
   ];
   const or = vi.fn(() => chain);
@@ -73,7 +74,7 @@ describe("GET /api/characters", () => {
         name: "Homero",
         defaultName: "Homer Simpson",
         // Game roles and movie roles together.
-        roleCount: 5,
+        roleCount: 8,
       },
     ]);
   });

@@ -22,6 +22,7 @@ export interface CastWorkReference {
   note?: string | null;
   reviewed_status?: string | null;
   movie_character_id?: string | null;
+  show_character_id?: string | null;
   character_id?: string | null;
   voice_actor?: {
     id: number;
@@ -43,8 +44,9 @@ export interface DisplayCastActor {
   voiceActor?: CastWorkReference["voice_actor"];
   characterImage?: string | null;
   workCharacterName?: string | null;
-  /** The movie role of the credit and its DubbingBase character, when the credit is linked. */
+  /** The film or show role of the credit and its DubbingBase character, when the credit is linked. */
   movieCharacterId?: string | null;
+  showCharacterId?: string | null;
   characterId?: string | null;
 }
 

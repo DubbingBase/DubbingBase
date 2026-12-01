@@ -378,4 +378,120 @@ describe("GET /api/character/:source/:id", () => {
       expect((await get()).response.status).toBe(404);
     });
   });
+
+  describe("a show role", () => {
+    const roleId = "11111111-1111-4111-8111-111111111111";
+    const globalId = "22222222-2222-4222-8222-222222222222";
+    const role = {
+      id: roleId,
+      name: "Philip J. Fry",
+      tmdb_credit_id: "5256c8c219c2956ff604858a",
+      updated_at: "2026-11-30T10:00:00+00:00",
+      media: { id: 7, kind: "tv", content_id: 615 },
+      global: { id: globalId, name: "Philip J. Fry", localized_names: {} },
+    };
+
+    function stubRole(data: unknown) {
+      routeMocks.source = "show";
+      routeMocks.id = roleId;
+      routeMocks.query = { locale: "fr" };
+      routeMocks.useSupabaseAdmin.mockReturnValue({
+        from: vi.fn(() => ({
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({ data, error: null }),
+        })),
+      });
+      routeMocks.fetchMediaSummary.mockResolvedValue({ name: "Futurama" });
+      routeMocks.fetchMediaCredits.mockResolvedValue({
+        cast: [
+          {
+            id: 15831,
+            name: "Billy West",
+            roles: [{ credit_id: "5256c8c219c2956ff604858a", character: "Philip J. Fry (voice)" }],
+          },
+        ],
+      });
+      routeMocks.getDubbingProjects.mockResolvedValue([
+        {
+          id: 9,
+          language: "fr-FR",
+          studio_data: { name: "Studio" },
+          works: [
+            {
+              id: 20,
+              show_character_id: roleId,
+              character_name: "Philip J. Fry",
+              performance: "Dialogues",
+              note: null,
+              voice_actor: { id: 10, firstname: "Lucas", lastname: "Hauchard" },
+            },
+            { id: 21, show_character_id: null, character_name: "Clank", voice_actor: null },
+          ],
+        },
+        { id: 10, language: "en-US", studio_data: null, works: [] },
+      ]);
+    }
+
+    async function get() {
+      const app = createApp();
+      app.use("/show/role", handler);
+      const response = await toWebHandler(app)(new Request("http://localhost/show/role"));
+      return { response, body: await response.json() };
+    }
+
+    it("returns the role, its link, and only the credits linked to it, with the original performer", async () => {
+      stubRole(role);
+
+      const { response, body } = await get();
+
+      expect(response.status).toBe(200);
+      expect(routeMocks.getDubbingProjects).toHaveBeenCalledWith(615, "tv");
+      expect(routeMocks.fetchMediaSummary).toHaveBeenCalledWith(615, "tv", "fr-FR");
+      expect(body).toMatchObject({
+        source: "show",
+        id: roleId,
+        name: "Philip J. Fry",
+        showId: 615,
+        updatedAt: role.updated_at,
+        globalCharacter: { id: globalId, name: "Philip J. Fry" },
+        appearances: [
+          {
+            project: {
+              id: 9,
+              content_id: 615,
+              content_type: "tv",
+              title: "Futurama",
+            },
+            originalPerformers: [{ id: 15831, name: "Billy West" }],
+            credits: [{ id: 20, language: "fr-FR", studio: "Studio", performance: "Dialogues" }],
+          },
+        ],
+      });
+      expect(body.appearances).toHaveLength(1);
+      expect(JSON.stringify(body)).not.toContain('"id":21');
+    });
+
+    it("keeps the credits when TMDB is unavailable", async () => {
+      stubRole({ ...role, global: null });
+      routeMocks.fetchMediaSummary.mockRejectedValue(new Error("TMDB down"));
+      routeMocks.fetchMediaCredits.mockRejectedValue(new Error("TMDB down"));
+
+      const { response, body } = await get();
+
+      expect(response.status).toBe(200);
+      expect(body.globalCharacter).toBeNull();
+      expect(body.appearances).toMatchObject([
+        { project: { title: null }, originalPerformers: [], credits: [{ id: 20 }] },
+      ]);
+    });
+
+    it("answers 404 for an unknown role and for an id that is not a UUID", async () => {
+      stubRole(null);
+      expect((await get()).response.status).toBe(404);
+
+      routeMocks.id = "not-a-uuid";
+      expect((await get()).response.status).toBe(404);
+    });
+  });
 });

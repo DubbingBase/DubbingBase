@@ -1,11 +1,12 @@
 import { createStableRequestIdFactory } from "../utils/dubbing-project-save";
 
 /** The medium a role belongs to; each has its own role table and admin routes. */
-export type RoleKind = "game" | "movie";
+export type RoleKind = "game" | "movie" | "show";
 
 const ROLE_ROUTES = {
   game: "game-characters",
   movie: "movie-characters",
+  show: "show-characters",
 } as const satisfies Record<RoleKind, string>;
 
 export interface CharacterSearchResult {

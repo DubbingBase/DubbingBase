@@ -16,7 +16,7 @@ const { isAdmin } = useClientUser();
 
 // The role page edits the roles of one medium: games and films each have their own.
 const props = defineProps<{
-  kind: "game" | "movie";
+  kind: "game" | "movie" | "show";
   role: { id: string; igdbUrl: string | null; wikidataQid: string | null };
 }>();
 

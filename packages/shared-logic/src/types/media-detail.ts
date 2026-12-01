@@ -14,8 +14,9 @@ export interface MediaDetailWork extends Record<string, unknown> {
   performance?: string | null;
   note?: string | null;
   reviewed_status?: string | null;
-  /** The movie role this credit voices, and the DubbingBase character that role belongs to. */
+  /** The film or show role this credit voices, and the DubbingBase character that role belongs to. */
   movie_character_id?: string | null;
+  show_character_id?: string | null;
   character_id?: string | null;
   voice_actor?: MediaDetailVoiceActor | null;
 }

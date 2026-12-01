@@ -71,7 +71,7 @@ export async function findCharacters(
   const { data, error } = await supabase
     .from("characters")
     .select(
-      "id, name, localized_names, roles:game_characters(count), movieRoles:movie_characters(count)",
+      "id, name, localized_names, roles:game_characters(count), movieRoles:movie_characters(count), showRoles:show_characters(count)",
     )
     .or(characterSearchFilters(text, locale).join(","))
     .order("name")
@@ -81,7 +81,10 @@ export async function findCharacters(
     id: character.id,
     name: resolveCharacterName(character, locale),
     defaultName: character.name,
-    roleCount: (character.roles[0]?.count ?? 0) + (character.movieRoles[0]?.count ?? 0),
+    roleCount:
+      (character.roles[0]?.count ?? 0) +
+      (character.movieRoles[0]?.count ?? 0) +
+      (character.showRoles[0]?.count ?? 0),
   }));
 }
 
@@ -123,7 +126,7 @@ export interface CharacterPageGame {
   platforms: string[];
 }
 
-/** Optional TMDB details of a film: DubbingBase never needs them to list an appearance. */
+/** Optional TMDB details of a film or show: DubbingBase never needs them to list an appearance. */
 export interface CharacterPageMovie {
   /** TMDB image paths (such as `/abc.jpg`); the page picks the rendition. */
   poster: string | null;
@@ -133,13 +136,15 @@ export interface CharacterPageMovie {
 
 export interface CharacterPageAppearance {
   mediaId: number;
-  contentType: "video_game" | "movie";
+  contentType: "video_game" | "movie" | "tv";
   contentId: number;
   title: string | null;
   /** Set for a game. */
   game: CharacterPageGame | null;
   /** Set for a film. */
   movie: CharacterPageMovie | null;
+  /** Set for a show. */
+  show: CharacterPageMovie | null;
   roles: CharacterPageRole[];
 }
 
@@ -178,7 +183,7 @@ async function readAllRows<Row>(
   }
 }
 
-const CHARACTER_PAGE_CREDIT_SELECT = `id, game_character_id, movie_character_id, performance, note,
+const CHARACTER_PAGE_CREDIT_SELECT = `id, game_character_id, movie_character_id, show_character_id, performance, note,
   reviewed_status,
   voice_actor:voice_actors(id, firstname, lastname, profile_picture),
   project:dubbing_projects(id, language, studio_data:studios(id, name, logo_url))`;
@@ -269,37 +274,40 @@ export function tmdbLanguage(locale: string | undefined): string | undefined {
   return base === undefined ? undefined : TMDB_LANGUAGES[base];
 }
 
-interface ProviderMovieDetails {
+interface ProviderTmdbDetails {
   title: string | null;
-  movie: CharacterPageMovie;
+  details: CharacterPageMovie;
 }
 
-/** Optional TMDB enrichment (title, poster, year) of the films a character appears in. */
-async function loadMovieDetails(
-  movies: readonly { contentId: number }[],
+/** Optional TMDB enrichment (title, poster, year) of the films or shows a character appears in. */
+async function loadTmdbDetails(
+  kind: "movie" | "tv",
+  titles: readonly { contentId: number }[],
   locale: string | undefined,
-): Promise<Map<number, ProviderMovieDetails>> {
-  const details = new Map<number, ProviderMovieDetails>();
+): Promise<Map<number, ProviderTmdbDetails>> {
+  const details = new Map<number, ProviderTmdbDetails>();
   const tmdb = useTmdbClient();
   const language = tmdbLanguage(locale);
+  const [titleField, dateField] =
+    kind === "movie" ? (["title", "release_date"] as const) : (["name", "first_air_date"] as const);
   // Workers keep about six outbound connections open; more only queues.
-  for (let start = 0; start < movies.length; start += 6) {
+  for (let start = 0; start < titles.length; start += 6) {
     await Promise.all(
-      movies.slice(start, start + 6).map(async ({ contentId }) => {
+      titles.slice(start, start + 6).map(async ({ contentId }) => {
         try {
-          const summary = await tmdb.fetchMediaSummary(contentId, "movie", language);
-          const releaseDate = asString(readProperty(summary, "release_date")) ?? "";
-          const year = Number.parseInt(releaseDate.slice(0, 4), 10);
+          const summary = await tmdb.fetchMediaSummary(contentId, kind, language);
+          const date = asString(readProperty(summary, dateField)) ?? "";
+          const year = Number.parseInt(date.slice(0, 4), 10);
           details.set(contentId, {
-            title: asString(readProperty(summary, "title")) || null,
-            movie: {
+            title: asString(readProperty(summary, titleField)) || null,
+            details: {
               poster: asString(readProperty(summary, "poster_path")) || null,
               backdrop: asString(readProperty(summary, "backdrop_path")) || null,
               releaseYear: Number.isInteger(year) ? year : null,
             },
           });
         } catch {
-          console.error("Failed to load TMDB details for a character page", { contentId });
+          console.error("Failed to load TMDB details for a character page", { kind, contentId });
         }
       }),
     );
@@ -356,11 +364,27 @@ export async function loadCharacterPage(
     throw gameCharacterError(500, "Character appearances could not be loaded");
   }
 
+  let showRoles;
+  try {
+    showRoles = await readAllRows((from, to) =>
+      supabase
+        .from("show_characters")
+        .select(`id, name, wikidata_qid, ${MEDIA_EMBED}`)
+        .eq("character_id", characterId)
+        .order("name")
+        .order("id")
+        .range(from, to),
+    );
+  } catch {
+    throw gameCharacterError(500, "Character appearances could not be loaded");
+  }
+
   const works = [];
   try {
     for (const [column, ids] of [
       ["game_character_id", roles.map((role) => role.id)],
       ["movie_character_id", movieRoles.map((role) => role.id)],
+      ["show_character_id", showRoles.map((role) => role.id)],
     ] as const) {
       for (let start = 0; start < ids.length; start += ROLE_ID_CHUNK_SIZE) {
         const chunk = ids.slice(start, start + ROLE_ID_CHUNK_SIZE);
@@ -382,7 +406,7 @@ export async function loadCharacterPage(
 
   const creditsByRole = new Map<string, CharacterPageCredit[]>();
   for (const work of works) {
-    const roleId = work.game_character_id ?? work.movie_character_id;
+    const roleId = work.game_character_id ?? work.movie_character_id ?? work.show_character_id;
     if (!roleId) continue;
     const credits = creditsByRole.get(roleId) ?? [];
     credits.push({
@@ -434,32 +458,41 @@ export async function loadCharacterPage(
     console.error("Failed to load provider details for a character page");
   }
 
-  const moviesByMedia = new Map<number, { contentId: number; roles: typeof movieRoles }>();
-  for (const role of movieRoles) {
-    const ref = mediaRefFromEmbed(role.media);
-    if (!ref || ref.contentType !== "movie") continue;
-    const movie = moviesByMedia.get(ref.mediaId) ?? { contentId: ref.contentId, roles: [] };
-    movie.roles.push(role);
-    moviesByMedia.set(ref.mediaId, movie);
-  }
-  let movieProvider = new Map<number, ProviderMovieDetails>();
-  try {
-    movieProvider = await loadMovieDetails([...moviesByMedia.values()], locale);
-  } catch {
-    console.error("Failed to load movie details for a character page");
-  }
-
-  const movieAppearances: CharacterPageAppearance[] = [...moviesByMedia.entries()].map(
-    ([mediaId, movie]) => {
-      const details = movieProvider.get(movie.contentId);
+  // Films and shows are listed the same way: their roles by title, with optional TMDB details.
+  async function tmdbAppearances(
+    kind: "movie" | "tv",
+    tmdbRoles: readonly {
+      id: string;
+      name: string;
+      wikidata_qid: string | null;
+      media: Parameters<typeof mediaRefFromEmbed>[0];
+    }[],
+  ): Promise<CharacterPageAppearance[]> {
+    const titles = new Map<number, { contentId: number; roles: typeof tmdbRoles }>();
+    for (const role of tmdbRoles) {
+      const ref = mediaRefFromEmbed(role.media);
+      if (!ref || ref.contentType !== kind) continue;
+      const title = titles.get(ref.mediaId) ?? { contentId: ref.contentId, roles: [] };
+      title.roles = [...title.roles, role];
+      titles.set(ref.mediaId, title);
+    }
+    let provider = new Map<number, ProviderTmdbDetails>();
+    try {
+      provider = await loadTmdbDetails(kind, [...titles.values()], locale);
+    } catch {
+      console.error("Failed to load TMDB details for a character page", { kind });
+    }
+    return [...titles.entries()].map(([mediaId, title]) => {
+      const details = provider.get(title.contentId);
       return {
         mediaId,
-        contentType: "movie" as const,
-        contentId: movie.contentId,
+        contentType: kind,
+        contentId: title.contentId,
         title: details?.title ?? null,
         game: null,
-        movie: details?.movie ?? null,
-        roles: movie.roles.map((role) => ({
+        movie: kind === "movie" ? (details?.details ?? null) : null,
+        show: kind === "tv" ? (details?.details ?? null) : null,
+        roles: title.roles.map((role) => ({
           id: role.id,
           name: role.name,
           igdbCharacterId: null,
@@ -471,8 +504,10 @@ export async function loadCharacterPage(
           credits: creditsByRole.get(role.id) ?? [],
         })),
       };
-    },
-  );
+    });
+  }
+  const movieAppearances = await tmdbAppearances("movie", movieRoles);
+  const showAppearances = await tmdbAppearances("tv", showRoles);
 
   const appearances: CharacterPageAppearance[] = [...gamesByMedia.entries()].map(
     ([mediaId, game]) => {
@@ -484,6 +519,7 @@ export async function loadCharacterPage(
         title: details?.title ?? null,
         game: details?.game ?? null,
         movie: null,
+        show: null,
         roles: game.roles.map((role) => {
           const igdbCharacter =
             role.igdb_character_id === null
@@ -504,7 +540,7 @@ export async function loadCharacterPage(
       };
     },
   );
-  appearances.push(...movieAppearances);
+  appearances.push(...movieAppearances, ...showAppearances);
   appearances.sort(
     (left, right) =>
       (left.title ?? "￿").localeCompare(right.title ?? "￿") || left.contentId - right.contentId,

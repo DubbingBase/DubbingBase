@@ -141,7 +141,9 @@
                         $t(
                           appearance.contentType === "movie"
                             ? "characterIdentity.movieFallback"
-                            : "characterIdentity.gameFallback",
+                            : appearance.contentType === "tv"
+                              ? "characterIdentity.showFallback"
+                              : "characterIdentity.gameFallback",
                           { id: appearance.contentId },
                         )
                       }}
@@ -347,22 +349,30 @@ function gameCover(imageId: string | null) {
 }
 
 function appearancePath(appearance: CharacterAppearance) {
-  return localePath(
-    `/${appearance.contentType === "movie" ? "movie" : "game"}/${appearance.contentId}`,
-  );
+  const page =
+    appearance.contentType === "movie"
+      ? "movie"
+      : appearance.contentType === "tv"
+        ? "show"
+        : "game";
+  return localePath(`/${page}/${appearance.contentId}`);
 }
 
 function appearanceCover(appearance: CharacterAppearance) {
-  if (appearance.contentType === "movie") {
-    return appearance.movie?.poster
-      ? mediaImage(appearance.movie.poster, { tmdbSize: "w342" })
-      : null;
+  if (appearance.contentType === "movie" || appearance.contentType === "tv") {
+    const title = appearance.movie ?? appearance.show;
+    return title?.poster ? mediaImage(title.poster, { tmdbSize: "w342" }) : null;
   }
   return gameCover(appearance.game?.cover ?? null);
 }
 
 function appearanceYear(appearance: CharacterAppearance) {
-  return appearance.game?.releaseYear ?? appearance.movie?.releaseYear ?? null;
+  return (
+    appearance.game?.releaseYear ??
+    appearance.movie?.releaseYear ??
+    appearance.show?.releaseYear ??
+    null
+  );
 }
 
 function actorName(actor: { firstname: string | null; lastname: string | null }): string {
@@ -377,8 +387,12 @@ function actorInitials(actor: { firstname: string | null; lastname: string | nul
 }
 
 // Roles live in one table per medium, and each has its own role page.
-function roleKind(appearance: CharacterAppearance): "game" | "movie" {
-  return appearance.contentType === "movie" ? "movie" : "game";
+function roleKind(appearance: CharacterAppearance): "game" | "movie" | "show" {
+  return appearance.contentType === "movie"
+    ? "movie"
+    : appearance.contentType === "tv"
+      ? "show"
+      : "game";
 }
 
 // A role is labelled only when its credited name adds something to the page title: another

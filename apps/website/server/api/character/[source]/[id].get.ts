@@ -7,6 +7,7 @@ import { loadGameCharacterCatalog } from "../../../utils/game-characters";
 import { formatGameDetailCastCards, resolveCharacterName } from "@app/shared-logic";
 import { parseLocaleQuery, tmdbLanguage } from "../../../utils/character-identity";
 import { findTmdbCastEntry } from "../../../utils/api-v1/movie-characters";
+import { findTmdbCreditRole } from "../../../utils/api-v1/show-characters";
 import { asString } from "../../../utils/narrow";
 
 function normalizedName(value: string | null | undefined): string {
@@ -291,6 +292,83 @@ export default defineEventHandler(async (event) => {
     };
   }
 
+  if (source === "show") {
+    if (
+      !id ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+    ) {
+      throw createError({ statusCode: 404, statusMessage: "Character not found" });
+    }
+    const { data: role, error } = await supabase
+      .from("show_characters")
+      .select(
+        `id, name, tmdb_credit_id, updated_at, global:character_id(id, name, localized_names), ${MEDIA_EMBED}`,
+      )
+      .eq("id", id)
+      .maybeSingle();
+    if (error)
+      throw createError({ statusCode: 500, statusMessage: "Character could not be loaded" });
+    if (!role) throw createError({ statusCode: 404, statusMessage: "Character not found" });
+    const showId = mediaRefFromEmbed(role.media)?.contentId;
+    if (showId === undefined) {
+      throw createError({ statusCode: 500, statusMessage: "Character could not be loaded" });
+    }
+
+    // The credits are DubbingBase data; TMDB only adds the show title and the original performer,
+    // so a TMDB outage cannot remove a credit.
+    const [projects, provider] = await Promise.all([
+      getDubbingProjects(showId, "tv"),
+      loadShowRoleProvider(
+        showId,
+        role.tmdb_credit_id,
+        tmdbLanguage(parseLocaleQuery(getQuery(event).locale)),
+      ),
+    ]);
+    return {
+      source: "show" as const,
+      id: role.id,
+      name: role.name,
+      image: null,
+      description: null,
+      externalUrl: null,
+      gameId: null,
+      showId,
+      igdbCharacterId: null,
+      updatedAt: role.updated_at,
+      globalCharacter: role.global
+        ? {
+            id: role.global.id,
+            name: resolveCharacterName(role.global, parseLocaleQuery(getQuery(event).locale)),
+          }
+        : null,
+      appearances: projects.flatMap((project) => {
+        const credits = (project.works ?? []).filter((work) => work.show_character_id === role.id);
+        if (credits.length === 0) return [];
+        return [
+          {
+            project: {
+              id: project.id,
+              language: project.language,
+              content_id: showId,
+              content_type: "tv",
+              title: provider.title,
+              studio_data: project.studio_data,
+            },
+            originalPerformers: provider.performer ? [provider.performer] : [],
+            credits: credits.map((work) => ({
+              id: work.id,
+              language: project.language,
+              studio: project.studio_data?.name ?? null,
+              voiceActor: work.voice_actor,
+              performance: work.performance,
+              note: work.note,
+            })),
+          },
+        ];
+      }),
+    };
+  }
+
   throw createError({ statusCode: 404, statusMessage: "Character not found" });
 });
 
@@ -310,6 +388,25 @@ async function loadMovieRoleProvider(
   const entry = credits === null ? null : findTmdbCastEntry(credits, tmdbCastId ?? 0);
   return {
     title: asString(readProperty(summary, "title")) || null,
+    performer: entry ? { id: entry.personId, name: entry.personName || null } : null,
+  };
+}
+
+/** The show's title and the original performer of a credit; empty when TMDB is unavailable. */
+async function loadShowRoleProvider(
+  showId: number,
+  tmdbCreditId: string | null,
+  language: string | undefined,
+): Promise<{ title: string | null; performer: { id: number; name: string | null } | null }> {
+  const tmdb = useTmdbClient();
+  const [summary, credits] = await Promise.all([
+    tmdb.fetchMediaSummary(showId, "tv", language).catch(() => null),
+    tmdbCreditId === null ? null : tmdb.fetchMediaCredits("tv", showId, "en-US").catch(() => null),
+  ]);
+  const entry =
+    credits === null || tmdbCreditId === null ? null : findTmdbCreditRole(credits, tmdbCreditId);
+  return {
+    title: asString(readProperty(summary, "name")) || null,
     performer: entry ? { id: entry.personId, name: entry.personName || null } : null,
   };
 }

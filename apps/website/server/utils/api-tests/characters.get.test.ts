@@ -75,12 +75,14 @@ function mockDatabase(options?: {
   character?: unknown;
   roles?: unknown[];
   movieRoles?: unknown[];
+  showRoles?: unknown[];
   works?: unknown[];
 }) {
   const results: Record<string, unknown> = {
     characters: options && "character" in options ? options.character : character,
     game_characters: options?.roles ?? roles,
     movie_characters: options?.movieRoles ?? [],
+    show_characters: options?.showRoles ?? [],
     work: options?.works ?? works,
   };
   const from = vi.fn((table: string) => {
@@ -326,6 +328,60 @@ describe("GET /api/characters/[id]", () => {
     expect(page.appearances).toContainEqual(
       expect.objectContaining({ contentType: "movie", title: null, movie: null }),
     );
+  });
+
+  it("lists the shows a character appears in, with the credits of its show roles and the show's TMDB details", async () => {
+    routeMocks.fetchMediaSummary.mockImplementation(async (_id: number, kind: string) =>
+      kind === "tv"
+        ? { name: "Futurama", first_air_date: "1999-03-28", poster_path: "/futurama.jpg" }
+        : { title: "Ratchet & Clank", release_date: "2016-04-26", poster_path: "/p.jpg" },
+    );
+    mockDatabase({
+      showRoles: [
+        {
+          id: "s-fry",
+          name: "Philip J. Fry",
+          wikidata_qid: null,
+          media: { id: 5681, kind: "tv", content_id: 615 },
+        },
+      ],
+      works: [
+        ...works,
+        {
+          id: 31,
+          game_character_id: null,
+          movie_character_id: null,
+          show_character_id: "s-fry",
+          performance: "dialogues",
+          note: null,
+          reviewed_status: "accepted",
+          voice_actor: { id: 9, firstname: "Voice", lastname: "Fry", profile_picture: null },
+          project: { id: 6, language: "fr-FR", studio_data: null },
+        },
+      ],
+    });
+
+    const page = await (await get()).json();
+
+    const show = page.appearances.find(
+      (appearance: { contentType: string }) => appearance.contentType === "tv",
+    );
+    expect(show).toMatchObject({
+      mediaId: 5681,
+      contentId: 615,
+      title: "Futurama",
+      game: null,
+      movie: null,
+      show: { poster: "/futurama.jpg", releaseYear: 1999 },
+    });
+    expect(show.roles).toEqual([
+      expect.objectContaining({
+        id: "s-fry",
+        name: "Philip J. Fry",
+        credits: [expect.objectContaining({ id: 31, language: "fr-FR" })],
+      }),
+    ]);
+    expect(routeMocks.fetchMediaSummary).toHaveBeenCalledWith(615, "tv", undefined);
   });
 
   it("returns 404 for an unknown or malformed id", async () => {

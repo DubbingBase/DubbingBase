@@ -44,7 +44,9 @@
                     ? "TVDB"
                     : character.source === "movie"
                       ? $t("character.movieRole")
-                      : $t("game.characters")
+                      : character.source === "show"
+                        ? $t("character.showRole")
+                        : $t("game.characters")
                 }}
               </DetailsMetaChip>
               <DetailsMetaChip
@@ -78,6 +80,11 @@
             :to="localePath(`/movie/${character.movieId}`)"
             :label="$t('character.movieBack')"
           />
+          <DetailsBackLink
+            v-else-if="character.source === 'show'"
+            :to="localePath(`/show/${character.showId}`)"
+            :label="$t('character.showBack')"
+          />
           <DetailsExternalLink
             v-else-if="character.externalUrl"
             :href="character.externalUrl"
@@ -95,7 +102,11 @@
 
       <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 md:px-8 md:py-10">
         <CharacterLinkPanel
-          v-if="character.source === 'game' || character.source === 'movie'"
+          v-if="
+            character.source === 'game' ||
+            character.source === 'movie' ||
+            character.source === 'show'
+          "
           class="mb-8 max-w-4xl"
           :role-kind="character.source"
           :role-id="character.id"
@@ -258,9 +269,12 @@ const { isAdmin } = useClientUser();
 const managesRole = computed(() => route.query.manage === "1");
 function visitorDestination(): string | null {
   const value = character.value;
-  if (value?.source !== "game" && value?.source !== "movie") return null;
+  if (value?.source !== "game" && value?.source !== "movie" && value?.source !== "show") {
+    return null;
+  }
   if (value.globalCharacter) return localePath(`/characters/${value.globalCharacter.id}`);
   if (value.source === "movie") return localePath(`/movie/${value.movieId}`);
+  if (value.source === "show") return localePath(`/show/${value.showId}`);
   return value.gameId ? localePath(`/game/${value.gameId}`) : null;
 }
 if (!managesRole.value) {
