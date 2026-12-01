@@ -77,11 +77,13 @@ BEGIN
     RAISE EXCEPTION 'Preview failed or wrote data: %', v_result;
   END IF;
 
+  -- A different person on a job that already has one is added next to them, not a conflict (preview only).
   v_result := public.api_sync_dubbing_project_crew(v_admin, 563681001,
-    v_batch || '[{"job_id":563681003,"person_id":563681001}]'::JSONB, FALSE);
-  IF v_result #>> '{conflicts,0,current_assignments,0,person_id}' IS DISTINCT FROM '563681002'
+    v_batch || '[{"job_id":563681003,"person_id":563681001}]'::JSONB, TRUE);
+  IF v_result #>> '{data,1,action}' IS DISTINCT FROM 'create'
+     OR v_result ? 'conflicts'
      OR (SELECT count(*) FROM public.dubbing_project_crew WHERE dubbing_project_id = 563681001) <> 1 THEN
-    RAISE EXCEPTION 'Conflict response or atomicity failed: %', v_result;
+    RAISE EXCEPTION 'A second person on a job was not previewed as an addition: %', v_result;
   END IF;
 
   v_batch := v_batch || '[{"job_id":563681002,"person_id":563681001}]'::JSONB;
@@ -102,6 +104,25 @@ BEGIN
      OR (SELECT count(*) FROM public.audit_logs WHERE entity_id = '563681001'
          AND metadata ->> 'source' = 'api_sync_dubbing_project_crew') <> 1 THEN
     RAISE EXCEPTION 'Retry or audit failed: %', v_result;
+  END IF;
+
+  -- Two people share one job in a single request; the batch is applied together and a retry changes nothing.
+  v_result := public.api_sync_dubbing_project_crew(v_admin, 563681001,
+    '[{"job_id":563681001,"person_id":563681002},{"job_id":563681003,"person_id":563681001}]'::JSONB, FALSE);
+  IF v_result #>> '{data,0,action}' IS DISTINCT FROM 'create'
+     OR v_result #>> '{data,1,action}' IS DISTINCT FROM 'create'
+     OR (SELECT count(*) FROM public.dubbing_project_crew
+         WHERE dubbing_project_id = 563681001 AND job_id = 563681001) <> 2
+     OR (SELECT count(*) FROM public.dubbing_project_crew
+         WHERE dubbing_project_id = 563681001 AND job_id = 563681003) <> 2 THEN
+    RAISE EXCEPTION 'Two people on one job were not both assigned: %', v_result;
+  END IF;
+  v_result := public.api_sync_dubbing_project_crew(v_admin, 563681001,
+    '[{"job_id":563681001,"person_id":563681002},{"job_id":563681003,"person_id":563681001}]'::JSONB, FALSE);
+  IF v_result #>> '{data,0,action}' IS DISTINCT FROM 'unchanged'
+     OR v_result #>> '{data,1,action}' IS DISTINCT FROM 'unchanged'
+     OR (SELECT count(*) FROM public.dubbing_project_crew WHERE dubbing_project_id = 563681001) <> 5 THEN
+    RAISE EXCEPTION 'The retry of a shared job added rows: %', v_result;
   END IF;
 
   BEGIN
@@ -128,10 +149,11 @@ DO $$
 DECLARE
   v_result JSONB;
 BEGIN
+  -- A job that already has several people syncs like any other: its existing pairs are unchanged.
   v_result := public.api_sync_dubbing_project_crew('00000000-0000-0000-0000-000000563681', 563681001,
     '[{"job_id":563681003,"person_id":563681002}]', TRUE);
-  IF jsonb_array_length(v_result #> '{conflicts,0,current_assignments}') IS DISTINCT FROM 2 THEN
-    RAISE EXCEPTION 'Legacy duplicate crew was not reported: %', v_result;
+  IF v_result ? 'conflicts' OR v_result #>> '{data,0,action}' IS DISTINCT FROM 'unchanged' THEN
+    RAISE EXCEPTION 'A job with several people was not synced: %', v_result;
   END IF;
 END;
 $$;

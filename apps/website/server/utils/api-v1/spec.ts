@@ -42,8 +42,8 @@ export function buildOpenApiSpec() {
           "Use `GET /projects/{projectId}/crew` to read assignments, including names. " +
           'Send `{"assignments":[{"job_id":1,"person_id":123}]}` to `POST /projects/{projectId}/crew/sync`. ' +
           "Add `?dry_run=true` to preview the batch. Each assignment returns `create` or `unchanged` in request order. " +
-          "If a requested job already has a different person or multiple crew members, the whole batch returns " +
-          "`409 crew_assignment_conflict` with the current assignments in `error.conflicts`. " +
+          "A job can have several people (two adapters, say): send one assignment per person, in one request or several. " +
+          "A person already assigned to the job is `unchanged`, a different person is added next to them, and nothing is ever removed. " +
           "Reads require `credits:read`. Sync and preview require `credits:create`.",
         "## Maintaining credits",
         "1. Find the voice actor with `GET /voice-actors?q=` (name search). If they are missing, create them with `POST /voice-actors`: " +

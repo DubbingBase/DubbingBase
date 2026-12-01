@@ -54,12 +54,29 @@ it("requires credits:create to preview", async () => {
   expect(mocks.rpc).not.toHaveBeenCalled();
 });
 
-it("rejects duplicate job IDs before calling the database", async () => {
+it("rejects the same job and person twice before calling the database", async () => {
   const response = await request("projects/19339/crew/sync", {
-    assignments: [assignment, { ...assignment, person_id: 15 }],
+    assignments: [assignment, { ...assignment }],
   });
   expect(response.status).toBe(400);
   expect(mocks.rpc).not.toHaveBeenCalled();
+});
+
+it("accepts several people on one job in a single request", async () => {
+  const assignments = [assignment, { ...assignment, person_id: 15 }];
+  const data = { dry_run: false, data: assignments.map((item) => ({ ...item, action: "create" })) };
+  mocks.rpc.mockResolvedValue({ data, error: null });
+
+  const response = await request("projects/19339/crew/sync", { assignments });
+
+  expect(response.status).toBe(200);
+  await expect(response.json()).resolves.toEqual(data);
+  expect(mocks.rpc).toHaveBeenCalledWith("api_sync_dubbing_project_crew", {
+    p_actor_id: "admin",
+    p_project_id: 19339,
+    p_assignments: assignments,
+    p_dry_run: false,
+  });
 });
 
 it("passes dry_run and the project ID to the RPC", async () => {
@@ -75,20 +92,6 @@ it("passes dry_run and the project ID to the RPC", async () => {
     p_project_id: 19339,
     p_assignments: [assignment],
     p_dry_run: true,
-  });
-});
-
-it("returns current assignments on conflict", async () => {
-  const conflicts = [
-    { job_id: assignment.job_id, current_assignments: [{ ...assignment, id: 81, person_id: 15 }] },
-  ];
-  mocks.rpc.mockResolvedValue({ data: { conflicts }, error: null });
-  const response = await request("projects/19339/crew/sync?dry_run=false", {
-    assignments: [assignment],
-  });
-  expect(response.status).toBe(409);
-  await expect(response.json()).resolves.toMatchObject({
-    error: { code: "crew_assignment_conflict", conflicts },
   });
 });
 

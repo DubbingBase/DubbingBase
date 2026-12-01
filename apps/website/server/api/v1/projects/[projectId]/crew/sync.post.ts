@@ -10,20 +10,12 @@ const SyncResult = v.object({
   data: v.array(v.object({ ...Assignment.entries, action: v.picklist(["create", "unchanged"]) })),
 });
 
-const ConflictResult = v.object({
-  conflicts: v.array(
-    v.object({
-      job_id: v.number(),
-      current_assignments: v.array(v.object({ id: v.number(), ...Assignment.entries })),
-    }),
-  ),
-});
-
 export const route = defineApiRoute({
   summary: "Sync a dubbing project's crew",
   description:
-    "Assign up to 50 distinct jobs. Existing assignments for omitted jobs are preserved. " +
-    "A different person or multiple existing assignments for a requested job rejects the entire batch.",
+    "Assign up to 50 (job, person) pairs. A job can have several people: a pair that is missing is created, " +
+    "a pair that already exists is reported `unchanged`, and the same pair twice in one batch is rejected. " +
+    "The sync never removes or replaces an assignment, so omitted jobs and other people are preserved.",
   tags: ["Projects"],
   scope: "credits:create",
   params: v.object({ projectId: positiveId }),
@@ -38,14 +30,13 @@ export const route = defineApiRoute({
       v.maxLength(50),
       v.check(
         (assignments) =>
-          new Set(assignments.map(({ job_id }) => job_id)).size === assignments.length,
-        "job_id must be unique within the batch",
+          new Set(assignments.map(({ job_id, person_id }) => `${job_id}:${person_id}`)).size ===
+          assignments.length,
+        "a (job_id, person_id) pair must be unique within the batch",
       ),
     ),
   }),
   notFound: "Dubbing project not found.",
-  conflict:
-    "A requested job has conflicting current assignments. The error lists them in conflicts.",
   response: SyncResult,
   handler: async ({ event, auth, params, query, body }) => {
     const { data, error } = await useSupabaseAdmin(event).rpc("api_sync_dubbing_project_crew", {
@@ -72,17 +63,7 @@ export const route = defineApiRoute({
       }
     }
 
-    const result = v.parse(v.union([SyncResult, ConflictResult]), data);
-    if ("conflicts" in result) {
-      throw new ApiError(
-        409,
-        "crew_assignment_conflict",
-        "A requested job already has a different person or multiple crew members assigned.",
-        {},
-        result,
-      );
-    }
-    return result;
+    return v.parse(SyncResult, data);
   },
 });
 
