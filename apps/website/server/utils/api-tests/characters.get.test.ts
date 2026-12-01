@@ -165,14 +165,15 @@ describe("GET /api/characters/[id]", () => {
     const page = await (await get()).json();
 
     expect(page.appearances.map((a: { contentId: number }) => a.contentId)).toEqual([1001, 1002]);
+    // Unranked roles of a game are listed by name.
     expect(page.appearances[0].roles.map((r: { id: string }) => r.id)).toEqual([
-      "r-young",
       "r-bruce",
+      "r-young",
     ]);
     expect(page.appearances[1].roles).toEqual([
       expect.objectContaining({ id: "r-empty", credits: [] }),
     ]);
-    expect(page.appearances[0].roles[1].credits).toEqual([
+    expect(page.appearances[0].roles[0].credits).toEqual([
       expect.objectContaining({
         id: 11,
         language: "fr-FR",
@@ -186,9 +187,10 @@ describe("GET /api/characters/[id]", () => {
       cover: "cover-1001",
       backdrop: "shot-1001",
       releaseYear: 2015,
+      releaseDate: "2015-09-01",
       platforms: ["PC"],
     });
-    expect(page.appearances[0].roles[0]).toMatchObject({
+    expect(page.appearances[0].roles[1]).toMatchObject({
       wikidataQid: "Q42",
       igdbUrl: "https://www.igdb.com/characters/young-bruce",
       species: "Human",
@@ -229,7 +231,7 @@ describe("GET /api/characters/[id]", () => {
     expect(response.status).toBe(200);
     expect(page.appearances).toHaveLength(2);
     expect(page.appearances[0].title).toBeNull();
-    expect(page.appearances[0].roles[1].credits).toHaveLength(1);
+    expect(page.appearances[0].roles[0].credits).toHaveLength(1);
     expect(page.image).toBeNull();
   });
 
@@ -296,7 +298,7 @@ describe("GET /api/characters/[id]", () => {
       contentId: 234004,
       title: "Ratchet & Clank",
       game: null,
-      movie: { poster: "/p.jpg", backdrop: "/b.jpg", releaseYear: 2016 },
+      movie: { poster: "/p.jpg", backdrop: "/b.jpg", releaseYear: 2016, releaseDate: "2016-04-27" },
     });
     expect(film.roles).toEqual([
       expect.objectContaining({
@@ -315,7 +317,7 @@ describe("GET /api/characters/[id]", () => {
       (appearance: { contentId: number }) => appearance.contentId === 1001,
     );
     expect(game.contentType).toBe("video_game");
-    expect(game.roles[1].credits).toEqual([expect.objectContaining({ id: 11 })]);
+    expect(game.roles[0].credits).toEqual([expect.objectContaining({ id: 11 })]);
   });
 
   it("asks TMDB in the visitor's language and keeps the film when TMDB is unavailable", async () => {
@@ -395,6 +397,107 @@ describe("GET /api/characters/[id]", () => {
       }),
     ]);
     expect(routeMocks.fetchMediaSummary).toHaveBeenCalledWith(615, "tv", undefined);
+  });
+
+  it("lists appearances newest first across media, same date by title, unknown dates last", async () => {
+    const film = { id: 5680, kind: "movie", content_id: 234004 };
+    const show = { id: 5681, kind: "tv", content_id: 615 };
+    const undated = { id: 3, kind: "video_game", content_id: 1003 };
+    mockDatabase({
+      roles: [
+        { id: "g-old", name: "Bruce", igdb_character_id: null, wikidata_qid: null, media: arkham },
+        { id: "g-new", name: "Bruce", igdb_character_id: null, wikidata_qid: null, media: knight },
+        {
+          id: "g-none",
+          name: "Bruce",
+          igdb_character_id: null,
+          wikidata_qid: null,
+          media: undated,
+        },
+      ],
+      movieRoles: [
+        { id: "m", name: "Bruce", wikidata_qid: null, tvdb_character_id: null, media: film },
+      ],
+      showRoles: [
+        { id: "s", name: "Bruce", wikidata_qid: null, tvdb_character_id: null, media: show },
+      ],
+      works: [],
+    });
+    const releases: Record<number, number | undefined> = {
+      1001: Date.UTC(2015, 8, 1) / 1000,
+      1002: Date.UTC(2023, 9, 20) / 1000,
+      1003: undefined,
+    };
+    routeMocks.getGame.mockImplementation(async (id: number) => ({
+      id,
+      name: `Game ${id}`,
+      ...(releases[id] === undefined ? {} : { first_release_date: releases[id] }),
+    }));
+    routeMocks.fetchMediaSummary.mockImplementation(async (_id: number, kind: string) =>
+      kind === "movie"
+        ? { title: "A film", release_date: "2021-12-15" }
+        : // Same day as the film: the title decides.
+          { name: "A show", first_air_date: "2021-12-15" },
+    );
+
+    const page = await (await get()).json();
+
+    expect(page.appearances.map((a: { contentId: number }) => a.contentId)).toEqual([
+      1002, 234004, 615, 1001, 1003,
+    ]);
+  });
+
+  it("orders the roles of a game by its cast order, then by name", async () => {
+    mockDatabase({
+      roles: [
+        {
+          id: "r-a",
+          name: "Ciri",
+          cast_order: { position: 9 },
+          igdb_character_id: null,
+          wikidata_qid: null,
+          media: arkham,
+        },
+        {
+          id: "r-b",
+          name: "Ciri (child)",
+          cast_order: { position: 2 },
+          igdb_character_id: null,
+          wikidata_qid: null,
+          media: arkham,
+        },
+        {
+          id: "r-c",
+          name: "Ashen Ciri",
+          cast_order: null,
+          igdb_character_id: null,
+          wikidata_qid: null,
+          media: arkham,
+        },
+        {
+          id: "r-d",
+          name: "Ciri (dream)",
+          igdb_character_id: null,
+          wikidata_qid: null,
+          media: arkham,
+        },
+      ],
+      works: [],
+    });
+
+    const page = await (await get()).json();
+
+    expect(
+      page.appearances[0].roles.map((r: { id: string; castRank: number | null }) => [
+        r.id,
+        r.castRank,
+      ]),
+    ).toEqual([
+      ["r-b", 2],
+      ["r-a", 9],
+      ["r-c", null],
+      ["r-d", null],
+    ]);
   });
 
   it("returns 404 for an unknown or malformed id", async () => {

@@ -116,6 +116,8 @@ export interface CharacterPageRole {
   tvdbUrl: string | null;
   description: string | null;
   species: string | null;
+  /** Games only: the role's position in the game's cast order (1 = first); null when unranked. */
+  castRank: number | null;
   credits: CharacterPageCredit[];
 }
 
@@ -126,6 +128,8 @@ export interface CharacterPageGame {
   cover: string | null;
   backdrop: string | null;
   releaseYear: number | null;
+  /** First release date (YYYY-MM-DD), used to list appearances newest first. */
+  releaseDate: string | null;
   platforms: string[];
 }
 
@@ -135,6 +139,8 @@ export interface CharacterPageMovie {
   poster: string | null;
   backdrop: string | null;
   releaseYear: number | null;
+  /** Release (film) or first air (show) date (YYYY-MM-DD), used to list appearances newest first. */
+  releaseDate: string | null;
 }
 
 export interface CharacterPageAppearance {
@@ -184,6 +190,50 @@ async function readAllRows<Row>(
     rows.push(...data);
     if (data.length < READ_PAGE_SIZE) return rows;
   }
+}
+
+/** The release date of an appearance (YYYY-MM-DD), whichever medium it is; null when unknown. */
+function appearanceReleaseDate(appearance: CharacterPageAppearance): string | null {
+  return (
+    appearance.game?.releaseDate ??
+    appearance.movie?.releaseDate ??
+    appearance.show?.releaseDate ??
+    null
+  );
+}
+
+/**
+ * Appearances newest first by release date; same date by title; unknown dates last. Sorts in place
+ * and returns the array.
+ */
+export function sortCharacterAppearances(
+  appearances: CharacterPageAppearance[],
+): CharacterPageAppearance[] {
+  return appearances.sort((left, right) => {
+    const leftDate = appearanceReleaseDate(left);
+    const rightDate = appearanceReleaseDate(right);
+    if (leftDate !== rightDate) {
+      if (leftDate === null) return 1;
+      if (rightDate === null) return -1;
+      return rightDate.localeCompare(leftDate);
+    }
+    return (
+      (left.title ?? "\uffff").localeCompare(right.title ?? "\uffff") ||
+      left.contentId - right.contentId
+    );
+  });
+}
+
+/** Roles of one appearance: ranked roles first by cast order position, then the others by name. */
+export function sortCharacterRoles(roles: CharacterPageRole[]): CharacterPageRole[] {
+  return roles.sort((left, right) => {
+    if (left.castRank !== right.castRank) {
+      if (left.castRank === null) return 1;
+      if (right.castRank === null) return -1;
+      return left.castRank - right.castRank;
+    }
+    return left.name.localeCompare(right.name) || left.id.localeCompare(right.id);
+  });
 }
 
 /** TVDB's public page of a character. */
@@ -256,6 +306,9 @@ async function loadProviderDetails(
                 releaseYear: igdbGame.first_release_date
                   ? new Date(igdbGame.first_release_date * 1000).getUTCFullYear()
                   : null,
+                releaseDate: igdbGame.first_release_date
+                  ? new Date(igdbGame.first_release_date * 1000).toISOString().slice(0, 10)
+                  : null,
                 platforms: igdbGame.platforms?.map((platform) => platform.name) ?? [],
               }
             : null,
@@ -312,6 +365,7 @@ async function loadTmdbDetails(
               poster: asString(readProperty(summary, "poster_path")) || null,
               backdrop: asString(readProperty(summary, "backdrop_path")) || null,
               releaseYear: Number.isInteger(year) ? year : null,
+              releaseDate: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
             },
           });
         } catch {
@@ -347,7 +401,9 @@ export async function loadCharacterPage(
     roles = await readAllRows((from, to) =>
       supabase
         .from("game_characters")
-        .select(`id, name, igdb_character_id, wikidata_qid, ${MEDIA_EMBED}`)
+        .select(
+          `id, name, igdb_character_id, wikidata_qid, cast_order:game_cast_order_entries(position), ${MEDIA_EMBED}`,
+        )
         .eq("character_id", characterId)
         .order("name")
         .order("id")
@@ -512,6 +568,7 @@ export async function loadCharacterPage(
           tvdbUrl: tvdbCharacterUrl(role.tvdb_character_id),
           description: null,
           species: null,
+          castRank: null,
           credits: creditsByRole.get(role.id) ?? [],
         })),
       };
@@ -531,33 +588,33 @@ export async function loadCharacterPage(
         game: details?.game ?? null,
         movie: null,
         show: null,
-        roles: game.roles.map((role) => {
-          const igdbCharacter =
-            role.igdb_character_id === null
-              ? undefined
-              : details?.characters.get(role.igdb_character_id);
-          return {
-            id: role.id,
-            name: role.name,
-            igdbCharacterId: role.igdb_character_id,
-            wikidataQid: role.wikidata_qid,
-            image: igdbCharacter?.image ?? null,
-            igdbUrl: igdbCharacter?.url ?? null,
-            tvdbCharacterId: null,
-            tvdbUrl: null,
-            description: igdbCharacter?.description ?? null,
-            species: igdbCharacter?.species ?? null,
-            credits: creditsByRole.get(role.id) ?? [],
-          };
-        }),
+        roles: sortCharacterRoles(
+          game.roles.map((role) => {
+            const igdbCharacter =
+              role.igdb_character_id === null
+                ? undefined
+                : details?.characters.get(role.igdb_character_id);
+            return {
+              id: role.id,
+              name: role.name,
+              igdbCharacterId: role.igdb_character_id,
+              wikidataQid: role.wikidata_qid,
+              image: igdbCharacter?.image ?? null,
+              igdbUrl: igdbCharacter?.url ?? null,
+              tvdbCharacterId: null,
+              tvdbUrl: null,
+              description: igdbCharacter?.description ?? null,
+              species: igdbCharacter?.species ?? null,
+              castRank: role.cast_order?.position ?? null,
+              credits: creditsByRole.get(role.id) ?? [],
+            };
+          }),
+        ),
       };
     },
   );
   appearances.push(...movieAppearances, ...showAppearances);
-  appearances.sort(
-    (left, right) =>
-      (left.title ?? "￿").localeCompare(right.title ?? "￿") || left.contentId - right.contentId,
-  );
+  sortCharacterAppearances(appearances);
 
   return {
     id: character.id,
