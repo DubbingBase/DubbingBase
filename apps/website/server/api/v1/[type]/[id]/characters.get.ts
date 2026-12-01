@@ -25,10 +25,13 @@ export const route = defineApiRoute({
         igdb_character_id: v.nullable(v.number()),
         wikidata_qid: v.nullable(v.string()),
         /**
-         * The DubbingBase character this role belongs to across titles, if any (games only). Its page is
+         * The DubbingBase character this role belongs to across titles, if any (games and movies). Its page is
          * `/characters/{id}` on the website.
          */
         character_id: v.nullable(v.string()),
+        /** The movie character of this role and the TMDB cast entry it stands for (movies only). */
+        movie_character_id: v.nullable(v.string()),
+        tmdb_cast_id: v.nullable(v.number()),
         languages: v.array(v.string()),
         credits: v.number(),
       }),
@@ -54,6 +57,8 @@ export const route = defineApiRoute({
         igdb_character_id: number | null;
         wikidata_qid: string | null;
         character_id: string | null;
+        movie_character_id: string | null;
+        tmdb_cast_id: number | null;
         languages: Set<string>;
         credits: number;
       }
@@ -78,6 +83,8 @@ export const route = defineApiRoute({
             igdb_character_id: null,
             wikidata_qid: null,
             character_id: null,
+            movie_character_id: null,
+            tmdb_cast_id: null,
             languages: new Set<string>(),
             credits: 0,
           };
@@ -119,6 +126,47 @@ export const route = defineApiRoute({
             igdb_character_id: character.igdb_character_id,
             wikidata_qid: character.wikidata_qid,
             character_id: character.character_id,
+            movie_character_id: null,
+            tmdb_cast_id: null,
+            languages: new Set<string>(),
+            credits: 0,
+          });
+        }
+        if (!data || data.length < PAGE) break;
+      }
+    }
+    if (key.contentType === "movie") {
+      // A movie's characters appear with their link. Credits only carry a name, so a role shares the
+      // entry of the credits with the same name (once); otherwise it stands alone without credits.
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await eqMediaRef(
+          supabase
+            .from("movie_characters")
+            .select(`id, name, tmdb_cast_id, wikidata_qid, character_id, ${MEDIA_FILTER_EMBED}`),
+          key.contentType,
+          key.contentId,
+        )
+          .order("id", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (error) throw error;
+        for (const role of data ?? []) {
+          const name = role.name.trim();
+          const group = groups.get(`|${name.toLowerCase()}`);
+          if (group && group.movie_character_id === null) {
+            group.movie_character_id = role.id;
+            group.tmdb_cast_id = role.tmdb_cast_id;
+            group.wikidata_qid = role.wikidata_qid;
+            group.character_id = role.character_id;
+            continue;
+          }
+          groups.set(role.id, {
+            name,
+            game_character_id: null,
+            igdb_character_id: null,
+            wikidata_qid: role.wikidata_qid,
+            character_id: role.character_id,
+            movie_character_id: role.id,
+            tmdb_cast_id: role.tmdb_cast_id,
             languages: new Set<string>(),
             credits: 0,
           });

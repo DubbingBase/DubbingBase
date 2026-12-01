@@ -29,6 +29,9 @@ const nullableArguments = {
   api_set_game_character_character: {
     p_character_id: "string",
   },
+  api_set_movie_character_character: {
+    p_character_id: "string",
+  },
   save_admin_credit_import: {
     p_character_name: "string",
     p_voice_actor_firstname: "string",
