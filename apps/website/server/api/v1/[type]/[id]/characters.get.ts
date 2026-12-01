@@ -25,13 +25,16 @@ export const route = defineApiRoute({
         igdb_character_id: v.nullable(v.number()),
         wikidata_qid: v.nullable(v.string()),
         /**
-         * The DubbingBase character this role belongs to across titles, if any (games and movies). Its page is
+         * The DubbingBase character this role belongs to across titles, if any (games, movies and shows). Its page is
          * `/characters/{id}` on the website.
          */
         character_id: v.nullable(v.string()),
         /** The movie character of this role and the TMDB cast entry it stands for (movies only). */
         movie_character_id: v.nullable(v.string()),
         tmdb_cast_id: v.nullable(v.number()),
+        /** The show character of this role and the TMDB credit it stands for (shows only). */
+        show_character_id: v.nullable(v.string()),
+        tmdb_credit_id: v.nullable(v.string()),
         languages: v.array(v.string()),
         credits: v.number(),
       }),
@@ -59,6 +62,8 @@ export const route = defineApiRoute({
         character_id: string | null;
         movie_character_id: string | null;
         tmdb_cast_id: number | null;
+        show_character_id: string | null;
+        tmdb_credit_id: string | null;
         languages: Set<string>;
         credits: number;
       }
@@ -86,6 +91,8 @@ export const route = defineApiRoute({
             character_id: null,
             movie_character_id: row.movie_character_id,
             tmdb_cast_id: null,
+            show_character_id: null,
+            tmdb_credit_id: null,
             languages: new Set<string>(),
             credits: 0,
           };
@@ -129,6 +136,8 @@ export const route = defineApiRoute({
             character_id: character.character_id,
             movie_character_id: null,
             tmdb_cast_id: null,
+            show_character_id: null,
+            tmdb_credit_id: null,
             languages: new Set<string>(),
             credits: 0,
           });
@@ -168,6 +177,48 @@ export const route = defineApiRoute({
             character_id: role.character_id,
             movie_character_id: role.id,
             tmdb_cast_id: role.tmdb_cast_id,
+            show_character_id: null,
+            tmdb_credit_id: null,
+            languages: new Set<string>(),
+            credits: 0,
+          });
+        }
+        if (!data || data.length < PAGE) break;
+      }
+    }
+    if (key.contentType === "tv") {
+      // A show's characters appear with their link, the same way a movie's do.
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await eqMediaRef(
+          supabase
+            .from("show_characters")
+            .select(`id, name, tmdb_credit_id, wikidata_qid, character_id, ${MEDIA_FILTER_EMBED}`),
+          key.contentType,
+          key.contentId,
+        )
+          .order("id", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (error) throw error;
+        for (const role of data ?? []) {
+          const name = role.name.trim();
+          const group = groups.get(`|${name.toLowerCase()}`);
+          if (group && group.show_character_id === null) {
+            group.show_character_id = role.id;
+            group.tmdb_credit_id = role.tmdb_credit_id;
+            group.wikidata_qid = role.wikidata_qid;
+            group.character_id = role.character_id;
+            continue;
+          }
+          groups.set(role.id, {
+            name,
+            game_character_id: null,
+            igdb_character_id: null,
+            wikidata_qid: role.wikidata_qid,
+            character_id: role.character_id,
+            movie_character_id: null,
+            tmdb_cast_id: null,
+            show_character_id: role.id,
+            tmdb_credit_id: role.tmdb_credit_id,
             languages: new Set<string>(),
             credits: 0,
           });

@@ -48,7 +48,7 @@ export interface TmdbCastEntry {
 }
 
 /** TMDB credits `character` often reads "Ratchet (voice)"; the role is the character, not the credit. */
-function characterName(value: string): string {
+export function characterName(value: string): string {
   return value.replace(/\s*\((?:voice|voix)\)\s*$/i, "").trim();
 }
 

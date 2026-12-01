@@ -12,14 +12,18 @@ import {
   linkMovieCharacter,
   MovieCharacterLink,
 } from "../../../../../../utils/api-v1/movie-characters";
+import {
+  linkShowCharacter,
+  ShowCharacterLink,
+} from "../../../../../../utils/api-v1/show-characters";
 import { mediaKey } from "../../../../../../utils/api-v1/media";
 import { positiveId } from "../../../../../../utils/api-v1/voice-actors";
 import { useSupabaseAdmin } from "../../../../../../utils/db/client";
 
 export const route = defineApiRoute({
-  summary: "Link a game or movie character to a DubbingBase character, or create one",
+  summary: "Link a game, movie or show character to a DubbingBase character, or create one",
   description:
-    "A DubbingBase character is one identity across titles; each title keeps its own game or movie characters, performers and credits. " +
+    "A DubbingBase character is one identity across titles; each title keeps its own game, movie or show characters, performers and credits. " +
     "Send `character_id` to link this character to an existing DubbingBase character, to move it to another, or `null` to unlink it. " +
     "Send `create_character` to create a DubbingBase character and link this character to it in one step (the name defaults to the role's); " +
     "it is refused when the character is already linked. A character is never created without a link. " +
@@ -29,13 +33,13 @@ export const route = defineApiRoute({
   scope: "characters:update",
   idempotent: true,
   params: v.object({
-    type: v.picklist(["games", "movies"]),
+    type: v.picklist(["games", "movies", "shows"]),
     id: positiveId,
     characterId: v.pipe(v.string(), v.uuid(), v.toLowerCase()),
   }),
   query: v.object({}),
   body: CharacterLinkBody,
-  response: v.union([GameCharacterLink, MovieCharacterLink]),
+  response: v.union([GameCharacterLink, MovieCharacterLink, ShowCharacterLink]),
   handler: async ({ event, auth, params, body, idempotencyKey }) => {
     if (idempotencyKey === null)
       throw new ApiError(500, "internal_error", "Internal server error.");
@@ -43,6 +47,18 @@ export const route = defineApiRoute({
     await requireMedia(event, key);
     const supabase = event.context.supabaseAdmin || useSupabaseAdmin(event);
 
+    if (params.type === "shows") {
+      const { data: showRole, error: showReadError } = await eqMediaRef(
+        supabase.from("show_characters").select(`id, updated_at, ${MEDIA_FILTER_EMBED}`),
+        key.contentType,
+        key.contentId,
+      )
+        .eq("id", params.characterId)
+        .maybeSingle();
+      if (showReadError) throw showReadError;
+      if (!showRole) throw new ApiError(404, "not_found", "Show character not found.");
+      return await linkShowCharacter(supabase, auth.userId, showRole, body, idempotencyKey);
+    }
     if (params.type === "movies") {
       const { data: movieRole, error: movieReadError } = await eqMediaRef(
         supabase.from("movie_characters").select(`id, updated_at, ${MEDIA_FILTER_EMBED}`),
