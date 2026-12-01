@@ -235,13 +235,13 @@
                           </div>
                           <span
                             v-if="credit.performance"
-                            class="theme-text-muted mt-1 block truncate text-xs"
+                            class="theme-text-muted mt-1 block break-words text-xs"
                           >
                             {{ credit.performance }}
                           </span>
                           <span
                             v-if="credit.note"
-                            class="theme-text-muted mt-1 block truncate text-xs"
+                            class="theme-text-muted mt-1 block break-words text-xs"
                           >
                             {{ credit.note }}
                           </span>

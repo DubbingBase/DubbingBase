@@ -11,6 +11,8 @@ const CREW_JOB_KEYS: Readonly<Record<number, string>> = {
   5: "crewJobs.mixing",
   6: "crewJobs.projectManager",
   7: "crewJobs.creativeSupervision",
+  // "Gestion de projet": renamed to "Chargé de projet" by the catalog migration when that job was missing.
+  8: "crewJobs.projectManager",
   9: "crewJobs.productionManager",
   10: "crewJobs.translation",
   11: "crewJobs.detection",

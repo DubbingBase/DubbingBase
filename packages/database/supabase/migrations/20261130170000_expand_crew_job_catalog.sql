@@ -18,6 +18,10 @@ BEGIN
   ELSIF v_keep_id IS NULL THEN
     UPDATE public.jobs SET name = 'Chargé de projet' WHERE id = v_drop_id;
   ELSE
+    -- Nothing may add a crew row for the dropped job between the repoint and the delete: deleting a job
+    -- cascades to its crew assignments, and a row inserted in between would be lost.
+    LOCK TABLE public.dubbing_project_crew IN SHARE ROW EXCLUSIVE MODE;
+
     -- The same person already holds the kept job on that project.
     DELETE FROM public.dubbing_project_crew AS duplicate
     USING public.dubbing_project_crew AS kept
