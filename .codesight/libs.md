@@ -48,6 +48,14 @@
   - interface MediaKey
   - type MediaSegment
   - _...7 more_
+- `apps/website/server/utils/api-v1/movie-characters.ts`
+  - function characterName: (value) => string
+  - function findTmdbCastEntry: (credits, castId) => TmdbCastEntry | null
+  - function derivedRequestId: (key, label) => Promise<string>
+  - function movieCharacterError: (error, rpc) => ApiError
+  - function linkMovieCharacter: (supabase, userId, role, body, idempotencyKey) => Promise<v.InferOutput<typeof MovieCharacterLink>>
+  - interface TmdbCastEntry
+  - _...5 more_
 - `apps/website/server/utils/api-v1/projects.ts`
   - function toProject: (row) => ProjectOutput
   - function getProject: (event, projectId) => Promise<ProjectOutput>
@@ -55,6 +63,14 @@
   - const Project
   - const ProjectSummary
   - const PROJECT_SELECT
+- `apps/website/server/utils/api-v1/show-characters.ts`
+  - function findTmdbCreditRole: (credits, creditId) => TmdbCreditRole | null
+  - function showCharacterError: (error, rpc) => ApiError
+  - function linkShowCharacter: (supabase, userId, role, body, idempotencyKey) => Promise<v.InferOutput<typeof ShowCharacterLink>>
+  - interface TmdbCreditRole
+  - const ShowCharacter
+  - const ShowCharacterWrite
+  - _...3 more_
 - `apps/website/server/utils/api-v1/spec.ts` — function buildOpenApiSpec: () => void
 - `apps/website/server/utils/api-v1/tokens.ts`
   - function hashApiToken: (token) => Promise<string>
@@ -120,9 +136,9 @@
   - function throwCharacterRpcError: (error, action) => never
   - function characterSearchFilters: (text, locale) => string[]
   - function findCharacters: (supabase, text, locale, limit) => Promise<CharacterSearchHit[]>
-  - function loadCharacterPage: (event, characterId, locale) => Promise<CharacterPage | null>
-  - interface CharacterSearchHit
-  - _...4 more_
+  - function tvdbCharacterUrl: (id) => string | null
+  - function tmdbLanguage: (locale) => string | undefined
+  - _...8 more_
 - `apps/website/server/utils/contribution/task-submission-validation.ts`
   - function isTaskClaimId: (value) => value is string
   - function authorizeTaskContribution: (input) => void
@@ -319,7 +335,11 @@
   - function useApiTokens: () => void
   - interface CreatedApiToken
   - interface CreateApiTokenInput
-- `apps/website/src/composables/useCharacterIdentity.ts` — function useCharacterIdentity: () => void, interface CharacterSearchResult
+- `apps/website/src/composables/useCastCrewTabs.ts` — function useCastCrewTabs: (crew) => void, type CastCrewTab
+- `apps/website/src/composables/useCharacterIdentity.ts`
+  - function useCharacterIdentity: () => void
+  - interface CharacterSearchResult
+  - type RoleKind
 - `apps/website/src/composables/useCharacterImageViewport.ts` — function useCharacterImageViewport: (requests) => void
 - `apps/website/src/composables/useCharacterImages.ts`
   - function resetSharedCharacterImages: () => void
@@ -335,6 +355,7 @@
   - type ContributionCategory
   - type ClaimedCategory
   - type ContributionClaim
+- `apps/website/src/composables/useCrewJobLabel.ts` — function useCrewJobLabel: () => void
 - `apps/website/src/composables/useCrewRefs.ts` — function useCrewRefs
 - `apps/website/src/composables/useDisplayLanguage.ts` — function useDisplayLanguage
 - `apps/website/src/composables/useDubbingLanguageLabel.ts` — function useDubbingLanguageLabel: () => void
@@ -372,7 +393,9 @@
   - function isMetadataValidationError: (error) => boolean
   - function useMetadataCreation: () => void
   - type VoiceActorCreationPayload
+- `apps/website/src/composables/useMovieCharacterRoles.ts` — function useMovieCharacterRoles: () => void
 - `apps/website/src/composables/useReports.ts` — function useReports
+- `apps/website/src/composables/useShowCharacterRoles.ts` — function useShowCharacterRoles: () => void
 - `apps/website/src/composables/useShowPageData.ts` — function useShowPageData: (showId, locale) => void
 - `apps/website/src/composables/useSimpleCastWorkspace.ts` — function useSimpleCastWorkspace
 - `apps/website/src/composables/useSupabasePreconnect.ts` — function useSupabasePreconnect: () => void
@@ -401,7 +424,7 @@
   - function createStableRequestIdFactory: (randomUUID) => void
   - function createDubbingProjectSaveClient: (transport, randomUUID) => void
   - function isDubbingProjectSaveConflict: (error) => boolean
-  - _...11 more_
+  - _...13 more_
 - `apps/website/src/utils/duplicate-work.ts`
   - function duplicateWorkDraftHasChanges: (initial, current) => boolean
   - function canPrefetchDuplicateWorkPage: (requestSucceeded, currentIndex, groupCount, nextCursor) => boolean
@@ -429,6 +452,11 @@
   - function matchCastWorks: (actors, works) => CastWorkMatchResult<Actor, Work>
   - interface CastActorReference
   - _...6 more_
+- `apps/website/src/utils/movie-character-plan.ts`
+  - function planMovieRoles: (rows, castIds, number>, existing, draftIdFor) => void
+  - interface MovieRoleOption
+  - interface MovieRolePlanRow
+  - interface MovieRolePlan
 - `apps/website/src/utils/route-param.ts` — function firstRouteParam: (value) => string | undefined
 - `apps/website/src/utils/search-routes.ts` — function getSearchResultRoute: (result, "id" | "media_type">) => string, type SearchFilter
 - `apps/website/src/utils/season-data.ts`
@@ -444,6 +472,12 @@
   - function shareUrl: (title, url, {...}, writeText }) => Promise<ShareOutcome>
   - type ShareDub
   - type ShareOutcome
+- `apps/website/src/utils/show-character-plan.ts`
+  - function planShowRoles: (rows, rolesByPerson, readonly TmdbShowRole[]>, existing, draftIdFor) => void
+  - interface ShowRoleOption
+  - interface TmdbShowRole
+  - interface ShowRolePlanRow
+  - interface ShowRolePlan
 - `apps/website/src/utils/tmdb-project-editor.ts`
   - function tmdbEditorApiPath
   - function extractCastRoles

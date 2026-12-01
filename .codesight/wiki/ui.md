@@ -2,12 +2,12 @@
 
 > **Navigation aid.** Component inventory and prop signatures extracted via AST. Read the source files before adding props or modifying component logic.
 
-**150 components** (vue)
+**153 components** (vue)
 
 ## Client Components
 
 - **app** — `apps/website/src/app.vue`
-- **AppChip** — props: tone, size, dashed, uppercase — `apps/website/src/components/AppChip.vue`
+- **AppChip** — props: tone, size, dashed, uppercase, to, href — `apps/website/src/components/AppChip.vue`
 - **AppFilterChip** — props: selected, to, dashed, size — `apps/website/src/components/AppFilterChip.vue`
 - **CharacterPhoto** — props: image — `apps/website/src/components/CharacterPhoto.vue`
 - **CreditStatusBadge** — props: status — `apps/website/src/components/CreditStatusBadge.vue`
@@ -65,7 +65,8 @@
 - **ShowProjectEditor** — `apps/website/src/components/admin/editors/ShowProjectEditor.vue`
 - **TmdbProjectEditor** — props: kind — `apps/website/src/components/admin/editors/TmdbProjectEditor.vue`
 - **ToyProjectEditor** — `apps/website/src/components/admin/editors/ToyProjectEditor.vue`
-- **CharacterLinkPanel** — props: roleId, roleName, updatedAt, globalCharacter — `apps/website/src/components/character/CharacterLinkPanel.vue`
+- **CharacterLinkPanel** — props: roleKind, roleId, roleName, updatedAt, globalCharacter — `apps/website/src/components/character/CharacterLinkPanel.vue`
+- **CharacterRoleLinks** — props: kind, role, id, igdbUrl, tvdbUrl, wikidataQid — `apps/website/src/components/character/CharacterRoleLinks.vue`
 - **MediaDetailsLayout** — props: shareDub, title, backdropUrl, posterUrl, loading — `apps/website/src/components/layout/MediaDetailsLayout.vue`
 - **PersonDetailsLayout** — props: name, profileUrl, backdropUrl, loading — `apps/website/src/components/layout/PersonDetailsLayout.vue`
 - **DetailsActionBar** — `apps/website/src/components/layout/details/DetailsActionBar.vue`
@@ -73,6 +74,7 @@
 - **DetailsBackLink** — props: to — `apps/website/src/components/layout/details/DetailsBackLink.vue`
 - **DetailsCastHeader** — props: title, subtitle, searchable, placeholder — `apps/website/src/components/layout/details/DetailsCastHeader.vue`
 - **DetailsCrewCard** — props: title, crew — `apps/website/src/components/layout/details/DetailsCrewCard.vue`
+- **DetailsCrewList** — props: crew — `apps/website/src/components/layout/details/DetailsCrewList.vue`
 - **DetailsDubTabs** — props: projects, activeId, languageLabel, count, original — `apps/website/src/components/layout/details/DetailsDubTabs.vue`
 - **DetailsEditLink** — props: to — `apps/website/src/components/layout/details/DetailsEditLink.vue`
 - **DetailsEmptyState** — `apps/website/src/components/layout/details/DetailsEmptyState.vue`
@@ -81,6 +83,7 @@
 - **DetailsMetaChip** — props: variant, label, href — `apps/website/src/components/layout/details/DetailsMetaChip.vue`
 - **DetailsPage** — `apps/website/src/components/layout/details/DetailsPage.vue`
 - **DetailsReportButton** — `apps/website/src/components/layout/details/DetailsReportButton.vue`
+- **DetailsSectionTabs** — props: modelValue, tabs — `apps/website/src/components/layout/details/DetailsSectionTabs.vue`
 - **DetailsShareButton** — props: title, dub, keepQuery — `apps/website/src/components/layout/details/DetailsShareButton.vue`
 - **DetailsStudioLink** — props: studio — `apps/website/src/components/layout/details/DetailsStudioLink.vue`
 - **DetailsSynopsis** — props: text — `apps/website/src/components/layout/details/DetailsSynopsis.vue`

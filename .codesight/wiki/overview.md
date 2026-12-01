@@ -8,7 +8,7 @@
 
 ## Scale
 
-98 API routes · 31 database models · 150 UI components · 153 library files · 15 middleware layers · 52 environment variables
+103 API routes · 33 database models · 153 UI components · 161 library files · 15 middleware layers · 52 environment variables
 
 ## Subsystems
 
@@ -24,8 +24,8 @@
 - **[Admin](./admin.md)** — 5 routes — touches: auth, queue, cache
 - **[Career-grid.get](./career-grid.get.md)** — 1 routes
 - **[Character-portraits.get](./character-portraits.get.md)** — 1 routes — touches: cache
-- **[Character.post](./character.post.md)** — 1 routes — touches: auth
-- **[Character.put](./character.put.md)** — 2 routes — touches: auth
+- **[Character.post](./character.post.md)** — 3 routes — touches: auth
+- **[Character.put](./character.put.md)** — 5 routes — touches: auth
 - **[Characters.get](./characters.get.md)** — 2 routes
 - **[Characters.post](./characters.post.md)** — 1 routes — touches: auth
 - **[Count-voice-actor-works.post](./count-voice-actor-works.post.md)** — 1 routes
@@ -79,22 +79,22 @@
 - **[Upload-profile-picture.post](./upload-profile-picture.post.md)** — 1 routes — touches: auth, cache, upload
 - **[Voice-actors.get](./voice-actors.get.md)** — 1 routes
 
-**Database:** unknown, 31 models — see [database.md](./database.md)
+**Database:** unknown, 33 models — see [database.md](./database.md)
 
-**UI:** 150 components (vue) — see [ui.md](./ui.md)
+**UI:** 153 components (vue) — see [ui.md](./ui.md)
 
-**Libraries:** 153 files — see [libraries.md](./libraries.md)
+**Libraries:** 161 files — see [libraries.md](./libraries.md)
 
 ## High-Impact Files
 
 Changes to these files have the widest blast radius across the codebase:
 
-- `apps/website/server/utils/db/client.ts` — imported by **81** files
-- `apps/website/server/utils/auth-handlers.ts` — imported by **32** files
-- `apps/website/server/utils/index.ts` — imported by **30** files
-- `apps/website/server/utils/api-v1/define.ts` — imported by **24** files
+- `apps/website/server/utils/db/client.ts` — imported by **89** files
+- `apps/website/server/utils/auth-handlers.ts` — imported by **36** files
+- `apps/website/server/utils/index.ts` — imported by **33** files
+- `apps/website/server/utils/api-v1/define.ts` — imported by **25** files
+- `apps/website/server/utils/api-v1/errors.ts` — imported by **21** files
 - `apps/website/server/utils/cache/index.ts` — imported by **20** files
-- `apps/website/server/utils/api-v1/errors.ts` — imported by **18** files
 
 ## Required Environment Variables
 
@@ -113,4 +113,4 @@ Changes to these files have the widest blast radius across the codebase:
 - _...23 more_
 
 ---
-_Back to [index.md](./index.md) · Generated 2026-11-30_
+_Back to [index.md](./index.md) · Generated 2026-12-01_

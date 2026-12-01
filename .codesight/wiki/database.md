@@ -2,7 +2,7 @@
 
 > **Navigation aid.** Schema shapes and field types extracted via AST. Read the actual schema source files before writing migrations or query logic.
 
-**unknown** — 31 models
+**unknown** — 33 models
 
 ### voice_actors
 
@@ -317,11 +317,35 @@ pk: `id` (uuid)
 - `created_by`: uuid _(required)_
 - `updated_by`: uuid _(required)_
 
+### movie_characters
+
+pk: `id` (uuid) · fk: media_id, character_id
+
+- `id`: uuid _(pk)_
+- `media_id`: bigint _(required, fk)_
+- `name`: text _(required)_
+- `wikidata_qid`: text check (wikidata_qid is
+- `character_id`: uuid _(fk)_
+- `created_by`: uuid _(required)_
+- `updated_by`: uuid _(required)_
+
+### show_characters
+
+pk: `id` (uuid) · fk: media_id, character_id
+
+- `id`: uuid _(pk)_
+- `media_id`: bigint _(required, fk)_
+- `name`: text _(required)_
+- `wikidata_qid`: text check (wikidata_qid is
+- `character_id`: uuid _(fk)_
+- `created_by`: uuid _(required)_
+- `updated_by`: uuid _(required)_
+
 ## Schema Source Files
 
 Read and edit these files when adding columns, creating migrations, or changing relations:
 
-- `apps/website/server/utils/db/client.ts` — imported by **81** files
+- `apps/website/server/utils/db/client.ts` — imported by **89** files
 - `apps/website/server/utils/db/queries.ts` — imported by **10** files
 
 ---

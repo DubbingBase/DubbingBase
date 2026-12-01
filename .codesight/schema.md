@@ -219,3 +219,21 @@
 - name: text (required)
 - created_by: uuid (required)
 - updated_by: uuid (required)
+
+### movie_characters
+- id: uuid (pk)
+- media_id: bigint (required, fk)
+- name: text (required)
+- wikidata_qid: text check (wikidata_qid is
+- character_id: uuid (fk)
+- created_by: uuid (required)
+- updated_by: uuid (required)
+
+### show_characters
+- id: uuid (pk)
+- media_id: bigint (required, fk)
+- name: text (required)
+- wikidata_qid: text check (wikidata_qid is
+- character_id: uuid (fk)
+- created_by: uuid (required)
+- updated_by: uuid (required)

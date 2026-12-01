@@ -1,7 +1,7 @@
 # Test Coverage
 
-> **46%** of routes and models are covered by tests
-> 193 test files found
+> **45%** of routes and models are covered by tests
+> 212 test files found
 
 ## Covered Routes
 
@@ -67,3 +67,5 @@
 - api_tokens
 - media
 - characters
+- movie_characters
+- show_characters

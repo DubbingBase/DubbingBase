@@ -44,6 +44,8 @@
 - `POST` `/api/media-queue` [auth, queue] ✓
 - `POST` `/api/merge_voice_actor_duplicates` [auth]
 - `GET` `/api/movie/:id` params(id)
+- `POST` `/api/movie-characters/:id/character` params(id) [auth]
+- `PUT` `/api/movie-characters/:id/character` params(id) [auth]
 - `GET` `/api/podcast/:id` params(id)
 - `POST` `/api/prepare-trending-media` [auth, queue]
 - `POST` `/api/prepare_game` [auth] ✓
@@ -59,6 +61,8 @@
 - `GET` `/api/search-voice-actors`
 - `GET` `/api/season/index`
 - `GET` `/api/show/:id` params(id)
+- `POST` `/api/show-characters/:id/character` params(id) [auth]
+- `PUT` `/api/show-characters/:id/character` params(id) [auth]
 - `POST` `/api/submit-task` [auth, db, upload] ✓
 - `POST` `/api/submit-user-report` [auth, db] ✓
 - `DELETE` `/api/tokens/:id` params(id) [auth, db, cache]
@@ -75,6 +79,7 @@
 - `POST` `/api/update-voice-actor` [auth, cache, upload] ✓
 - `POST` `/api/update_user_role` [auth]
 - `POST` `/api/upload-profile-picture` [auth, cache, upload] ✓
+- `PUT` `/api/v1/:type/:id/cast/:castId/character` params(type, id, castId) [auth]
 - `PUT` `/api/v1/:type/:id/characters/:characterId/character` params(type, id, characterId) [auth]
 - `GET` `/api/v1/:type/:id/credits/:workId` params(type, id, workId)
 - `PATCH` `/api/v1/:type/:id/credits/:workId` params(type, id, workId) [auth]
