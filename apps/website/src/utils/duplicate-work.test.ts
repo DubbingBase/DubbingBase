@@ -19,7 +19,6 @@ const work = (id: number, overrides: Partial<DuplicateWorkEntry> = {}): Duplicat
   status: null,
   reviewed_status: null,
   note: null,
-  highlight: null,
   created_at: null,
   created_by: null,
   updated_at: "2026-09-01T00:00:00Z",
@@ -38,13 +37,12 @@ describe("duplicate work comparison", () => {
       status: null,
       reviewed_status: null,
       note: null,
-      highlight: false,
       character_name: null,
     };
 
     expect(duplicateWorkDraftHasChanges(original, { ...original })).toBe(false);
     expect(duplicateWorkDraftHasChanges(original, { ...original, note: "edited" })).toBe(true);
-    expect(duplicateWorkDraftHasChanges(original, { ...original, highlight: null })).toBe(true);
+    expect(duplicateWorkDraftHasChanges(original, { ...original, status: "validated" })).toBe(true);
   });
 
   it("prefetches only after successful requests near the end of the list", () => {
@@ -63,14 +61,13 @@ describe("duplicate work comparison", () => {
     ).toEqual([3, 2, 1]);
   });
 
-  it("fills empty values by source strength and keeps false as a real value", () => {
+  it("fills empty values by source strength and keeps the canonical record's own values", () => {
     const canonical = work(8, {
       reviewed_status: "accepted",
-      highlight: false,
     });
     const donor = work(9, {
       status: "validated",
-      highlight: true,
+      reviewed_status: "rejected",
       performance: "dialogues",
       note: "from credits page",
     });
@@ -78,12 +75,12 @@ describe("duplicate work comparison", () => {
     const result = prefillDuplicateWork(canonical, [canonical, donor]);
 
     expect(result.values).toMatchObject({
-      highlight: false,
+      reviewed_status: "accepted",
       status: "validated",
       performance: "dialogues",
       note: "from credits page",
     });
     expect(result.provenance.performance).toBe(9);
-    expect(result.provenance.highlight).toBe(8);
+    expect(result.provenance.reviewed_status).toBe(8);
   });
 });

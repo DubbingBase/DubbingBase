@@ -8,7 +8,6 @@ const editableValuesSchema = z
     status: z.string().nullable(),
     reviewed_status: z.enum(["waiting", "accepted", "rejected"]).nullable(),
     note: z.string().nullable(),
-    highlight: z.boolean().nullable(),
     character_name: z.string().nullable(),
   })
   .strict();

@@ -96,7 +96,6 @@ function creditRow(position: number | null, gameCharacterId: string | null = PET
     show_character_id: null,
     performance: "dialogues",
     note: null,
-    highlight: true,
     reviewed_status: "accepted",
     updated_at: UPDATED_AT,
     voice_actors: voiceActor,
@@ -115,7 +114,6 @@ function syncWork(gameCharacterId: string | null = PETER) {
     character_name: "Peter Parker",
     actor_id: null,
     game_character_id: gameCharacterId,
-    highlight: true,
     performance: "dialogues",
     updated_at: UPDATED_AT,
   };
@@ -132,7 +130,6 @@ function written(position: number | null, version: number, order: string[], crea
           performance: "dialogues",
           updated_at: UPDATED_AT,
           note: null,
-          highlight: true,
           reviewed_status: "accepted",
           character_name: "Peter Parker",
           actor_id: null,
@@ -423,7 +420,7 @@ describe("POST /credits/sync cast_rank", () => {
     routeMocks.rpc.mockResolvedValue(written(1, 4, [PETER, MAY, MARTIN]));
 
     const response = await request(`/games/${GAME}/credits/sync`, "POST", {
-      credits: [{ ...item, highlight: true, cast_rank: 1 }],
+      credits: [{ ...item, cast_rank: 1 }],
       cast_order_version: 3,
     });
 

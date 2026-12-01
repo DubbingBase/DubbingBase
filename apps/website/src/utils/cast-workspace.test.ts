@@ -17,7 +17,6 @@ const row = (key: string, overrides: Partial<CastWorkspaceRow> = {}): CastWorksp
   voiceActorImage: null,
   assigned: false,
   performance: "dialogues",
-  highlight: false,
   ...overrides,
 });
 

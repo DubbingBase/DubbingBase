@@ -28,7 +28,6 @@ export const useSimpleCastWorkspace = (
       voiceActorImage: lookups.voiceActorImage(row.voice_actor_id),
       assigned: row.voice_actor_id !== null,
       performance: row.performance,
-      highlight: false,
     })),
   );
   const addRow = () => {

@@ -465,7 +465,7 @@ describe("GET /api/detail-collections", () => {
     ]);
   });
 
-  it("orders game cast by highlight, then voiced, then alphabetically", () => {
+  it("orders an unranked game cast by voiced, then alphabetically", () => {
     const voiceActor = { id: 5, firstname: "A", lastname: "B" };
     const cards = formatGameDetailCastCards(
       [
@@ -477,13 +477,13 @@ describe("GET /api/detail-collections", () => {
       {
         works: [
           { id: 1, actor_id: 3, voice_actor: voiceActor },
-          { id: 2, actor_id: 4, voice_actor: voiceActor, highlight: true },
+          { id: 2, actor_id: 4, voice_actor: voiceActor },
           { id: 3, actor_id: 99, character_name: "Zed", voice_actor: voiceActor },
         ],
       },
     );
 
-    expect(cards.map(({ name }) => name)).toEqual(["Dan", "Cara", "Zed", "Alice", "Bob"]);
+    expect(cards.map(({ name }) => name)).toEqual(["Cara", "Dan", "Zed", "Alice", "Bob"]);
   });
 
   it("prefers the credit's character name over the linked IGDB name, keeping the IGDB image", () => {
@@ -567,14 +567,14 @@ describe("GET /api/detail-collections", () => {
         { id: 1, name: "Aunt May" },
         { id: 2, name: "Martin Li" },
         { id: null, name: "Peter Parker", game_character_id: peter, cast_rank: 1 },
-        // Ranked without a credit in this language, and not highlighted.
+        // Ranked without a credit in this language.
         { id: null, name: "Miles Morales", game_character_id: "m", cast_rank: 2 },
       ],
       {
         works: [
-          { id: 1, actor_id: 1, voice_actor: voiceActor, highlight: true },
-          { id: 2, actor_id: 2, voice_actor: voiceActor, highlight: true },
-          { id: 3, game_character_id: peter, voice_actor: voiceActor, highlight: true },
+          { id: 1, actor_id: 1, voice_actor: voiceActor },
+          { id: 2, actor_id: 2, voice_actor: voiceActor },
+          { id: 3, game_character_id: peter, voice_actor: voiceActor },
           // A credit without a catalog character is never ranked.
           { id: 4, character_name: "Yuri", game_character_id: null, voice_actor: voiceActor },
         ],

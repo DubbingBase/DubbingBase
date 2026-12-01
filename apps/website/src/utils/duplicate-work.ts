@@ -5,7 +5,6 @@ export const editableWorkFields = [
   "status",
   "reviewed_status",
   "note",
-  "highlight",
   "character_name",
 ] as const;
 
@@ -116,7 +115,6 @@ export function prefillDuplicateWork(
     status: canonical.status,
     reviewed_status: canonical.reviewed_status,
     note: canonical.note,
-    highlight: canonical.highlight,
     character_name: canonical.character_name,
   };
   const provenance: Record<EditableWorkField, number> = {
@@ -124,7 +122,6 @@ export function prefillDuplicateWork(
     status: canonical.id,
     reviewed_status: canonical.id,
     note: canonical.id,
-    highlight: canonical.id,
     character_name: canonical.id,
   };
 
@@ -144,9 +141,6 @@ export function prefillDuplicateWork(
           break;
         case "note":
           values.note = source.note;
-          break;
-        case "highlight":
-          values.highlight = source.highlight;
           break;
         case "character_name":
           values.character_name = source.character_name;

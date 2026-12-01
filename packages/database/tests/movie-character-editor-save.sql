@@ -101,7 +101,7 @@ BEGIN
         jsonb_build_object('id', work.id, 'expected_updated_at', work.updated_at,
           'expected', jsonb_build_object('actor_id', work.actor_id, 'character_name', work.character_name,
             'voice_actor_id', work.voice_actor_id, 'performance', work.performance, 'note', work.note,
-            'highlight', work.highlight, 'status', work.status),
+            'status', work.status),
           'note', 'edited'),
         jsonb_build_object('movie_character_id', '30000000-0000-4000-8000-000000563801', 'character_name', 'Draft Role',
           'voice_actor_id', 563801102))
@@ -123,7 +123,7 @@ BEGIN
     jsonb_build_array(jsonb_build_object('id', v_work.id, 'expected_updated_at', v_work.updated_at,
       'expected', jsonb_build_object('actor_id', v_work.actor_id, 'character_name', v_work.character_name,
         'voice_actor_id', v_work.voice_actor_id, 'performance', v_work.performance, 'note', v_work.note,
-        'highlight', v_work.highlight, 'status', v_work.status),
+        'status', v_work.status),
       'note', 'saved without roles')));
   IF (SELECT movie_character_id FROM public.work WHERE id = v_work.id) IS DISTINCT FROM v_role THEN
     RAISE EXCEPTION 'An editor that does not send roles removed the role';
@@ -138,7 +138,7 @@ BEGIN
       jsonb_build_array(jsonb_build_object('id', v_work.id, 'expected_updated_at', v_work.updated_at,
         'expected', jsonb_build_object('actor_id', v_work.actor_id, 'character_name', v_work.character_name,
           'voice_actor_id', v_work.voice_actor_id, 'performance', v_work.performance, 'note', v_work.note,
-          'highlight', v_work.highlight, 'status', v_work.status, 'movie_character_id', NULL),
+          'status', v_work.status, 'movie_character_id', NULL),
         'note', 'stale')));
     RAISE EXCEPTION 'A stale role was not detected';
   EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL;
@@ -149,7 +149,7 @@ BEGIN
     jsonb_build_array(jsonb_build_object('id', v_work.id, 'expected_updated_at', v_work.updated_at,
       'expected', jsonb_build_object('actor_id', v_work.actor_id, 'character_name', v_work.character_name,
         'voice_actor_id', v_work.voice_actor_id, 'performance', v_work.performance, 'note', v_work.note,
-        'highlight', v_work.highlight, 'status', v_work.status, 'movie_character_id', v_role),
+        'status', v_work.status, 'movie_character_id', v_role),
       'movie_character_id', NULL)));
   IF (SELECT movie_character_id FROM public.work WHERE id = v_work.id) IS NOT NULL THEN
     RAISE EXCEPTION 'The role was not cleared';

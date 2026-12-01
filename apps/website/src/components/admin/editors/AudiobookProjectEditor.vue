@@ -389,7 +389,6 @@ onMounted(async () => {
                 voice_actor_id: w.voice_actor_id,
                 performance: w.performance,
                 note: w.note,
-                highlight: w.highlight,
                 status: w.status,
               },
             };

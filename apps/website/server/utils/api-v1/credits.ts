@@ -31,7 +31,6 @@ export const Credit = v.object({
   show_character_id: v.nullable(v.string()),
   performance: v.nullable(performanceSchema),
   note: v.nullable(v.string()),
-  highlight: v.nullable(v.boolean()),
   /**
    * Games only: position of the credit's game character in the game's cast order (1 = first),
    * shared by every language. Null when unranked; unranked characters follow the ranked ones.
@@ -44,7 +43,7 @@ export const Credit = v.object({
 
 export type CreditOutput = v.InferOutput<typeof Credit>;
 
-export const CREDIT_SELECT = `id, dubbing_project_id, character_name, actor_id, game_character_id, movie_character_id, show_character_id, performance, note, highlight, reviewed_status, updated_at, voice_actors(id, firstname, lastname), game_character:game_characters(cast_order:game_cast_order_entries(position)), dubbing_projects(language, ${MEDIA_EMBED})`;
+export const CREDIT_SELECT = `id, dubbing_project_id, character_name, actor_id, game_character_id, movie_character_id, show_character_id, performance, note, reviewed_status, updated_at, voice_actors(id, firstname, lastname), game_character:game_characters(cast_order:game_cast_order_entries(position)), dubbing_projects(language, ${MEDIA_EMBED})`;
 
 const CreditRow = v.object({
   id: v.number(),
@@ -55,7 +54,6 @@ const CreditRow = v.object({
   show_character_id: v.nullable(v.string()),
   performance: v.nullable(v.string()),
   note: v.nullable(v.string()),
-  highlight: v.nullable(v.boolean()),
   reviewed_status: v.nullable(v.string()),
   updated_at: v.string(),
   voice_actors: v.nullable(
@@ -95,7 +93,6 @@ export function toCredit(
     show_character_id: row.show_character_id,
     performance: known.success ? known.output : null,
     note: row.note,
-    highlight: row.highlight,
     cast_rank: creditCastRank(row),
     reviewed_status: row.reviewed_status,
     updated_at: row.updated_at,

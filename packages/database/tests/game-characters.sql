@@ -226,15 +226,13 @@ BEGIN
           'voice_actor_id', 563691101,
           'performance', 'dialogues',
           'note', NULL,
-          'highlight', FALSE,
           'status', 'validated'
         ),
         'game_character_id', v_character_id,
         'character_name', 'Same Name',
         'voice_actor_id', 563691101,
         'performance', 'dialogues',
-        'note', NULL,
-        'highlight', FALSE
+        'note', NULL
       ),
       jsonb_build_object(
         'game_character_id', v_homonym_id,

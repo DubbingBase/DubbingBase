@@ -63,8 +63,8 @@ export function buildOpenApiSpec() {
           "Then reference it as `game_character_id` on credits. Characters that share an actor, such as Taylor and Tanya, are separate characters. " +
           "Reuse existing character names exactly: a credit is identified by media, language, voice actor, cast id and character name.\n" +
           "3. Sync with `POST /{type}/{id}/credits/sync` (up to 50 credits). A credit is identified by language, voice actor, cast id and character name. " +
-          "Each item comes back `create` (missing, added), `update` (it exists but `performance`, `highlight` or `cast_rank` differs, so `changes` lists `from`/`to` and it is changed) or `unchanged`. " +
-          "Omit `performance`, `highlight` or `cast_rank` to leave an existing credit's value alone; a new credit gets `dialogues`, `false` and no rank. " +
+          "Each item comes back `create` (missing, added), `update` (it exists but `performance` or `cast_rank` differs, so `changes` lists `from`/`to` and it is changed) or `unchanged`. " +
+          "Omit `performance` or `cast_rank` to leave an existing credit's value alone; a new credit gets `dialogues` and no rank. " +
           "Credits you do not list are never touched. The call is idempotent: sending the same body again returns `unchanged` for everything.\n" +
           "4. Add `?dry_run=true` to preview the same result without writing; a `create` item carries `would_create` and an `update` item its `changes`, including a `cast_rank` change. " +
           "When items carry `cast_rank`, the response's `cast_order` shows the game's whole order before and after, including characters that shift; send the dry run's `cast_order.version` back as `cast_order_version` and the real sync is refused with 412 if the order changed in between. " +
@@ -72,8 +72,7 @@ export function buildOpenApiSpec() {
           "If you leave `game_character_id` out and one credit with that name, voice actor and cast id is already linked to a game character, it is matched to that credit and `linked_game_character_id` returns the character; several such credits give 409 `ambiguous_credit`. " +
           "If you send `game_character_id` and the voice actor already has a credit with that role name that is not linked to a game character, the item is refused with 409 `unlinked_credit_exists` naming that credit; link it with PATCH and `game_character_id` (plus `actor_id: null` if it has a cast id, since a credit holds one or the other) so it keeps its id, history and review state. " +
           "The token needs both `credits:create` and `credits:update`.\n" +
-          "5. Fix a single credit with `PATCH /{type}/{id}/credits/{workId}`: `performance`, `character_name`, `actor_id`, `game_character_id`, `highlight` and `cast_rank` (send only what changes). " +
-          "`highlight: true` marks a main character. " +
+          "5. Fix a single credit with `PATCH /{type}/{id}/credits/{workId}`: `performance`, `character_name`, `actor_id`, `game_character_id` and `cast_rank` (send only what changes). " +
           "`cast_rank` (games only) moves the credit's game character to that position of the game's cast order and shifts the others; null takes it out. " +
           "The credit must have a `game_character_id` (409 `unlinked_credit` otherwise), and the rank can be at most one past the end of the order (422). " +
           "Ranks shown on credits are the order's positions, so they are never tied or skipped. " +
@@ -82,7 +81,7 @@ export function buildOpenApiSpec() {
           "A sync item for a voice actor who already has a nameless credit with the same cast id is refused with 409 `nameless_credit_exists` naming that credit, so complete it with PATCH. " +
           "The API cannot delete credits; leave that to the website.\n" +
           "6. A game's cast order is one list shared by every language: `GET /games/{id}/cast-order` returns its ranked characters at positions 1..n with an `ETag`, and `PUT /games/{id}/cast-order` replaces the whole list (`If-Match` required; 412 if it changed). " +
-          "The game page lists ranked characters first, then the others: highlighted, then voiced, then alphabetical. Any character can be ranked, highlighted or not; new IGDB or DubbingBase characters stay unranked until placed, and existing positions never move on their own.",
+          "The game page lists ranked characters first (the cast order says who the main characters are), then the others: voiced, then alphabetical. Any character can be ranked; new IGDB or DubbingBase characters stay unranked until placed, and existing positions never move on their own.",
         "## Rules",
         "Writes behave as if the token's owner made them. Credits carry a `reviewed_status`: `waiting` (added by someone " +
           "who is not trusted for that voice actor, pending an editor's verification), `accepted` (verified) or `rejected`. " +
