@@ -89,16 +89,21 @@
 <script setup lang="ts">
 import { refDebounced } from "@vueuse/core";
 import { useCharacterIdentity } from "~/composables/useCharacterIdentity";
-import type { CharacterSearchResult } from "~/composables/useCharacterIdentity";
+import type { CharacterSearchResult, RoleKind } from "~/composables/useCharacterIdentity";
 import { useClientUser } from "~/composables/useClientUser";
 import { getDubbingProjectSaveErrorMessage } from "~/utils/dubbing-project-save";
 
-const props = defineProps<{
-  roleId: string;
-  roleName: string;
-  updatedAt: string;
-  globalCharacter: { id: string; name: string } | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    /** Which medium's role table the role comes from. */
+    roleKind?: RoleKind;
+    roleId: string;
+    roleName: string;
+    updatedAt: string;
+    globalCharacter: { id: string; name: string } | null;
+  }>(),
+  { roleKind: "game" },
+);
 const emit = defineEmits<{ changed: [] }>();
 
 const { isAdmin } = useClientUser();
@@ -161,7 +166,7 @@ async function run(action: () => Promise<unknown>) {
 }
 
 const role = () => ({ id: props.roleId, updatedAt: props.updatedAt });
-const link = (characterId: string) => run(() => linkRole(role(), characterId));
-const unlink = () => run(() => linkRole(role(), null));
-const createAndLink = () => run(() => createCharacterForRole(role(), null));
+const link = (characterId: string) => run(() => linkRole(role(), characterId, props.roleKind));
+const unlink = () => run(() => linkRole(role(), null, props.roleKind));
+const createAndLink = () => run(() => createCharacterForRole(role(), null, props.roleKind));
 </script>

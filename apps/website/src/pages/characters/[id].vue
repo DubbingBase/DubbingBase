@@ -110,13 +110,13 @@
               >
                 <div class="flex gap-4 p-4 sm:gap-5 sm:p-5">
                   <NuxtLink
-                    :to="localePath(`/game/${appearance.contentId}`)"
+                    :to="appearancePath(appearance)"
                     class="theme-surface-muted theme-border-subtle theme-border relative block h-28 w-20 shrink-0 overflow-hidden rounded-lg border shadow-md sm:h-36 sm:w-28"
                     :aria-label="appearance.title ?? undefined"
                   >
                     <NuxtImg
-                      v-if="appearance.game?.cover"
-                      :src="gameCover(appearance.game.cover) ?? undefined"
+                      v-if="appearanceCover(appearance)"
+                      :src="appearanceCover(appearance) ?? undefined"
                       :alt="appearance.title ?? ''"
                       class="h-full w-full object-cover"
                       format="webp"
@@ -133,17 +133,22 @@
                   </NuxtLink>
                   <div class="min-w-0 flex-1">
                     <NuxtLink
-                      :to="localePath(`/game/${appearance.contentId}`)"
+                      :to="appearancePath(appearance)"
                       class="theme-text theme-hover-primary-text block break-words text-lg font-bold transition-colors sm:text-xl"
                     >
                       {{
                         appearance.title ??
-                        $t("characterIdentity.gameFallback", { id: appearance.contentId })
+                        $t(
+                          appearance.contentType === "movie"
+                            ? "characterIdentity.movieFallback"
+                            : "characterIdentity.gameFallback",
+                          { id: appearance.contentId },
+                        )
                       }}
                     </NuxtLink>
                     <div class="mt-2 flex flex-wrap items-center gap-2">
-                      <AppChip v-if="appearance.game?.releaseYear" size="md">
-                        {{ appearance.game.releaseYear }}
+                      <AppChip v-if="appearanceYear(appearance)" size="md">
+                        {{ appearanceYear(appearance) }}
                       </AppChip>
                       <AppChip
                         v-for="platform in appearance.game?.platforms.slice(0, 4) ?? []"
@@ -162,7 +167,11 @@
                         {{ $t("characterIdentity.igdbGame") }}
                       </AppChip>
                       <template v-for="role in appearance.roles" :key="role.id">
-                        <CharacterRoleLinks v-if="!showsRoleLabel(appearance, role)" :role="role" />
+                        <CharacterRoleLinks
+                          v-if="!showsRoleLabel(appearance, role)"
+                          :role="role"
+                          :kind="roleKind(appearance)"
+                        />
                       </template>
                     </div>
                   </div>
@@ -177,7 +186,7 @@
                       <AppChip tone="info" size="md">
                         {{ $t("characterIdentity.creditedAs", { name: role.name }) }}
                       </AppChip>
-                      <CharacterRoleLinks :role="role" />
+                      <CharacterRoleLinks :role="role" :kind="roleKind(appearance)" />
                     </div>
                     <p v-if="role.credits.length === 0" class="theme-text-muted text-sm">
                       {{ $t("characterIdentity.noCredits") }}
@@ -337,6 +346,25 @@ function gameCover(imageId: string | null) {
   return imageId ? mediaImage(imageId, { igdbSize: "cover_big" }) : null;
 }
 
+function appearancePath(appearance: CharacterAppearance) {
+  return localePath(
+    `/${appearance.contentType === "movie" ? "movie" : "game"}/${appearance.contentId}`,
+  );
+}
+
+function appearanceCover(appearance: CharacterAppearance) {
+  if (appearance.contentType === "movie") {
+    return appearance.movie?.poster
+      ? mediaImage(appearance.movie.poster, { tmdbSize: "w342" })
+      : null;
+  }
+  return gameCover(appearance.game?.cover ?? null);
+}
+
+function appearanceYear(appearance: CharacterAppearance) {
+  return appearance.game?.releaseYear ?? appearance.movie?.releaseYear ?? null;
+}
+
 function actorName(actor: { firstname: string | null; lastname: string | null }): string {
   return [actor.firstname, actor.lastname].filter(Boolean).join(" ");
 }
@@ -346,6 +374,11 @@ function actorInitials(actor: { firstname: string | null; lastname: string | nul
     .map((part) => (part ? Array.from(part.trim())[0] : undefined))
     .filter(Boolean)
     .join("");
+}
+
+// Roles live in one table per medium, and each has its own role page.
+function roleKind(appearance: CharacterAppearance): "game" | "movie" {
+  return appearance.contentType === "movie" ? "movie" : "game";
 }
 
 // A role is labelled only when its credited name adds something to the page title: another

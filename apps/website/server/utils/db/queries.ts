@@ -76,6 +76,7 @@ export async function getDubbingProjects(contentId: number, contentType: string)
          actor_id,
          voice_actor_id,
          game_character_id,
+         movie_character_id,
          character_name,
          performance,
          note,
@@ -163,6 +164,7 @@ const MEDIA_DETAIL_PAGE_DUBBING_PROJECTS_SELECT = `id,
     character_name,
     note,
     reviewed_status,
+    movie_character:movie_characters(id, character_id),
     voice_actor:voice_actors(id, firstname, lastname, profile_picture)
   ),
   ${PAGE_CREW_SELECT}`;
@@ -275,6 +277,9 @@ export async function getMediaPageDubbingProjectData(contentId: number, contentT
         note: work.note,
         reviewed_status: work.reviewed_status,
         voice_actor_id: voiceActorId,
+        // A film credit's role, and the DubbingBase character that role belongs to (null when unlinked).
+        movie_character_id: work.movie_character?.id ?? null,
+        character_id: work.movie_character?.character_id ?? null,
       };
     }),
   }));

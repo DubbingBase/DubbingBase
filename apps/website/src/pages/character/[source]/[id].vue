@@ -39,7 +39,13 @@
             </h1>
             <div class="mt-4 flex flex-wrap items-center gap-2">
               <DetailsMetaChip variant="tag">
-                {{ character.source === "tvdb" ? "TVDB" : $t("game.characters") }}
+                {{
+                  character.source === "tvdb"
+                    ? "TVDB"
+                    : character.source === "movie"
+                      ? $t("character.movieRole")
+                      : $t("game.characters")
+                }}
               </DetailsMetaChip>
               <DetailsMetaChip
                 v-if="character.source === 'game' && character.igdbCharacterId"
@@ -49,7 +55,7 @@
                 #{{ character.igdbCharacterId }}
               </DetailsMetaChip>
               <NuxtLink
-                v-if="character.source === 'game' && character.globalCharacter"
+                v-if="character.source !== 'tvdb' && character.globalCharacter"
                 :to="localePath(`/characters/${character.globalCharacter.id}`)"
                 class="text-sm font-medium theme-primary-text hover:underline"
               >
@@ -66,6 +72,11 @@
             v-if="character.source === 'game' && character.gameId"
             :to="localePath(`/game/${character.gameId}`)"
             :label="$t('character.gameAppearance')"
+          />
+          <DetailsBackLink
+            v-else-if="character.source === 'movie'"
+            :to="localePath(`/movie/${character.movieId}`)"
+            :label="$t('character.movieBack')"
           />
           <DetailsExternalLink
             v-else-if="character.externalUrl"
@@ -84,8 +95,9 @@
 
       <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 md:px-8 md:py-10">
         <CharacterLinkPanel
-          v-if="character.source === 'game'"
+          v-if="character.source === 'game' || character.source === 'movie'"
           class="mb-8 max-w-4xl"
+          :role-kind="character.source"
           :role-id="character.id"
           :role-name="character.name"
           :updated-at="character.updatedAt"
@@ -239,15 +251,16 @@ const {
       : { locale: locale.value },
 });
 
-// Game roles are an editing surface: visitors get the global character page (or the game when the
+// Game and movie roles are an editing surface: visitors get the global character page (or the game when the
 // role is not linked yet). Admins open a role with `?manage=1`, which the global page links to.
 // The server redirects everyone without it, so the cached HTML never shows a role to visitors.
 const { isAdmin } = useClientUser();
 const managesRole = computed(() => route.query.manage === "1");
 function visitorDestination(): string | null {
   const value = character.value;
-  if (value?.source !== "game") return null;
+  if (value?.source !== "game" && value?.source !== "movie") return null;
   if (value.globalCharacter) return localePath(`/characters/${value.globalCharacter.id}`);
+  if (value.source === "movie") return localePath(`/movie/${value.movieId}`);
   return value.gameId ? localePath(`/game/${value.gameId}`) : null;
 }
 if (!managesRole.value) {

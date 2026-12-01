@@ -1,5 +1,5 @@
 <template>
-  <AppChip v-if="isAdmin" :to="localePath(`/character/game/${role.id}?manage=1`)" size="md">
+  <AppChip v-if="isAdmin" :to="localePath(`/character/${kind}/${role.id}?manage=1`)" size="md">
     {{ $t("characterIdentity.rolePage") }}
   </AppChip>
   <AppChip v-if="role.igdbUrl" :href="role.igdbUrl" size="md">
@@ -14,7 +14,9 @@ import { useClientUser } from "~/composables/useClientUser";
 
 const { isAdmin } = useClientUser();
 
+// The role page edits the roles of one medium: games and films each have their own.
 const props = defineProps<{
+  kind: "game" | "movie";
   role: { id: string; igdbUrl: string | null; wikidataQid: string | null };
 }>();
 

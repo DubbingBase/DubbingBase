@@ -119,6 +119,7 @@ describe("dubbing project detail queries", () => {
             character_name: "Second Character",
             performance: "Unused role label",
             note: null,
+            movie_character: { id: "role-1", character_id: "global-1" },
             voice_actor: {
               id: 5,
               firstname: "Voice",
@@ -166,6 +167,8 @@ describe("dubbing project detail queries", () => {
               character_name: "Character",
               note: "Note",
               voice_actor_id: 5,
+              movie_character_id: null,
+              character_id: null,
             },
             {
               id: 13,
@@ -173,6 +176,9 @@ describe("dubbing project detail queries", () => {
               character_name: "Second Character",
               note: null,
               voice_actor_id: 5,
+              // A credit linked to a film role carries the role and its DubbingBase character.
+              movie_character_id: "role-1",
+              character_id: "global-1",
             },
           ],
         },

@@ -7,6 +7,7 @@ const routeMocks = vi.hoisted(() => {
     useSupabaseAdmin: vi.fn(),
     getGame: vi.fn(),
     getGameCharacters: vi.fn(),
+    fetchMediaSummary: vi.fn(),
     id: String("22222222-2222-4222-8222-222222222222"),
     query,
   };
@@ -18,6 +19,7 @@ vi.mock("../../utils", () => ({
     getGame: routeMocks.getGame,
     getGameCharacters: routeMocks.getGameCharacters,
   }),
+  useTmdbClient: () => ({ fetchMediaSummary: routeMocks.fetchMediaSummary }),
 }));
 
 let handler: typeof import("../../api/characters/[id].get").default;
@@ -69,21 +71,35 @@ const works = [
   },
 ];
 
-function mockDatabase(options?: { character?: unknown; roles?: unknown[]; works?: unknown[] }) {
+function mockDatabase(options?: {
+  character?: unknown;
+  roles?: unknown[];
+  movieRoles?: unknown[];
+  works?: unknown[];
+}) {
   const results: Record<string, unknown> = {
     characters: options && "character" in options ? options.character : character,
     game_characters: options?.roles ?? roles,
+    movie_characters: options?.movieRoles ?? [],
     work: options?.works ?? works,
   };
   const from = vi.fn((table: string) => {
+    let membership: { column: string; values: readonly unknown[] } | null = null;
     const chain = {
       select: vi.fn(() => chain),
       eq: vi.fn(() => chain),
-      in: vi.fn(() => chain),
+      in: vi.fn((column: string, values: readonly unknown[]) => {
+        membership = { column, values };
+        return chain;
+      }),
       order: vi.fn(() => chain),
       // Return the requested slice, as a database page would.
       range: vi.fn((from: number, to: number) => {
-        const rows = results[table];
+        const all = results[table];
+        const rows =
+          membership && Array.isArray(all)
+            ? all.filter((row) => membership?.values.includes(row[membership.column]))
+            : all;
         const page = Array.isArray(rows) ? rows.slice(from, to + 1) : rows;
         return {
           then: (resolve: (value: { data: unknown; error: null }) => unknown) =>
@@ -122,6 +138,12 @@ beforeEach(() => {
     screenshots: [{ image_id: `shot-${id}` }],
     platforms: [{ id: 1, name: "PC" }],
   }));
+  routeMocks.fetchMediaSummary.mockResolvedValue({
+    title: "Ratchet & Clank",
+    poster_path: "/p.jpg",
+    backdrop_path: "/b.jpg",
+    release_date: "2016-04-27",
+  });
   routeMocks.getGameCharacters.mockResolvedValue([
     {
       id: 7,
@@ -233,6 +255,77 @@ describe("GET /api/characters/[id]", () => {
 
     expect(page.appearances).toHaveLength(1);
     expect(page.appearances[0].roles).toHaveLength(1001);
+  });
+
+  it("lists the films a character appears in, with the credits of its movie roles", async () => {
+    const ratchetClank = { id: 5680, kind: "movie", content_id: 234004 };
+    mockDatabase({
+      movieRoles: [{ id: "m-ratchet", name: "Ratchet", wikidata_qid: null, media: ratchetClank }],
+      works: [
+        ...works,
+        {
+          id: 21,
+          game_character_id: null,
+          movie_character_id: "m-ratchet",
+          performance: "dialogues",
+          note: null,
+          reviewed_status: "accepted",
+          voice_actor: { id: 8, firstname: "Voice", lastname: "Twin", profile_picture: null },
+          project: { id: 4, language: "fr-FR", studio_data: null },
+        },
+      ],
+    });
+
+    const page = await (await get()).json();
+
+    const film = page.appearances.find(
+      (appearance: { contentType: string }) => appearance.contentType === "movie",
+    );
+    expect(film).toMatchObject({
+      mediaId: 5680,
+      contentId: 234004,
+      title: "Ratchet & Clank",
+      game: null,
+      movie: { poster: "/p.jpg", backdrop: "/b.jpg", releaseYear: 2016 },
+    });
+    expect(film.roles).toEqual([
+      expect.objectContaining({
+        id: "m-ratchet",
+        name: "Ratchet",
+        igdbCharacterId: null,
+        igdbUrl: null,
+        credits: [expect.objectContaining({ id: 21, language: "fr-FR" })],
+      }),
+    ]);
+    expect(routeMocks.fetchMediaSummary).toHaveBeenCalledWith(234004, "movie", undefined);
+    // Game credits stay on their game roles and games stay games.
+    const game = page.appearances.find(
+      (appearance: { contentId: number }) => appearance.contentId === 1001,
+    );
+    expect(game.contentType).toBe("video_game");
+    expect(game.roles[1].credits).toEqual([expect.objectContaining({ id: 11 })]);
+  });
+
+  it("asks TMDB in the visitor's language and keeps the film when TMDB is unavailable", async () => {
+    mockDatabase({
+      movieRoles: [
+        {
+          id: "m-ratchet",
+          name: "Ratchet",
+          wikidata_qid: null,
+          media: { id: 5680, kind: "movie", content_id: 234004 },
+        },
+      ],
+    });
+    routeMocks.query = { locale: "fr" };
+    routeMocks.fetchMediaSummary.mockRejectedValue(new Error("offline"));
+
+    const page = await (await get()).json();
+
+    expect(routeMocks.fetchMediaSummary).toHaveBeenCalledWith(234004, "movie", "fr-FR");
+    expect(page.appearances).toContainEqual(
+      expect.objectContaining({ contentType: "movie", title: null, movie: null }),
+    );
   });
 
   it("returns 404 for an unknown or malformed id", async () => {

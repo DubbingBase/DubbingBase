@@ -1,5 +1,13 @@
 import { createStableRequestIdFactory } from "../utils/dubbing-project-save";
 
+/** The medium a role belongs to; each has its own role table and admin routes. */
+export type RoleKind = "game" | "movie";
+
+const ROLE_ROUTES = {
+  game: "game-characters",
+  movie: "movie-characters",
+} as const satisfies Record<RoleKind, string>;
+
 export interface CharacterSearchResult {
   id: string;
   name: string;
@@ -22,9 +30,13 @@ export function useCharacterIdentity() {
   }
 
   /** Link a role to a character, move it to another, or unlink it (`characterId` null). */
-  async function linkRole(role: { id: string; updatedAt: string }, characterId: string | null) {
+  async function linkRole(
+    role: { id: string; updatedAt: string },
+    characterId: string | null,
+    kind: RoleKind = "game",
+  ) {
     const payload = { expected_updated_at: role.updatedAt, character_id: characterId };
-    const result = await $fetch(`/api/game-characters/${role.id}/character`, {
+    const result = await $fetch(`/api/${ROLE_ROUTES[kind]}/${role.id}/character`, {
       method: "PUT",
       body: { request_id: linkRequestIds.forPayload({ role: role.id, ...payload }), ...payload },
     });
@@ -36,12 +48,13 @@ export function useCharacterIdentity() {
   async function createCharacterForRole(
     role: { id: string; updatedAt: string },
     name: string | null,
+    kind: RoleKind = "game",
   ) {
     const payload = {
       expected_updated_at: role.updatedAt,
       ...(name === null ? {} : { name }),
     };
-    const result = await $fetch(`/api/game-characters/${role.id}/character`, {
+    const result = await $fetch(`/api/${ROLE_ROUTES[kind]}/${role.id}/character`, {
       method: "POST",
       body: { request_id: createRequestIds.forPayload({ role: role.id, ...payload }), ...payload },
     });

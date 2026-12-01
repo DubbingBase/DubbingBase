@@ -565,6 +565,8 @@ const formattedCast = computed<DisplayCastActor[]>(() => {
           ? { ...voiceActor, note: work?.note, reviewed_status: work?.reviewed_status }
           : null,
         workCharacterName,
+        movieCharacterId: work?.movie_character_id ?? null,
+        characterId: work?.character_id ?? null,
       };
     });
   });
@@ -585,6 +587,8 @@ const formattedCast = computed<DisplayCastActor[]>(() => {
         ? { ...voiceActor, note: work.note, reviewed_status: work.reviewed_status }
         : null,
       workCharacterName: work.character_name || null,
+      movieCharacterId: work.movie_character_id ?? null,
+      characterId: work.character_id ?? null,
     };
   });
 
@@ -652,7 +656,15 @@ const { imageFor, characterIdFor, reportImageError, tvdbIds } = useCharacterImag
 const tvdbId = computed(() => tvdbIds.value[`movie:${route.params.id}`]);
 function characterDetailPath(actor: {
   characterImageRequest: CharacterImageRequest;
+  characterId?: string | null;
+  movieCharacterId?: string | null;
 }): string | undefined {
+  // A linked role opens the character's page across titles, like a game role. Admins reach the link
+  // panel from a role that is not linked yet; visitors keep the TVDB character page.
+  if (actor.characterId) return localePath(`/characters/${actor.characterId}`);
+  if (actor.movieCharacterId && isAdmin.value) {
+    return localePath(`/character/movie/${actor.movieCharacterId}?manage=1`);
+  }
   const characterId = characterIdFor(actor.characterImageRequest);
   return characterId
     ? localePath({
