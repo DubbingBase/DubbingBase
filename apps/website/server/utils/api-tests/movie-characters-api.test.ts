@@ -449,12 +449,35 @@ describe("PUT /movies/{id}/cast/{castId}/character", () => {
 });
 
 describe("GET /movies/{id}/characters", () => {
-  it("shows the movie characters with their link, merged with credits of the same name once", async () => {
+  it("shows the movie characters with their link, on the entry of the credits that voice them", async () => {
     tables.dubbing_projects = [{ id: 71, language: "fr-FR", media: movie }];
     tables.work = [
-      { dubbing_project_id: 71, character_name: "Ratchet", game_character_id: null },
-      { dubbing_project_id: 71, character_name: "ratchet", game_character_id: null },
-      { dubbing_project_id: 71, character_name: "Clank", game_character_id: null },
+      {
+        dubbing_project_id: 71,
+        character_name: "Ratchet",
+        game_character_id: null,
+        movie_character_id: roleId,
+      },
+      {
+        dubbing_project_id: 71,
+        // Credits of a role are one entry whatever name they were written under.
+        character_name: "Ratchet (young)",
+        game_character_id: null,
+        movie_character_id: roleId,
+      },
+      {
+        dubbing_project_id: 71,
+        character_name: "Clank",
+        game_character_id: null,
+        movie_character_id: null,
+      },
+      // A credit with no role is its own entry, even when a role has the same name.
+      {
+        dubbing_project_id: 71,
+        character_name: "Guard",
+        game_character_id: null,
+        movie_character_id: null,
+      },
     ];
     tables.movie_characters = [
       {
@@ -480,6 +503,7 @@ describe("GET /movies/{id}/characters", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual([
       expect.objectContaining({ name: "Clank", movie_character_id: null, credits: 1 }),
+      expect.objectContaining({ name: "Guard", movie_character_id: null, credits: 1 }),
       // A role without credits stands alone.
       expect.objectContaining({
         name: "Guard",
@@ -488,7 +512,6 @@ describe("GET /movies/{id}/characters", () => {
         tmdb_cast_id: 41,
         credits: 0,
       }),
-      // The role shares the entry of the credits with the same name.
       expect.objectContaining({
         name: "Ratchet",
         game_character_id: null,

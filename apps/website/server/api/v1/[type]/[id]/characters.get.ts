@@ -67,23 +67,24 @@ export const route = defineApiRoute({
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await supabase
           .from("work")
-          .select("dubbing_project_id, character_name, game_character_id")
+          .select("dubbing_project_id, character_name, game_character_id, movie_character_id")
           .in("dubbing_project_id", [...languageOf.keys()])
           .order("id", { ascending: true })
           .range(from, from + PAGE - 1);
         if (error) throw error;
         for (const row of data ?? []) {
           const name = row.character_name?.trim() ?? "";
-          // A game credit is identified by its registered character even when it has no name.
-          if (!name && !row.game_character_id) continue;
-          const id = row.game_character_id ?? `|${name.toLowerCase()}`;
+          // A game or film credit is identified by its registered character even when it has no name.
+          const roleId = row.game_character_id ?? row.movie_character_id;
+          if (!name && !roleId) continue;
+          const id = roleId ?? `|${name.toLowerCase()}`;
           const group = groups.get(id) ?? {
             name,
             game_character_id: row.game_character_id,
             igdb_character_id: null,
             wikidata_qid: null,
             character_id: null,
-            movie_character_id: null,
+            movie_character_id: row.movie_character_id,
             tmdb_cast_id: null,
             languages: new Set<string>(),
             credits: 0,
@@ -136,8 +137,8 @@ export const route = defineApiRoute({
       }
     }
     if (key.contentType === "movie") {
-      // A movie's characters appear with their link. Credits only carry a name, so a role shares the
-      // entry of the credits with the same name (once); otherwise it stands alone without credits.
+      // A movie's characters appear with their link, on the entry of their credits (credits are
+      // identified by their role); a role without credits stands alone.
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await eqMediaRef(
           supabase
@@ -151,9 +152,9 @@ export const route = defineApiRoute({
         if (error) throw error;
         for (const role of data ?? []) {
           const name = role.name.trim();
-          const group = groups.get(`|${name.toLowerCase()}`);
-          if (group && group.movie_character_id === null) {
-            group.movie_character_id = role.id;
+          const group = groups.get(role.id);
+          if (group) {
+            if (!group.name) group.name = name;
             group.tmdb_cast_id = role.tmdb_cast_id;
             group.wikidata_qid = role.wikidata_qid;
             group.character_id = role.character_id;

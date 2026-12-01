@@ -227,8 +227,18 @@ describe("credits sync with a game character", () => {
 describe("GET /games/{id}/characters", () => {
   it("returns the DubbingBase character a role belongs to, and null for text-only credits", async () => {
     tables.work = [
-      { dubbing_project_id: 71, character_name: "Ciri", game_character_id: roleId },
-      { dubbing_project_id: 71, character_name: "Guard", game_character_id: null },
+      {
+        dubbing_project_id: 71,
+        character_name: "Ciri",
+        game_character_id: roleId,
+        movie_character_id: null,
+      },
+      {
+        dubbing_project_id: 71,
+        character_name: "Guard",
+        game_character_id: null,
+        movie_character_id: null,
+      },
     ];
 
     const response = await request("/games/1942/characters", "GET");

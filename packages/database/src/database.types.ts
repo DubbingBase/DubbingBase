@@ -925,6 +925,7 @@ export type Database = {
           game_character_id: string | null;
           highlight: boolean | null;
           id: number;
+          movie_character_id: string | null;
           note: string | null;
           performance: string | null;
           reviewed_status: string | null;
@@ -943,6 +944,7 @@ export type Database = {
           game_character_id?: string | null;
           highlight?: boolean | null;
           id?: number;
+          movie_character_id?: string | null;
           note?: string | null;
           performance?: string | null;
           reviewed_status?: string | null;
@@ -960,6 +962,7 @@ export type Database = {
           game_character_id?: string | null;
           highlight?: boolean | null;
           id?: number;
+          movie_character_id?: string | null;
           note?: string | null;
           performance?: string | null;
           reviewed_status?: string | null;
@@ -981,6 +984,13 @@ export type Database = {
             columns: ["game_character_id"];
             isOneToOne: false;
             referencedRelation: "game_characters";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_movie_character_id_fkey";
+            columns: ["movie_character_id"];
+            isOneToOne: false;
+            referencedRelation: "movie_characters";
             referencedColumns: ["id"];
           },
           {
@@ -1368,6 +1378,27 @@ export type Database = {
               p_content_type: string;
               p_game_character_id: string;
               p_language: string;
+              p_performance: string;
+              p_request_id: string;
+              p_user_id: string;
+              p_voice_actor_id: number;
+            };
+            Returns: {
+              audit_log_id: string;
+              project_id: number;
+              replayed: boolean;
+              work_id: number;
+            }[];
+          }
+        | {
+            Args: {
+              p_actor_person_id: number;
+              p_character_name: string;
+              p_content_id: number;
+              p_content_type: string;
+              p_game_character_id: string;
+              p_language: string;
+              p_movie_character_id: string;
               p_performance: string;
               p_request_id: string;
               p_user_id: string;
@@ -1905,6 +1936,14 @@ export type Database = {
       work_contribution_privilege: {
         Args: { p_user_id: string; p_voice_actor_id: number };
         Returns: boolean;
+      };
+      work_credit_role_key: {
+        Args: {
+          p_character_name: string;
+          p_game_character_id: string;
+          p_movie_character_id: string;
+        };
+        Returns: string;
       };
       work_role_identity_key: {
         Args: { p_character_id: number; p_character_name: string };

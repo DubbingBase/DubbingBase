@@ -25,13 +25,22 @@ type Performance = v.InferOutput<typeof performanceSchema>;
 
 /** What differs between a credit that exists and the item that describes it; null when nothing. */
 function diffCredit(
-  item: { performance?: Performance; highlight?: boolean },
-  current: { performance: string | null; highlight: boolean | null },
+  item: { performance?: Performance; highlight?: boolean; movie_character_id?: string | null },
+  current: {
+    performance: string | null;
+    highlight: boolean | null;
+    movieCharacterId: string | null;
+  },
 ) {
   const changes: {
     performance?: { from: string | null; to: Performance };
     highlight?: { from: boolean; to: boolean };
+    movie_character_id?: { from: string | null; to: string };
   } = {};
+  // An omitted movie character leaves the credit's link alone.
+  if (item.movie_character_id && item.movie_character_id !== current.movieCharacterId) {
+    changes.movie_character_id = { from: current.movieCharacterId, to: item.movie_character_id };
+  }
   if (item.performance !== undefined && item.performance !== current.performance) {
     changes.performance = { from: current.performance, to: item.performance };
   }
@@ -52,6 +61,11 @@ const SyncItem = v.strictObject({
   actor_id: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1))), null),
   /** A character registered for this game (see the characters endpoint). Games only. */
   game_character_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid(), v.toLowerCase())), null),
+  /**
+   * A movie character registered for this movie (see the characters endpoint). Movies only. On a credit
+   * that already exists, a different or missing link is updated; omit it to leave the link alone.
+   */
+  movie_character_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid(), v.toLowerCase())), null),
   /** Main character flag. Defaults to false on a new credit; omit it to leave an existing credit's alone. */
   highlight: v.optional(v.boolean()),
 });
@@ -93,6 +107,9 @@ export const route = defineApiRoute({
               v.object({ from: v.nullable(v.string()), to: performanceSchema }),
             ),
             highlight: v.optional(v.object({ from: v.boolean(), to: v.boolean() })),
+            movie_character_id: v.optional(
+              v.object({ from: v.nullable(v.string()), to: v.string() }),
+            ),
           }),
         ),
         /** Dry run only: the credit a `create` item would add; null otherwise. */
@@ -104,6 +121,7 @@ export const route = defineApiRoute({
             performance: performanceSchema,
             actor_id: v.nullable(v.number()),
             game_character_id: v.nullable(v.string()),
+            movie_character_id: v.nullable(v.string()),
             highlight: v.boolean(),
           }),
         ),
@@ -121,6 +139,7 @@ export const route = defineApiRoute({
       linked: string | null;
       highlight: boolean | null;
       performance: string | null;
+      movieCharacterId: string | null;
       updatedAt: string;
     };
     const existing: (Match | null)[] = [];
@@ -136,6 +155,31 @@ export const route = defineApiRoute({
         key.contentType !== "video_game"
       ) {
         throw new ApiError(400, "invalid_request", `credits.${index}: this media has no cast ids.`);
+      }
+      if (item.movie_character_id !== null && key.contentType !== "movie") {
+        throw new ApiError(
+          400,
+          "invalid_request",
+          `credits.${index}: only movies have movie characters.`,
+        );
+      }
+      if (item.movie_character_id !== null) {
+        // Same rule as the write: the character must be registered for this movie.
+        const { data: character, error: characterError } = await eqMediaRef(
+          supabase.from("movie_characters").select(`id, ${MEDIA_FILTER_EMBED}`),
+          key.contentType,
+          key.contentId,
+        )
+          .eq("id", item.movie_character_id)
+          .maybeSingle();
+        if (characterError) throw characterError;
+        if (!character) {
+          throw new ApiError(
+            422,
+            "invalid_reference",
+            `credits.${index}: movie character not found for this movie.`,
+          );
+        }
       }
       if (item.game_character_id !== null && item.actor_id !== null) {
         throw new ApiError(
@@ -186,7 +230,7 @@ export const route = defineApiRoute({
         const { data: works, error: worksError } = await supabase
           .from("work")
           .select(
-            "id, character_name, actor_id, game_character_id, highlight, performance, updated_at",
+            "id, character_name, actor_id, game_character_id, movie_character_id, highlight, performance, updated_at",
           )
           .eq("dubbing_project_id", project.id)
           .eq("voice_actor_id", item.voice_actor_id);
@@ -196,15 +240,32 @@ export const route = defineApiRoute({
           (work) =>
             work.actor_id === item.actor_id && work.character_name?.trim().toLowerCase() === wanted,
         );
-        const exact = sameRole.find((work) => work.game_character_id === item.game_character_id);
+        // A film credit is identified by its movie character when it has one, like a game credit by
+        // its game character: the same character is the same credit whatever it is called, and
+        // another character with the same name is another credit.
+        const movieRoleCredit =
+          key.contentType !== "movie"
+            ? undefined
+            : item.movie_character_id !== null
+              ? ((works ?? []).find(
+                  (work) => work.movie_character_id === item.movie_character_id,
+                ) ?? sameRole.find((work) => work.movie_character_id === null))
+              : sameRole.find((work) => work.movie_character_id === null);
+        const exact =
+          key.contentType === "movie"
+            ? movieRoleCredit
+            : sameRole.find((work) => work.game_character_id === item.game_character_id);
         if (exact) {
           match = {
             id: exact.id,
             linked: null,
             highlight: exact.highlight,
             performance: exact.performance,
+            movieCharacterId: exact.movie_character_id,
             updatedAt: exact.updated_at,
           };
+        } else if (key.contentType === "movie" && item.movie_character_id !== null) {
+          // Every credit of this name belongs to another movie character: this one is a new credit.
         } else if (item.game_character_id === null && sameRole.length > 0) {
           // The credit exists but is linked to a character this item left out: a retry that
           // drops the id must not add a second credit for the same role.
@@ -212,7 +273,9 @@ export const route = defineApiRoute({
             throw new ApiError(
               409,
               "ambiguous_credit",
-              `credits.${index}: several credits with this name are linked to different game characters; send game_character_id.`,
+              key.contentType === "movie"
+                ? `credits.${index}: several credits with this name are linked to different movie characters; send movie_character_id.`
+                : `credits.${index}: several credits with this name are linked to different game characters; send game_character_id.`,
             );
           }
           const [only] = sameRole;
@@ -222,6 +285,7 @@ export const route = defineApiRoute({
               linked: only.game_character_id,
               highlight: only.highlight,
               performance: only.performance,
+              movieCharacterId: only.movie_character_id,
               updatedAt: only.updated_at,
             };
           }
@@ -298,6 +362,7 @@ export const route = defineApiRoute({
               performance: item.performance ?? "dialogues",
               actor_id: item.actor_id,
               game_character_id: item.game_character_id,
+              movie_character_id: item.movie_character_id,
               highlight: item.highlight ?? false,
             },
           };
@@ -320,6 +385,7 @@ export const route = defineApiRoute({
               language: item.language,
               actor_person_id: item.actor_id,
               game_character_id: item.game_character_id,
+              movie_character_id: item.movie_character_id,
               character_name: item.character_name,
               performance: item.performance ?? "dialogues",
               highlight: item.highlight ?? false,
@@ -337,6 +403,9 @@ export const route = defineApiRoute({
             expected_updated_at: match.updatedAt,
             ...(change.performance ? { performance: change.performance.to } : {}),
             ...(change.highlight ? { highlight: change.highlight.to } : {}),
+            ...(change.movie_character_id
+              ? { movie_character_id: change.movie_character_id.to }
+              : {}),
           },
         },
       ];
