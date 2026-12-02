@@ -107,6 +107,7 @@ const SyncItem = v.strictObject({
 });
 
 export const route = defineApiRoute({
+  rateLimited: "The request would exceed this token’s hourly credit write limit.",
   summary: "Sync credits",
   tags: ["Credits"],
   // Creates what is missing and updates what differs, so both scopes are needed.
@@ -546,6 +547,7 @@ export const route = defineApiRoute({
       ? await mutateCredits(
           event,
           auth.userId,
+          auth.tokenId,
           "sync",
           toSend.map(({ payload }) => payload),
           (position) => `credits.${toSend[position]?.index ?? position}`,

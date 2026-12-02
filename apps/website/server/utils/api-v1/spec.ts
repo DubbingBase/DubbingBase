@@ -19,8 +19,17 @@ export function buildOpenApiSpec() {
       description: [
         "Admins create a token under Profile → API Key and send it as `Authorization: Bearer dbk_live_…`. " +
           "Every response is `no-store`; errors are `{ error: { code, message } }`. " +
+          "Credit sync and PATCH share a budget of 25 credit writes per token per UTC hour. Each successful PATCH, sync creation, update or rank placement counts once per item. Dry runs and unchanged sync items are free. " +
+          "A request that would exceed the budget returns `429 rate_limited` without applying its writes. " +
           "Percent-encode non-ASCII query text (`q=Pouss%C3%A9o`): raw UTF-8 in the request line is rejected by the HTTP server before the API sees it. " +
           "Languages are regional codes such as `fr-FR` or `fr-CA`; the allowed values are listed on each `language` field.",
+        "Cloudflare can reject a client before the request reaches the API. If Python receives HTTP 403 with Cloudflare error 1010, retry with an explicit User-Agent. Compare with curl using the same URL and token.",
+        "## Searching and paging through results",
+        "Use `q` for `GET /voice-actors`. The website search (`/api/search`) uses `query`. " +
+          "Unknown query parameters are ignored. On paginated routes, pass the response’s `next_cursor` as `after` on the next GET, keeping the same filters. " +
+          'For example, if `next_cursor` is `"42"`, append `after=42`. Using `cursor=42` repeats the first page. Stop when `next_cursor` is null. ' +
+          "Omit `language` on a media credits list to read credits across all languages.",
+        "Public v1 has no endpoint for listing recently added media or for searching or listing shared characters across titles.",
         "## Addressing media",
         "Media lives at `/api/v1/{movies|shows|games|podcasts|audiobooks|advertisements|toys}/{id}`: " +
           "TMDB (movies, shows), IGDB (games), iTunes (podcasts) or Open Library (audiobooks) ids; " +
@@ -74,7 +83,7 @@ export function buildOpenApiSpec() {
           "When items carry `cast_rank`, the response's `cast_order` shows the game's whole order before and after, including characters that shift; send the dry run's `cast_order.version` back as `cast_order_version` and the real sync is refused with 412 if the order changed in between. " +
           "The sync is all or nothing: if one item is rejected, nothing is written and the error names it (`credits.2`). " +
           "If you leave `game_character_id` out and one credit with that name, voice actor and cast id is already linked to a game character, it is matched to that credit and `linked_game_character_id` returns the character; several such credits give 409 `ambiguous_credit`. " +
-          "If you send `game_character_id` and the voice actor already has a credit with that role name that is not linked to a game character, the item is refused with 409 `unlinked_credit_exists` naming that credit; link it with PATCH and `game_character_id` (plus `actor_id: null` if it has a cast id, since a credit holds one or the other) so it keeps its id, history and review state. " +
+          "If you send `game_character_id` and the voice actor already has a credit with that role name that is not linked to a game character, the item is refused with 409 `unlinked_credit_exists` naming that credit; link it with PATCH and `game_character_id` (plus `actor_id: null` if it has a cast id, since a game credit holds one or the other) so it keeps its id, history and review state. " +
           "The token needs both `credits:create` and `credits:update`.\n" +
           "5. Fix a single credit with `PATCH /{type}/{id}/credits/{workId}`: `performance`, `character_name`, `actor_id`, `game_character_id` and `cast_rank` (send only what changes). " +
           "`cast_rank` (games only) moves the credit's game character to that position of the game's cast order and shifts the others; null takes it out. " +
@@ -84,7 +93,7 @@ export function buildOpenApiSpec() {
           "This is how to complete a credit that has no character name: it keeps its id, history and review state. " +
           "A sync item for a voice actor who already has a nameless credit with the same cast id is refused with 409 `nameless_credit_exists` naming that credit, so complete it with PATCH. " +
           "The API cannot delete credits; leave that to the website.\n" +
-          "6. A game's cast order is one list shared by every language: `GET /games/{id}/cast-order` returns its ranked characters at positions 1..n with an `ETag`, and `PUT /games/{id}/cast-order` replaces the whole list (`If-Match` required; 412 if it changed). " +
+          "6. Cast ranking is available only for games. Use a full GET to obtain the ETag for If-Match (HEAD does not supply it). A game's cast order is shared by every language: `GET /games/{id}/cast-order` returns its ranked characters at positions 1..n with an `ETag`, and `PUT /games/{id}/cast-order` replaces the whole list (`If-Match` required; 412 if it changed). " +
           "The game page lists ranked characters first (the cast order says who the main characters are), then the others: voiced, then alphabetical. Any character can be ranked; new IGDB or DubbingBase characters stay unranked until placed, and existing positions never move on their own.",
         "## Rules",
         "Writes behave as if the token's owner made them. Credits carry a `reviewed_status`: `waiting` (added by someone " +
@@ -93,7 +102,7 @@ export function buildOpenApiSpec() {
           "no separate review step applies to API writes. Each change is " +
           "audited as made through the API and reported to the DubbingBase admins. " +
           "A credit for a language with no dubbing project yet creates that project. " +
-          "Characters are free text, except games, where `game_character_id` may reference a registered character " +
+          "Movie and show credits can carry both `actor_id` and a registered role ID. Keep `actor_id` so the credit stays on the actor’s cast card. On games, `game_character_id` may reference a registered character " +
           "(use either `actor_id` or `game_character_id`, not both). Only add credits you can source; " +
           "do not guess names or ids.",
       ].join("\n\n"),

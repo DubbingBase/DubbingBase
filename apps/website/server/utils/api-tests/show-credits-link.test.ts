@@ -143,6 +143,7 @@ describe("credits sync with a show character", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).data[0]).toMatchObject({ action: "create" });
     expect(routeMocks.rpc).toHaveBeenCalledWith("api_mutate_credits", {
+      p_token_id: "token",
       p_user_id: "admin-user",
       p_operation: "sync",
       p_items: [
@@ -182,6 +183,7 @@ describe("credits sync with a show character", () => {
       changes: { show_character_id: { from: null, to: roleId } },
     });
     expect(routeMocks.rpc).toHaveBeenCalledWith("api_mutate_credits", {
+      p_token_id: "token",
       p_user_id: "admin-user",
       p_operation: "sync",
       p_items: [{ work_id: 9, expected_updated_at: version, show_character_id: roleId }],
@@ -296,6 +298,7 @@ describe("PATCH /shows/{id}/credits/{workId}", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ id: 9, show_character_id: roleId });
     expect(routeMocks.rpc).toHaveBeenCalledWith("api_mutate_credits", {
+      p_token_id: "token",
       p_user_id: "admin-user",
       p_operation: "update",
       p_items: [{ work_id: 9, expected_updated_at: version, show_character_id: roleId }],

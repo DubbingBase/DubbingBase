@@ -311,6 +311,7 @@ describe("PATCH /credits/{workId} cast_rank", () => {
 
     expect(response.status).toBe(200);
     expect(routeMocks.rpc).toHaveBeenCalledWith("api_mutate_credits", {
+      p_token_id: "token",
       p_user_id: "admin-user",
       p_operation: "update",
       p_items: [
@@ -426,6 +427,7 @@ describe("POST /credits/sync cast_rank", () => {
 
     expect(response.status).toBe(200);
     expect(routeMocks.rpc).toHaveBeenCalledWith("api_mutate_credits", {
+      p_token_id: "token",
       p_user_id: "admin-user",
       p_operation: "sync",
       p_items: [

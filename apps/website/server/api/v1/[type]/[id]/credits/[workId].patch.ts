@@ -26,6 +26,7 @@ import {
 } from "../../../../../utils/cast-order";
 
 export const route = defineApiRoute({
+  rateLimited: "The request would exceed this token’s hourly credit write limit.",
   summary: "Change a credit",
   tags: ["Credits"],
   scope: "credits:update",
@@ -113,6 +114,7 @@ export const route = defineApiRoute({
     const [written] = await mutateCredits(
       event,
       auth.userId,
+      auth.tokenId,
       "update",
       [
         {
