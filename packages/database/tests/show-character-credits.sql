@@ -147,6 +147,15 @@ BEGIN
       AND actor_id = 19506 AND character_name = 'Ratchet') <> 2 THEN
     RAISE EXCEPTION 'expected the same credit under two voice actors';
   END IF;
+  -- A linked character does not make different curated credit names interchangeable.
+  UPDATE public.work SET character_name = 'Ratchet (credited name)' WHERE id = v_work_id;
+  BEGIN
+    PERFORM public.merge_voice_actor_duplicates_atomic(563674002, ARRAY[563674001], '{}'::JSONB);
+    RAISE EXCEPTION 'discarded a different linked credit display name';
+  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
+  END;
+  UPDATE public.work SET character_name = 'Ratchet' WHERE id = v_work_id;
+
   PERFORM public.merge_voice_actor_duplicates_atomic(563674002, ARRAY[563674001], '{}'::JSONB);
   SELECT work.show_character_id INTO v_linked FROM public.work AS work
   WHERE work.voice_actor_id = 563674002 AND work.character_name = 'Ratchet';

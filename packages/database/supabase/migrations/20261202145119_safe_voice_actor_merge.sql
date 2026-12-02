@@ -1,5 +1,5 @@
 -- Compute the credit mapping once and share it with merge previews.
-CREATE FUNCTION private.voice_actor_merge_credits(p_keep_id integer, p_other_ids integer[])
+CREATE FUNCTION private.voice_actor_merge_credits(p_keep_id bigint, p_other_ids bigint[])
 RETURNS TABLE (id bigint, keeper_id bigint, metadata_conflict boolean)
 LANGUAGE sql STABLE SET search_path TO ''
 AS $$
@@ -24,22 +24,26 @@ AS $$
   SELECT member.id, member.keeper_id,
     ROW(member.performance, member.reviewed_status, member.status, member.note)
       IS DISTINCT FROM ROW(keeper.performance, keeper.reviewed_status, keeper.status, keeper.note)
+      OR (
+        COALESCE(member.game_character_id, member.movie_character_id, member.show_character_id) IS NOT NULL
+        AND member.character_name IS DISTINCT FROM keeper.character_name
+      )
   FROM groups AS member
   JOIN credits AS keeper ON keeper.id = member.keeper_id
   WHERE member.includes_donor AND member.id <> member.keeper_id;
 $$;
 
-REVOKE ALL ON FUNCTION private.voice_actor_merge_credits(integer, integer[])
+REVOKE ALL ON FUNCTION private.voice_actor_merge_credits(bigint, bigint[])
   FROM PUBLIC, anon, authenticated, service_role;
 
-CREATE OR REPLACE FUNCTION public.merge_voice_actor_duplicates_atomic(p_keep_id integer, p_other_ids integer[], p_updates jsonb DEFAULT '{}'::jsonb)
+CREATE FUNCTION private.merge_voice_actors(p_keep_id bigint, p_other_ids bigint[], p_updates jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
 DECLARE
-  v_other_ids integer[];
+  v_other_ids bigint[];
   v_missing_count integer;
   v_credit_map jsonb;
   v_bio public.voice_actors.bio%TYPE;
@@ -54,7 +58,7 @@ DECLARE
 BEGIN
   v_other_ids := ARRAY(
     SELECT DISTINCT id
-    FROM unnest(COALESCE(p_other_ids, ARRAY[]::integer[])) AS ids(id)
+    FROM unnest(COALESCE(p_other_ids, ARRAY[]::bigint[])) AS ids(id)
     WHERE id <> p_keep_id
     ORDER BY id
   );
@@ -221,12 +225,13 @@ BEGIN
     bio = CASE WHEN p_updates ? 'bio' THEN NULLIF(p_updates->>'bio', '') ELSE COALESCE(bio, v_bio) END,
     nationality = CASE WHEN p_updates ? 'nationality' THEN NULLIF(p_updates->>'nationality', '') ELSE COALESCE(nationality, v_nationality) END,
     date_of_birth = CASE WHEN p_updates ? 'date_of_birth' THEN NULLIF(p_updates->>'date_of_birth', '')::date ELSE COALESCE(date_of_birth, v_date_of_birth) END,
-    tmdb_id = CASE WHEN p_updates ? 'tmdb_id' THEN NULLIF(p_updates->>'tmdb_id', '')::integer ELSE COALESCE(tmdb_id, v_tmdb_id) END,
+    tmdb_id = CASE WHEN p_updates ? 'tmdb_id' THEN NULLIF(p_updates->>'tmdb_id', '')::bigint ELSE COALESCE(tmdb_id, v_tmdb_id) END,
     wikidata_id = CASE WHEN p_updates ? 'wikidata_id' THEN NULLIF(p_updates->>'wikidata_id', '') ELSE COALESCE(wikidata_id, v_wikidata_id) END,
-    awards = COALESCE(awards, v_awards),
-    years_active = COALESCE(years_active, v_years_active),
-    social_media_links = COALESCE(social_media_links, v_social_media_links),
-    profile_picture = COALESCE(profile_picture, v_profile_picture),
+    awards = CASE WHEN p_updates ? 'awards' THEN p_updates->>'awards' ELSE COALESCE(awards, v_awards) END,
+    years_active = CASE WHEN p_updates ? 'years_active' THEN p_updates->>'years_active' ELSE COALESCE(years_active, v_years_active) END,
+    social_media_links = CASE WHEN p_updates ? 'social_media_links'
+      THEN NULLIF(p_updates->'social_media_links', 'null'::jsonb) ELSE COALESCE(social_media_links, v_social_media_links) END,
+    profile_picture = CASE WHEN p_updates ? 'profile_picture' THEN p_updates->>'profile_picture' ELSE COALESCE(profile_picture, v_profile_picture) END,
     updated_at = now()
   WHERE id = p_keep_id;
 
@@ -237,3 +242,16 @@ BEGIN
   );
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION private.merge_voice_actors(bigint, bigint[], jsonb)
+  FROM PUBLIC, anon, authenticated, service_role;
+
+-- Preserve the existing admin RPC signature while callers move to preview/apply.
+CREATE OR REPLACE FUNCTION public.merge_voice_actor_duplicates_atomic(
+  p_keep_id integer, p_other_ids integer[], p_updates jsonb DEFAULT '{}'::jsonb
+)
+RETURNS jsonb
+LANGUAGE sql SECURITY DEFINER SET search_path TO ''
+AS $$
+  SELECT private.merge_voice_actors(p_keep_id, p_other_ids::bigint[], p_updates);
+$$;
