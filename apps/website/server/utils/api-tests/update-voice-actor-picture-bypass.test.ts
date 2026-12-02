@@ -93,13 +93,16 @@ describe("voice actor profile-picture mutation paths", () => {
     expect(actorUpdate).not.toHaveBeenCalled();
   });
 
-  it("rejects audit reverts for entity types without a supported rollback", async () => {
+  it.each([
+    { entity_type: "studio", action: "update" },
+    { entity_type: "voice_actor", action: "merge_voice_actors" },
+  ])("rejects unsupported audit reverts for $entity_type $action", async (event) => {
     const auditQuery = {
       select: vi.fn(() => auditQuery),
       eq: vi.fn(() => auditQuery),
       single: vi.fn(async () => ({
         data: {
-          entity_type: "studio",
+          ...event,
           entity_id: "41",
           new_value: { name: "Studio" },
           previous_value: { name: "Old studio" },
