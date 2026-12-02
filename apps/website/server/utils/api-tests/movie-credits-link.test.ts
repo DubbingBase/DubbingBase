@@ -143,6 +143,7 @@ describe("credits sync with a movie character", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).data[0]).toMatchObject({ action: "create" });
     expect(routeMocks.rpc).toHaveBeenCalledWith("api_mutate_credits", {
+      p_token_id: "token",
       p_user_id: "admin-user",
       p_operation: "sync",
       p_items: [
@@ -155,6 +156,15 @@ describe("credits sync with a movie character", () => {
         }),
       ],
     });
+  });
+
+  it("returns HTTP 429 when the token exhausts its credit budget", async () => {
+    routeMocks.rpc.mockResolvedValue({ data: null, error: { code: "PT429" } });
+
+    const response = await request("/movies/234004/credits/sync", "POST", syncBody());
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ error: { code: "rate_limited" } });
   });
 
   it("previews the link in a dry run", async () => {
@@ -182,6 +192,7 @@ describe("credits sync with a movie character", () => {
       changes: { movie_character_id: { from: null, to: roleId } },
     });
     expect(routeMocks.rpc).toHaveBeenCalledWith("api_mutate_credits", {
+      p_token_id: "token",
       p_user_id: "admin-user",
       p_operation: "sync",
       p_items: [{ work_id: 9, expected_updated_at: version, movie_character_id: roleId }],
@@ -296,6 +307,7 @@ describe("PATCH /movies/{id}/credits/{workId}", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ id: 9, movie_character_id: roleId });
     expect(routeMocks.rpc).toHaveBeenCalledWith("api_mutate_credits", {
+      p_token_id: "token",
       p_user_id: "admin-user",
       p_operation: "update",
       p_items: [{ work_id: 9, expected_updated_at: version, movie_character_id: roleId }],

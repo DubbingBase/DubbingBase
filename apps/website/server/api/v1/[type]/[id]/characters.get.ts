@@ -9,6 +9,8 @@ const PAGE = 1000;
 
 export const route = defineApiRoute({
   summary: "List the characters credited on a media entry",
+  description:
+    "Lists locally registered roles and character names from dubbing credits. An imported movie or show can return an empty data array even when TMDB lists a cast. Register a TMDB role with PUT /{type}/{id}/cast/{castId}/character.",
   tags: ["Credits"],
   scope: "characters:read",
   notFound: MEDIA_NOT_FOUND_DESCRIPTION,

@@ -1288,10 +1288,12 @@ export type Database = {
         };
         Returns: Json;
       };
-      api_mutate_credits: {
-        Args: { p_items: Json; p_operation: string; p_user_id: string };
-        Returns: Json;
-      };
+      api_mutate_credits:
+        | { Args: { p_items: Json; p_operation: string; p_user_id: string }; Returns: Json }
+        | {
+            Args: { p_items: Json; p_operation: string; p_token_id: string; p_user_id: string };
+            Returns: Json;
+          };
       api_set_game_character_character: {
         Args: {
           p_actor_id: string;

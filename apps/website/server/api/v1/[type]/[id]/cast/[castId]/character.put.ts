@@ -34,7 +34,7 @@ export const route = defineApiRoute({
     "For a movie, `castId` is TMDB's `cast_id` of the entry in the movie's credits (not the person's TMDB id); for a show, it is TMDB's `credit_id` of the role (24 hex digits) in the show's aggregate credits. It must belong to the title on TMDB. " +
     "The first call registers the character of that entry, named as TMDB names the character. " +
     "Send `character_id` to link it to an existing DubbingBase character, to move it, or `null` to unlink; send `create_character` to create one and link it. " +
-    "Credits are not touched, and names never link anything: only the ids you send do. " +
+    "To link the website cast card, pass the returned `movie_character_id` or `show_character_id` to `POST /{type}/{id}/credits/sync` for up to 50 credits at once. Include each existing credit’s language, voice actor, actor_id and character name so sync can match it. To update a specific credit by ID, PATCH `/{type}/{id}/credits/{workId}` with just the role ID. Keep actor_id so the credit stays on the actor’s card. The PUT alone leaves existing credits unchanged. " +
     "Retrying with the same `Idempotency-Key` returns the original result.",
   tags: ["Characters"],
   scope: "characters:update",

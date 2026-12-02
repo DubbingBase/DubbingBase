@@ -172,6 +172,7 @@ type CreditOperation = "create" | "update" | "sync";
 export async function mutateCredits(
   event: H3Event,
   userId: string,
+  tokenId: string,
   operation: CreditOperation,
   items: Json[],
   label: (index: number) => string,
@@ -180,6 +181,7 @@ export async function mutateCredits(
   const client = event.context.supabaseAdmin || useSupabaseAdmin(event);
   const { data, error } = await client.rpc("api_mutate_credits", {
     p_user_id: userId,
+    p_token_id: tokenId,
     p_operation: operation,
     p_items: items,
   });
@@ -197,6 +199,12 @@ export async function mutateCredits(
           412,
           "precondition_failed",
           "The cast order changed since you read it; read it again and retry. Nothing was written.",
+        );
+      case "PT429":
+        throw new ApiError(
+          429,
+          "rate_limited",
+          "This API token has reached its hourly credit write limit; retry after the UTC hour changes.",
         );
       case "55000":
       case "23505":

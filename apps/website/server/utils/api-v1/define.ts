@@ -64,6 +64,7 @@ export interface ApiRouteDefinition<
   idempotent?: boolean;
   notFound?: string;
   conflict?: string;
+  rateLimited?: string;
   response: TResponse;
   handler: (input: {
     event: H3Event;
@@ -93,6 +94,7 @@ export interface ApiRouteDocs {
   idempotent?: boolean;
   notFound?: string;
   conflict?: string;
+  rateLimited?: string;
   response: v.GenericSchema;
 }
 
@@ -344,6 +346,7 @@ export function operationFor(docs: ApiRouteDocs, components: SchemaComponents) {
       400: errorResponse("Invalid request"),
       401: errorResponse("Missing, invalid, expired or revoked token"),
       403: errorResponse("The token lacks the required scope"),
+      ...(docs.rateLimited ? { 429: errorResponse(docs.rateLimited) } : {}),
       ...(docs.notFound ? { 404: errorResponse(docs.notFound) } : {}),
       ...(docs.conflict || docs.idempotent
         ? { 409: errorResponse(docs.conflict ?? "The request conflicts with an earlier operation") }
