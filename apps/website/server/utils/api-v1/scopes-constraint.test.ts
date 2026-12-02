@@ -12,7 +12,7 @@ describe("api_tokens.scopes", () => {
   it("accepts exactly the scopes the API defines", () => {
     // The newest migration that mentions the constraint is the one in force.
     const sql = readFileSync(
-      resolve(MIGRATIONS, "20261124120000_api_fine_scopes_characters_actors.sql"),
+      resolve(MIGRATIONS, "20261202190236_voice_actor_merge_api_scope.sql"),
       "utf8",
     );
     const list = /scopes <@ array\[([^\]]+)\]/i.exec(sql)?.[1] ?? "";

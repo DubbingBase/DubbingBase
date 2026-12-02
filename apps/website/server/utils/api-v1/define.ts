@@ -60,10 +60,11 @@ export interface ApiRouteDefinition<
    * `fields` reach the handler as `fields` (absent parts are left out) and are documented in the spec.
    */
   upload?: UploadDefinition;
-  /** Accepts an optional UUID `Idempotency-Key` header; one is generated when it is absent. */
-  idempotent?: boolean;
+  /** Accepts a UUID `Idempotency-Key`. True generates one if absent; "required" rejects absence. */
+  idempotent?: boolean | "required";
   notFound?: string;
   conflict?: string;
+  unprocessable?: string;
   rateLimited?: string;
   response: TResponse;
   handler: (input: {
@@ -91,9 +92,10 @@ export interface ApiRouteDocs {
   query: ObjectSchema;
   body?: v.GenericSchema;
   upload?: UploadDefinition;
-  idempotent?: boolean;
+  idempotent?: boolean | "required";
   notFound?: string;
   conflict?: string;
+  unprocessable?: string;
   rateLimited?: string;
   response: v.GenericSchema;
 }
@@ -182,6 +184,9 @@ export function defineApiRoute<
       let idempotencyKey: string | null = null;
       if (definition.idempotent) {
         const header = getHeader(event, "idempotency-key");
+        if (definition.idempotent === "required" && header === undefined) {
+          throw new ApiError(400, "invalid_request", "Idempotency-Key is required.");
+        }
         if (header !== undefined && !isUuid(header)) {
           throw new ApiError(400, "invalid_request", "Idempotency-Key must be a UUID.");
         }
@@ -280,7 +285,7 @@ export function operationFor(docs: ApiRouteDocs, components: SchemaComponents) {
         {
           name: "Idempotency-Key",
           in: "header",
-          required: false,
+          required: docs.idempotent === "required",
           description:
             "A UUID you generate. Retrying a request with the same key never applies it twice.",
           schema: { type: "string", format: "uuid" },
@@ -346,6 +351,7 @@ export function operationFor(docs: ApiRouteDocs, components: SchemaComponents) {
       400: errorResponse("Invalid request"),
       401: errorResponse("Missing, invalid, expired or revoked token"),
       403: errorResponse("The token lacks the required scope"),
+      ...(docs.unprocessable ? { 422: errorResponse(docs.unprocessable) } : {}),
       ...(docs.rateLimited ? { 429: errorResponse(docs.rateLimited) } : {}),
       ...(docs.notFound ? { 404: errorResponse(docs.notFound) } : {}),
       ...(docs.conflict || docs.idempotent
