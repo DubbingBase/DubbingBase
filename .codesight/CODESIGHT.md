@@ -5,7 +5,7 @@
 
 > 110 routes | 36 models | 154 components | 168 lib files | 52 env vars | 15 middleware | 45% test coverage
 > **Token savings:** this file is ~22,500 tokens. Without it, AI exploration would cost ~184,700 tokens. **Saves ~162,300 tokens per conversation.**
-> **Last scanned:** 2026-12-01 19:30 — re-run after significant changes
+> **Last scanned:** 2026-12-02 08:43 — re-run after significant changes
 
 ---
 
@@ -1409,11 +1409,10 @@
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`
   - `jdx/mise-action@v2`
-- **e2e-tests** on `ubuntu-latest` — 8 steps (needs: detect)
+- **e2e-tests** on `ubuntu-latest` — 7 steps (needs: detect)
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`
-  - `jdx/mise-action@v2`
 - **frontend-tests** on `ubuntu-latest` — 5 steps (needs: detect)
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`
