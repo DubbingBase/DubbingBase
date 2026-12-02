@@ -305,6 +305,14 @@
                   />
                 </svg>
               </div>
+              <button
+                type="button"
+                :disabled="unlinkingId === link.id"
+                class="ml-2 px-3 py-1.5 text-xs font-semibold rounded-lg border theme-status-danger theme-status-danger-text disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                @click="unlinkUserVoiceActor(link)"
+              >
+                {{ $t("admin.userVaProfiles.unlink") }}
+              </button>
             </div>
           </div>
         </template>
@@ -342,6 +350,7 @@ import { useMediaImage } from "~/composables/useMediaImage";
 
 const mediaImage = useMediaImage();
 const supabase = useSupabaseClient();
+const { t } = useI18n();
 
 const getProfilePictureUrl = (path: string | null) =>
   mediaImage(path, { storageBucket: "voice_actor_profile_pictures" });
@@ -379,7 +388,7 @@ const pendingLinkRequest = ref<{
   voiceActorId: number;
 } | null>(null);
 
-type ExistingLink = Pick<Tables<"user_voice_actor_links">, "id" | "user_id"> & {
+type ExistingLink = Pick<Tables<"user_voice_actor_links">, "id" | "user_id" | "voice_actor_id"> & {
   userEmail: string;
   voiceActorName: string;
   voiceActorImage: string | null;
@@ -418,7 +427,7 @@ const {
     // Fetch existing links
     const { data: linksData, error: linksError } = await supabase
       .from("user_voice_actor_links")
-      .select("id, user_id, voice_actors(id, firstname, lastname, profile_picture)")
+      .select("id, user_id, voice_actor_id, voice_actors(id, firstname, lastname, profile_picture)")
       .order("created_at", { ascending: false });
     if (linksError) throw linksError;
 
@@ -441,6 +450,7 @@ watch(
       existingLinks.value = data.links.map((link) => ({
         id: link.id,
         user_id: link.user_id,
+        voice_actor_id: link.voice_actor_id,
         userEmail: userEmails.get(link.user_id) || "Unknown User",
         voiceActorName: link.voice_actors
           ? `${link.voice_actors.firstname} ${link.voice_actors.lastname}`
@@ -570,6 +580,47 @@ const linkUserVoiceActor = async () => {
     showToast(readErrorMessage(err) || "Failed to link profile", "error");
   } finally {
     linking.value = false;
+  }
+};
+
+// One request id per link and attempt, so a retry after a network failure replays the same
+// unlink instead of being treated as a new one.
+const pendingUnlinkRequests = new Map<string, string>();
+const unlinkingId = ref<string | null>(null);
+
+const unlinkUserVoiceActor = async (link: ExistingLink) => {
+  if (
+    !window.confirm(
+      t("admin.userVaProfiles.unlinkConfirm", {
+        user: link.userEmail,
+        actor: link.voiceActorName,
+      }),
+    )
+  ) {
+    return;
+  }
+  const requestId = pendingUnlinkRequests.get(link.id) ?? crypto.randomUUID();
+  pendingUnlinkRequests.set(link.id, requestId);
+
+  unlinkingId.value = link.id;
+  try {
+    await $fetch("/api/unlink-user-voice-actor", {
+      method: "POST",
+      body: {
+        request_id: requestId,
+        user_id: link.user_id,
+        voice_actor_id: link.voice_actor_id,
+        link_id: link.id,
+      },
+    });
+    pendingUnlinkRequests.delete(link.id);
+    showToast(t("admin.userVaProfiles.unlinkSuccess"), "success");
+    fetchExistingLinks();
+  } catch (err: unknown) {
+    console.error("Error unlinking user from voice actor:", err);
+    showToast(readErrorMessage(err) || t("admin.userVaProfiles.unlinkFailed"), "error");
+  } finally {
+    unlinkingId.value = null;
   }
 };
 

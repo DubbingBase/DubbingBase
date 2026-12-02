@@ -182,6 +182,18 @@ describe("POST /api/link-user-voice-actor", () => {
     expect(failed.status).toBe(500);
   });
 
+  it("tells the admin when the account has not confirmed its email", async () => {
+    rpcMock.mockResolvedValueOnce({ data: null, error: { code: "P2002" } });
+    const response = await post({
+      request_id: requestId,
+      user_id: targetUserId,
+      voice_actor_id: 41,
+    });
+
+    expect(response.status).toBe(422);
+    expect(await response.text()).toMatch(/confirm their email/);
+  });
+
   it("returns the original result for a stable request retry", async () => {
     rpcMock.mockResolvedValue({
       data: [

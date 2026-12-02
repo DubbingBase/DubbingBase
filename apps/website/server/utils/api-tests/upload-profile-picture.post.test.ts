@@ -39,6 +39,8 @@ const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x
 type User = { id: string; app_metadata?: { role?: string; trusted?: boolean; blocked?: boolean } };
 type MockOptions = {
   picture?: string | null;
+  /** The signed-in account is linked to the voice actor. */
+  linked?: boolean;
   voiceActorExists?: boolean;
   uploadError?: boolean;
   rpcError?: { code: string };
@@ -71,8 +73,16 @@ function createSupabaseMock(options: MockOptions) {
       error: null,
     })),
   };
+  const linkQuery = {
+    select: vi.fn(() => linkQuery),
+    eq: vi.fn(() => linkQuery),
+    maybeSingle: vi.fn(async () => ({
+      data: options.linked ? { id: "link-1" } : null,
+      error: null,
+    })),
+  };
   const supabase = {
-    from: vi.fn(() => query),
+    from: vi.fn((table: string) => (table === "user_voice_actor_links" ? linkQuery : query)),
     rpc,
     storage: { from: vi.fn(() => ({ upload, remove })) },
   };
@@ -158,6 +168,31 @@ describe("POST /api/upload-profile-picture", () => {
     expect(response.status).toBe(403);
     expect(upload).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("lets the voice actor's linked account replace their own picture", async () => {
+    const { response, rpc, supabase } = await post({
+      user: { id: "linked-1", app_metadata: { role: "user" } },
+      mock: { picture: "41/11111111-1111-4111-8111-111111111111.png", linked: true },
+    });
+    expect(response.status).toBe(200);
+    expect(supabase.from).toHaveBeenCalledWith("user_voice_actor_links");
+    expect(rpc).toHaveBeenCalledWith(
+      "controlled_set_voice_actor_picture",
+      expect.objectContaining({ p_actor_id: "linked-1", p_voice_actor_id: 41 }),
+    );
+  });
+
+  it("does not look up the link for a first picture or a trusted account", async () => {
+    const first = await post({ mock: { picture: null } });
+    expect(first.response.status).toBe(200);
+    expect(first.supabase.from).not.toHaveBeenCalledWith("user_voice_actor_links");
+    const trusted = await post({
+      user: { id: "trusted-1", app_metadata: { trusted: true } },
+      mock: { picture: "41/old.png" },
+    });
+    expect(trusted.response.status).toBe(200);
+    expect(trusted.supabase.from).not.toHaveBeenCalledWith("user_voice_actor_links");
   });
 
   it("lets a trusted account replace a picture and keeps the old file for restoration", async () => {

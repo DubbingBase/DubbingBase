@@ -3,6 +3,7 @@ import { MediaService } from "../../utils/services/media";
 import { APP_LOCALES } from "@app/shared-logic";
 import { useSupabaseAdmin } from "../../utils/db/client";
 import { loadPictureCredits } from "../../utils/voice-actor-picture";
+import { isVoiceActorClaimed } from "../../utils/voice-actor-claim";
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, "id");
   if (!id) {
@@ -43,11 +44,19 @@ export default defineEventHandler(async (event) => {
       ? ((await loadPictureCredits(useSupabaseAdmin(event), [picturePath])).get(picturePath) ??
         null)
       : null;
-    if (!pageProjection) return { ...baseData, pictureCredit };
+    // Cosmetic (the claim block and the verified badge), so a failure must not break the page.
+    const claimed = await isVoiceActorClaimed(useSupabaseAdmin(event), voiceActorId).catch(
+      (claimError: unknown) => {
+        console.error("Failed to read voice actor claim state", claimError);
+        return false;
+      },
+    );
+    if (!pageProjection) return { ...baseData, pictureCredit, claimed };
 
     return {
       ...baseData,
       pictureCredit,
+      claimed,
       workCount: baseData.voiceActor.work.length,
       voiceActor: { ...baseData.voiceActor, work: [] },
       enhancedWorks: baseData.enhancedWorks.map(({ media, ...work }) => ({

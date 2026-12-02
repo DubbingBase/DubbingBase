@@ -26,6 +26,9 @@ function mapRpcError(code: string): never {
     throw linkError(403, "Only administrators can link a user to a voice actor");
   }
   if (code === "P0002") throw linkError(404, "User or voice actor not found");
+  if (code === "P2002") {
+    throw linkError(422, "The user must confirm their email before being linked");
+  }
   if (code === "P2001" || code === "23505") {
     throw linkError(409, "The user voice-actor link request conflicts with current data");
   }

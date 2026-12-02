@@ -3,7 +3,9 @@ import { notifyContributionEdit } from "../utils/notifications/contribution";
 import { getRequestHeader, getRequestIP } from "h3";
 import { useSupabaseAdmin } from "../utils/db/client";
 import { parsePictureCredit } from "@app/shared-logic";
+import { isLinkedToVoiceActor } from "../utils/voice-actor-claim";
 import {
+  PICTURE_REPLACE_DENIED,
   PictureError,
   checkPictureFile,
   enforceUploadLimit,
@@ -91,13 +93,19 @@ export default defineEventHandler(async (event) => {
     }
 
     const isAdmin = user.app_metadata?.role === "admin";
-    const canReplace = isAdmin || user.app_metadata?.trusted === true;
     const previousPicture = voiceActor.profile_picture;
     const isFirstUpload = previousPicture === null || previousPicture === "";
-    if (!isFirstUpload && !canReplace) {
+    // The voice actor whose account is linked to this profile may replace its picture too.
+    // This is an early denial; the database function checks the live link again.
+    const canReplace =
+      isFirstUpload ||
+      isAdmin ||
+      user.app_metadata?.trusted === true ||
+      (await isLinkedToVoiceActor(supabaseAdmin, user.id, vaId));
+    if (!canReplace) {
       throw createError({
         statusCode: 403,
-        message: "Only trusted contributors and admins can replace a profile picture",
+        message: PICTURE_REPLACE_DENIED,
       });
     }
 

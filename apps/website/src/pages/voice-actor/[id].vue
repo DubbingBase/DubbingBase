@@ -11,6 +11,15 @@
     >
       <template #metadata>
         <span
+          v-if="claimed"
+          :title="$t('claimProfile.verifiedBadgeTitle')"
+          class="theme-status-success theme-status-success-text inline-flex items-center gap-1.5 font-medium text-sm md:text-base px-3 py-1.5 rounded-lg"
+          data-testid="verified-profile-badge"
+        >
+          <BadgeCheckIcon class="w-4 h-4" aria-hidden="true" />
+          {{ $t("claimProfile.verifiedBadge") }}
+        </span>
+        <span
           v-if="voiceActor.nationality"
           class="theme-text font-medium text-sm md:text-base theme-surface-overlay backdrop-blur-md px-3 py-1.5 rounded-lg"
         >
@@ -59,6 +68,26 @@
             </p>
           </section>
         </div>
+
+        <!-- Same for every visitor, so the cached page stays identical: it only asks who owns the page. -->
+        <aside
+          v-if="!claimed"
+          class="mb-12 max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border theme-border-subtle theme-border theme-surface px-4 py-3"
+          data-testid="claim-profile-block"
+        >
+          <p class="text-sm theme-text-secondary">
+            <span class="font-semibold theme-text">{{
+              $t("claimProfile.blockTitle", { name: voiceActorDisplayName })
+            }}</span>
+            {{ $t("claimProfile.blockBody") }}
+          </p>
+          <NuxtLink
+            :to="localePath({ path: '/claim-profile', query: { voice_actor: voiceActorId } })"
+            class="shrink-0 text-sm font-semibold theme-primary-text theme-hover-primary-text hover:underline"
+          >
+            {{ $t("claimProfile.blockCta") }}
+          </NuxtLink>
+        </aside>
       </template>
 
       <template #actions>
@@ -718,6 +747,7 @@ import { useRouter, useRoute } from "vue-router";
 import {
   Clapperboard as ClapperboardIcon,
   User as UserIcon,
+  BadgeCheck as BadgeCheckIcon,
   Search as SearchIcon,
   Layers as LayersIcon,
   Film as FilmIcon,
@@ -808,6 +838,7 @@ const { data, pending, error } = voiceActorDataRequest;
 if (import.meta.server && error.value) throw error.value;
 
 const voiceActorData = useVoiceActorData(data);
+const claimed = computed(() => data.value?.claimed === true);
 const { voiceActor, profilePicture, backdropPath, loading, searchQuery, filteredEnhancedWork } =
   voiceActorData;
 
