@@ -1050,6 +1050,10 @@ const isAdmin = computed(() => {
   return user.value?.app_metadata?.role === "admin";
 });
 const isTrusted = computed(() => user.value?.app_metadata?.trusted === true);
+// The account an admin linked to this profile: the voice actor themself, who may change their
+// own picture and its credit. The database function checks the live link again on every write.
+const isLinked = ref(false);
+const { isLinkedTo } = useVoiceActorOwnership();
 
 // Form inputs
 const firstname = ref("");
@@ -1069,9 +1073,12 @@ const socialMedia = ref({
 const tmdbId = ref("");
 const wikidataId = ref("");
 const profilePicture = ref("");
-// Anyone may add a first picture; replacing an existing one needs a trusted account or an
-// admin. The upload route enforces the same rule against the live account flags.
-const canChangePicture = computed(() => isAdmin.value || isTrusted.value || !profilePicture.value);
+// Anyone may add a first picture; replacing an existing one needs a trusted account, an admin
+// or the profile's linked voice actor. The upload route enforces the same rule against the live
+// account flags.
+const canChangePicture = computed(
+  () => isAdmin.value || isTrusted.value || isLinked.value || !profilePicture.value,
+);
 
 const resolvedProfilePicture = computed(() => {
   if (!profilePicture.value) return "";
@@ -1096,10 +1103,15 @@ const currentPictureCredit = shallowRef<PictureCredit | null>(null);
 const isStoredPicture = computed(
   () => Boolean(profilePicture.value) && !/^[a-z][a-z0-9+.-]*:/i.test(profilePicture.value),
 );
-// Anyone may add a missing credit; changing one needs a trusted account or an admin.
+// Anyone may add a missing credit; changing one needs a trusted account, an admin or the
+// profile's linked voice actor.
 const canEditPictureCredit = computed(
   () =>
-    Boolean(previewImage.value) || isAdmin.value || isTrusted.value || !currentPictureCredit.value,
+    Boolean(previewImage.value) ||
+    isAdmin.value ||
+    isTrusted.value ||
+    isLinked.value ||
+    !currentPictureCredit.value,
 );
 const showPictureCredit = computed(() => Boolean(previewImage.value) || isStoredPicture.value);
 const { getPictureCredit } = useVoiceActorPictureCredit();
@@ -1257,6 +1269,7 @@ const { data: initialData } = await useAsyncData(
     return {
       voiceActor: va,
       linkedWorks: await fetchLinkedWorks(numId),
+      isLinked: user.value ? await isLinkedTo(user.value.id, numId) : false,
     };
   },
   { getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp) },
@@ -1284,6 +1297,7 @@ watch(
         profileBaseline = voiceActorProfilePayload(data.voiceActor);
       }
       linkedWorks.value = data.linkedWorks;
+      isLinked.value = data.isLinked;
     }
   },
   { immediate: true },

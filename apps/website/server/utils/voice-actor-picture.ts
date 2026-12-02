@@ -3,6 +3,12 @@ import { isPictureLicense, readProperty, type PictureCredit } from "@app/shared-
 import type { H3Event } from "h3";
 import type { useSupabaseAdmin } from "./db/client";
 
+/** Who may replace an existing picture or change its credit; first pictures and credits are open. */
+export const PICTURE_REPLACE_DENIED =
+  "Only trusted contributors, admins and the voice actor's linked account can replace a profile picture";
+export const PICTURE_CREDIT_DENIED =
+  "Only trusted contributors, admins and the voice actor's linked account can change a picture credit";
+
 /** A failed picture upload, with the HTTP status each caller (website route, public API) reports. */
 export class PictureError extends Error {
   constructor(
@@ -164,10 +170,7 @@ export async function storeVoiceActorPicture(
     );
     const code = swapError?.code;
     if (code === "42501") {
-      throw new PictureError(
-        403,
-        "Only trusted contributors and admins can replace a profile picture",
-      );
+      throw new PictureError(403, PICTURE_REPLACE_DENIED);
     }
     if (code === "40001" || code === "PT409") {
       throw new PictureError(409, "Profile picture changed during upload. Try again.");
@@ -226,10 +229,7 @@ export async function setVoiceActorPictureCredit(
   if (!error) return;
   switch (error.code) {
     case "42501":
-      throw new PictureError(
-        403,
-        "Only trusted contributors and admins can change a picture credit",
-      );
+      throw new PictureError(403, PICTURE_CREDIT_DENIED);
     case "40001":
       throw new PictureError(409, "The picture changed while you edited its credit. Try again.");
     case "P0002":
