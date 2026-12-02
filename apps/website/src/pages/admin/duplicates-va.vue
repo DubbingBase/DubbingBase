@@ -183,316 +183,40 @@
                     </div>
                   </div>
                 </th>
-                <th class="p-4 theme-surface-overlay border-b border-l theme-border min-w-[320px]">
-                  <div class="flex items-center gap-3">
-                    <div
-                      class="h-10 w-10 rounded-full overflow-hidden shrink-0 border theme-border theme-surface-overlay flex items-center justify-center theme-text-muted"
-                    >
-                      <NuxtImg
-                        v-if="keptActor(group)?.profile_picture"
-                        format="webp"
-                        :src="
-                          mediaImage(keptActor(group)?.profile_picture, {
-                            storageBucket: 'voice_actor_profile_pictures',
-                          })
-                        "
-                        class="h-full w-full object-cover"
-                        :alt="`${group.merged.firstname} ${group.merged.lastname}`"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <svg
-                        v-else
-                        class="h-5 w-5"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                        />
-                      </svg>
-                    </div>
-                    <span>{{ $t("admin.duplicates.finalProfile") }}</span>
-                  </div>
-                </th>
               </tr>
             </thead>
-            <tbody class="divide-y theme-divide">
-              <!-- First name Row -->
-              <tr>
-                <td class="p-4 theme-text-muted font-medium theme-surface-overlay">
-                  {{ $t("admin.duplicates.firstName") }}
-                </td>
-                <td
-                  v-for="actor in group.actors"
-                  :key="'n-' + actor.id"
-                  class="p-4 border-l theme-border"
-                  :class="getDiffClass(group.actors, 'firstname')"
-                >
-                  {{ actor.firstname || "-" }}
-                </td>
-                <td class="p-4 border-l theme-border">
-                  <input
-                    v-model="group.merged.firstname"
-                    class="w-full rounded-lg theme-input px-3 py-2"
-                  />
-                  <div class="flex flex-wrap gap-2 mt-2">
-                    <button
-                      v-for="actor in uniqueSuggestions(group.actors, 'firstname')"
-                      :key="`first-${actor.id}`"
-                      type="button"
-                      class="text-xs theme-status-info-text hover:underline"
-                      @click="group.merged.firstname = actor.firstname"
-                    >
-                      {{ actor.firstname }}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-              <!-- Last name Row -->
-              <tr>
-                <td class="p-4 theme-text-muted font-medium theme-surface-overlay">
-                  {{ $t("admin.duplicates.lastName") }}
-                </td>
-                <td
-                  v-for="actor in group.actors"
-                  :key="`last-${actor.id}`"
-                  class="p-4 border-l theme-border"
-                  :class="getDiffClass(group.actors, 'lastname')"
-                >
-                  {{ actor.lastname || "-" }}
-                </td>
-                <td class="p-4 border-l theme-border">
-                  <input
-                    v-model="group.merged.lastname"
-                    class="w-full rounded-lg theme-input px-3 py-2"
-                  />
-                  <div class="flex flex-wrap gap-2 mt-2">
-                    <button
-                      v-for="actor in uniqueSuggestions(group.actors, 'lastname')"
-                      :key="`last-use-${actor.id}`"
-                      type="button"
-                      class="text-xs theme-status-info-text hover:underline"
-                      @click="group.merged.lastname = actor.lastname"
-                    >
-                      {{ actor.lastname }}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-              <!-- Nationality Row -->
-              <tr>
-                <td class="p-4 theme-text-muted font-medium theme-surface-overlay">
-                  {{ $t("profile.nationality") }}
-                </td>
-                <td
-                  v-for="actor in group.actors"
-                  :key="'nat-' + actor.id"
-                  class="p-4 border-l theme-border"
-                  :class="getDiffClass(group.actors, 'nationality')"
-                >
-                  {{ actor.nationality || "-" }}
-                </td>
-                <td class="p-4 border-l theme-border">
-                  <input
-                    v-model="group.merged.nationality"
-                    class="w-full rounded-lg theme-input px-3 py-2"
-                  />
-                  <button
-                    v-for="actor in uniqueSuggestions(group.actors, 'nationality')"
-                    :key="`nat-use-${actor.id}`"
-                    type="button"
-                    class="mr-2 mt-2 text-xs theme-status-info-text hover:underline"
-                    @click="group.merged.nationality = actor.nationality || ''"
-                  >
-                    {{ actor.nationality || $t("admin.duplicates.empty") }}
-                  </button>
-                </td>
-              </tr>
-              <!-- Born Row -->
-              <tr>
-                <td class="p-4 theme-text-muted font-medium theme-surface-overlay">
-                  {{ $t("admin.duplicates.born") }}
-                </td>
-                <td
-                  v-for="actor in group.actors"
-                  :key="'dob-' + actor.id"
-                  class="p-4 border-l theme-border"
-                  :class="getDiffClass(group.actors, 'date_of_birth')"
-                >
-                  {{ actor.date_of_birth ? formatDate(actor.date_of_birth) : "-" }}
-                </td>
-                <td class="p-4 border-l theme-border">
-                  <input
-                    v-model="group.merged.date_of_birth"
-                    type="date"
-                    class="w-full rounded-lg theme-input px-3 py-2"
-                  />
-                  <button
-                    v-for="actor in uniqueSuggestions(group.actors, 'date_of_birth')"
-                    :key="`dob-use-${actor.id}`"
-                    type="button"
-                    class="mr-2 mt-2 text-xs theme-status-info-text hover:underline"
-                    @click="group.merged.date_of_birth = actor.date_of_birth"
-                  >
-                    {{ actor.date_of_birth || $t("admin.duplicates.empty") }}
-                  </button>
-                </td>
-              </tr>
-              <!-- TMDB Row -->
-              <tr>
-                <td class="p-4 theme-text-muted font-medium theme-surface-overlay">
-                  {{ $t("voiceActorEdit.tmdbId") }}
-                </td>
-                <td
-                  v-for="actor in group.actors"
-                  :key="'tmd-' + actor.id"
-                  class="p-4 border-l theme-border"
-                  :class="getDiffClass(group.actors, 'tmdb_id')"
-                >
-                  {{ actor.tmdb_id || "-" }}
-                </td>
-                <td class="p-4 border-l theme-border">
-                  <input
-                    v-model="group.merged.tmdb_id"
-                    type="number"
-                    class="w-full rounded-lg theme-input px-3 py-2"
-                  />
-                  <button
-                    v-for="actor in uniqueSuggestions(group.actors, 'tmdb_id')"
-                    :key="`tmdb-use-${actor.id}`"
-                    type="button"
-                    class="mr-2 mt-2 text-xs theme-status-info-text hover:underline"
-                    @click="group.merged.tmdb_id = actor.tmdb_id"
-                  >
-                    {{ actor.tmdb_id || $t("admin.duplicates.empty") }}
-                  </button>
-                </td>
-              </tr>
-              <!-- Wikidata Row -->
-              <tr>
-                <td class="p-4 theme-text-muted font-medium theme-surface-overlay">
-                  {{ $t("admin.duplicates.wikidata") }}
-                </td>
-                <td
-                  v-for="actor in group.actors"
-                  :key="'wik-' + actor.id"
-                  class="p-4 border-l theme-border font-mono text-xs break-all"
-                  :class="getDiffClass(group.actors, 'wikidata_id')"
-                >
-                  {{ actor.wikidata_id || "-" }}
-                </td>
-                <td class="p-4 border-l theme-border">
-                  <input
-                    v-model="group.merged.wikidata_id"
-                    class="w-full rounded-lg theme-input px-3 py-2"
-                  />
-                  <button
-                    v-for="actor in uniqueSuggestions(group.actors, 'wikidata_id')"
-                    :key="`wik-use-${actor.id}`"
-                    type="button"
-                    class="mr-2 mt-2 text-xs theme-status-info-text hover:underline"
-                    @click="group.merged.wikidata_id = actor.wikidata_id || ''"
-                  >
-                    {{ actor.wikidata_id || $t("admin.duplicates.empty") }}
-                  </button>
-                </td>
-              </tr>
-              <!-- Bio Row -->
-              <tr>
-                <td class="p-4 theme-text-muted font-medium theme-surface-overlay align-top">
-                  {{ $t("admin.duplicates.bio") }}
-                </td>
-                <td
-                  v-for="actor in group.actors"
-                  :key="'bio-' + actor.id"
-                  class="p-4 border-l theme-border align-top max-w-xs"
-                  :class="getDiffClass(group.actors, 'bio')"
-                >
-                  <div
-                    class="line-clamp-4 italic text-xs leading-relaxed"
-                    :class="actor.bio ? '' : 'theme-text-secondary'"
-                  >
-                    {{ actor.bio || "-" }}
-                  </div>
-                </td>
-                <td class="p-4 border-l theme-border">
-                  <textarea
-                    v-model="group.merged.bio"
-                    rows="4"
-                    class="w-full rounded-lg theme-input px-3 py-2"
-                  />
-                  <button
-                    v-for="actor in uniqueSuggestions(group.actors, 'bio')"
-                    :key="`bio-use-${actor.id}`"
-                    type="button"
-                    class="mr-2 mt-2 text-xs theme-status-info-text hover:underline"
-                    @click="group.merged.bio = actor.bio || ''"
-                  >
-                    {{
-                      actor.bio
-                        ? `${actor.firstname} ${actor.lastname}`
-                        : $t("admin.duplicates.empty")
-                    }}
-                  </button>
-                </td>
-              </tr>
-            </tbody>
           </table>
         </div>
 
-        <!-- Group Merge Action Bar -->
-        <div
-          class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-4 border-t theme-border theme-surface-overlay p-4 rounded-xl"
-        >
-          <div class="text-sm">
-            <span v-if="group.selectedId" class="theme-text-secondary"
-              >{{ $t("admin.duplicates.profileToKeep")
-              }}<strong class="theme-status-info-text"
-                >{{ $t("admin.duplicates.idHash") }}{{ group.selectedId }}</strong
-              >{{ $t("admin.duplicates.allOtherDuplicatesMerged") }}</span
-            >
-            <span v-else class="theme-status-warning-text font-medium">{{
-              $t("admin.duplicates.chooseProfileToKeep")
-            }}</span>
-          </div>
-
-          <button
-            @click="mergeGroup(group)"
-            :disabled="!group.selectedId || mergingGroup[idx]"
-            class="py-2 px-4 bg-green-600 hover:bg-green-500 disabled:bg-[var(--app-color-surface-muted)] disabled:text-[var(--app-color-text-muted)] text-white font-semibold rounded-xl text-sm transition-all duration-150 flex items-center justify-center shrink-0 shadow-lg shadow-green-900/10"
-          >
-            <span
-              v-if="mergingGroup[idx]"
-              class="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"
-            ></span>
-            <span>{{
-              mergingGroup[idx]
-                ? $t("admin.duplicates.merging")
-                : $t("admin.duplicates.mergeSelected")
-            }}</span>
-          </button>
-        </div>
+        <label class="block text-sm font-medium">
+          {{ $t("admin.duplicates.chooseProfileToKeep") }}
+          <select v-model="group.selectedId" class="ml-2 rounded-lg theme-input p-2">
+            <option v-for="actor in group.actors" :key="actor.id" :value="actor.id">
+              {{ actor.firstname }} {{ actor.lastname }} (#{{ actor.id }})
+            </option>
+          </select>
+        </label>
+        <fieldset class="flex flex-wrap gap-3 text-sm">
+          <legend class="mb-1 font-medium">{{ $t("admin.mergeReview.includeProfiles") }}</legend>
+          <label v-for="actor in group.actors" :key="actor.id" class="flex items-center gap-1">
+            <input
+              v-if="actor.id !== group.selectedId"
+              v-model="group.includedIds"
+              type="checkbox"
+              :value="actor.id"
+            />
+            <input v-else type="checkbox" checked disabled />
+            {{ actor.firstname }} {{ actor.lastname }} (#{{ actor.id }})
+          </label>
+        </fieldset>
+        <VoiceActorMergeReview
+          v-if="group.selectedId && donorIds(group).length"
+          :key="`${group.selectedId}-${donorIds(group).join('-')}`"
+          :keep-id="group.selectedId"
+          :duplicate-ids="donorIds(group)"
+          @done="fetchDuplicates"
+        />
       </div>
-    </div>
-
-    <!-- Toast Notifications -->
-    <div
-      v-if="toast.show"
-      class="fixed bottom-6 right-6 z-50 p-4 rounded-xl border shadow-2xl text-sm max-w-sm flex items-center space-x-3"
-      :class="
-        toast.type === 'success'
-          ? 'theme-status-success border-[var(--app-color-success-border)] theme-status-success-text'
-          : toast.type === 'error'
-            ? 'theme-status-danger border-[var(--app-color-danger-border)] theme-status-danger-text'
-            : 'theme-surface-overlay theme-border theme-text'
-      "
-    >
-      <span>{{ toast.message }}</span>
     </div>
   </div>
 </template>
@@ -504,6 +228,7 @@ definePageMeta({
 });
 
 import { ref } from "vue";
+import VoiceActorMergeReview from "~/components/admin/VoiceActorMergeReview.vue";
 import type { Tables } from "@app/supabase/types";
 import { useMediaImage } from "~/composables/useMediaImage";
 
@@ -527,10 +252,7 @@ type VoiceActorCandidate = Pick<
 interface DuplicateGroup {
   actors: VoiceActorCandidate[];
   selectedId: number | null;
-  merged: Pick<
-    VoiceActorCandidate,
-    "firstname" | "lastname" | "bio" | "nationality" | "date_of_birth" | "tmdb_id" | "wikidata_id"
-  >;
+  includedIds: number[];
 }
 
 interface DuplicateResponse {
@@ -540,33 +262,6 @@ interface DuplicateResponse {
 const duplicates = ref<DuplicateGroup[]>([]);
 const loading = ref(false);
 const error = ref("");
-const mergingGroup = ref<Record<number, boolean>>({});
-
-const toast = ref({
-  show: false,
-  message: "",
-  type: "info",
-});
-
-const showToast = (message: string, type: "success" | "error" | "info" = "info") => {
-  toast.value = { show: true, message, type };
-  setTimeout(() => {
-    toast.value.show = false;
-  }, 3000);
-};
-
-const isDifferent = (actors: VoiceActorCandidate[], field: keyof VoiceActorCandidate) => {
-  if (!actors || actors.length < 2 || !actors[0]) return false;
-  const firstVal = actors[0][field];
-  return actors.some((a) => a[field] !== firstVal);
-};
-
-const getDiffClass = (actors: VoiceActorCandidate[], field: keyof VoiceActorCandidate) => {
-  return isDifferent(actors, field)
-    ? "theme-status-warning-text font-bold bg-amber-900/30 shadow-[inset_0_0_0_1px_rgba(217,119,6,0.5)]"
-    : "theme-text-secondary";
-};
-
 const calculateScore = (actor: VoiceActorCandidate) => {
   let score = 0;
   if (actor.bio) score += 1;
@@ -602,34 +297,9 @@ const preselectBest = (actors: VoiceActorCandidate[]) => {
   return bestActor.id;
 };
 
-const uniqueSuggestions = (actors: VoiceActorCandidate[], field: keyof VoiceActorCandidate) => {
-  const seen = new Set<string>();
-  return actors.filter((actor) => {
-    const value = String(actor[field] ?? "");
-    if (seen.has(value)) return false;
-    seen.add(value);
-    return true;
-  });
-};
-
-const keptActor = (group: DuplicateGroup) =>
-  group.actors.find((actor) => actor.id === group.selectedId);
-
-const mergedValues = (actors: VoiceActorCandidate[]) => {
-  const best = actors.find((actor) => actor.id === preselectBest(actors)) || actors[0];
-  return {
-    firstname: best?.firstname || "",
-    lastname: best?.lastname || "",
-    bio: best?.bio || actors.find((actor) => actor.bio)?.bio || null,
-    nationality:
-      best?.nationality || actors.find((actor) => actor.nationality)?.nationality || null,
-    date_of_birth:
-      best?.date_of_birth || actors.find((actor) => actor.date_of_birth)?.date_of_birth || null,
-    tmdb_id: best?.tmdb_id || actors.find((actor) => actor.tmdb_id)?.tmdb_id || null,
-    wikidata_id:
-      best?.wikidata_id || actors.find((actor) => actor.wikidata_id)?.wikidata_id || null,
-  };
-};
+function donorIds(group: DuplicateGroup): number[] {
+  return group.includedIds.filter((id) => id !== group.selectedId);
+}
 
 const fetchDuplicates = async () => {
   try {
@@ -642,55 +312,13 @@ const fetchDuplicates = async () => {
     duplicates.value = (data || []).map((group) => ({
       actors: group.actors,
       selectedId: preselectBest(group.actors),
-      merged: mergedValues(group.actors),
+      includedIds: group.actors.map((actor) => actor.id),
     }));
   } catch (err: unknown) {
     console.error("Error fetching voice actor duplicates:", err);
     error.value = err instanceof Error ? err.message : "Failed to find duplicate voice actors.";
   } finally {
     loading.value = false;
-  }
-};
-
-const mergeGroup = async (group: DuplicateGroup) => {
-  if (!group.selectedId) return;
-
-  const groupIndex = duplicates.value.indexOf(group);
-  mergingGroup.value[groupIndex] = true;
-  error.value = "";
-
-  try {
-    const idsToMerge = group.actors.map((a) => a.id).filter((id) => id !== group.selectedId);
-
-    await $fetch("/api/merge_voice_actor_duplicates", {
-      method: "POST",
-      body: {
-        keepId: group.selectedId,
-        ids: idsToMerge,
-        updates: group.merged,
-      },
-    });
-
-    showToast("Duplicate voice actor profiles merged successfully", "success");
-
-    await fetchDuplicates();
-  } catch (err: unknown) {
-    console.error("Error merging duplicate voice actors:", err);
-    showToast(err instanceof Error ? err.message : "Failed to merge profiles", "error");
-  } finally {
-    mergingGroup.value[groupIndex] = false;
-  }
-};
-
-const formatDate = (dateStr: string) => {
-  try {
-    return new Date(dateStr).toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  } catch {
-    return dateStr;
   }
 };
 </script>

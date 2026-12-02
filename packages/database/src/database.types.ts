@@ -1371,6 +1371,19 @@ export type Database = {
         };
         Returns: Json;
       };
+      apply_voice_actor_merge: {
+        Args: {
+          p_field_sources: Json;
+          p_keep_id: number;
+          p_origin?: string;
+          p_other_ids: number[];
+          p_preview_token: string;
+          p_reason: string;
+          p_request_id: string;
+          p_user_id: string;
+        };
+        Returns: Json;
+      };
       archive_media_queue_message: {
         Args: { p_msg_id: number; p_queue_name: string };
         Returns: boolean;
@@ -1729,6 +1742,7 @@ export type Database = {
           replayed: boolean;
         }[];
       };
+      find_voice_actor_merge_survivor: { Args: { p_id: number }; Returns: number };
       find_work_role_identity_matches: {
         Args: {
           p_character_id: number | null;
@@ -1925,6 +1939,10 @@ export type Database = {
           read_ct: number;
           vt: string;
         }[];
+      };
+      preview_voice_actor_merge: {
+        Args: { p_keep_id: number; p_other_ids: number[] };
+        Returns: Json;
       };
       reprocess_legacy_wiki_check_reviews: {
         Args: Record<PropertyKey, never>;

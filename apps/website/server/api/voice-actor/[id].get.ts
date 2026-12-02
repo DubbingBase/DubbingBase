@@ -1,3 +1,4 @@
+import { isError } from "h3";
 import { useTmdbClient } from "../../utils";
 import { MediaService } from "../../utils/services/media";
 import { APP_LOCALES } from "@app/shared-logic";
@@ -10,7 +11,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: "Missing id parameter" });
   }
 
-  const voiceActorId = parseInt(id, 10);
+  let voiceActorId = parseInt(id, 10);
   if (isNaN(voiceActorId)) {
     throw createError({ statusCode: 400, message: "Invalid id parameter" });
   }
@@ -32,13 +33,28 @@ export default defineEventHandler(async (event) => {
   try {
     const tmdbClient = useTmdbClient();
     const mediaService = new MediaService(tmdbClient, acceptLanguage);
-    const baseData = await mediaService.getVoiceActorWithWorkAndMedia(
-      voiceActorId,
-      acceptLanguage,
-      {
+    const getProfile = (actorId: number) =>
+      mediaService.getVoiceActorWithWorkAndMedia(actorId, acceptLanguage, {
         includePotentialWikipediaUrl: !pageProjection,
-      },
-    );
+      });
+    const baseData = await getProfile(voiceActorId).catch(async (failure: unknown) => {
+      if (
+        !isError(failure) ||
+        failure.statusCode !== 404 ||
+        voiceActorId < 1 ||
+        !Number.isSafeInteger(voiceActorId)
+      ) {
+        throw failure;
+      }
+      const { data: survivor, error } = await useSupabaseAdmin(event).rpc(
+        "find_voice_actor_merge_survivor",
+        { p_id: voiceActorId },
+      );
+      if (error) throw error;
+      if (survivor === null) throw failure;
+      voiceActorId = survivor;
+      return getProfile(survivor);
+    });
     const picturePath = baseData.voiceActor.profile_picture;
     const pictureCredit = picturePath
       ? ((await loadPictureCredits(useSupabaseAdmin(event), [picturePath])).get(picturePath) ??

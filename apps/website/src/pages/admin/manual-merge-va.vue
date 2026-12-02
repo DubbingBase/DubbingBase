@@ -507,49 +507,15 @@
         </table>
       </div>
 
-      <!-- Action Bar -->
-      <div
-        class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-4 border-t theme-border theme-surface-overlay p-4 rounded-xl"
-      >
-        <div class="text-sm">
-          <span v-if="selectedKeepId" class="theme-text-secondary"
-            >{{ $t("admin.duplicates.profileToKeep")
-            }}<strong class="theme-status-info-text"
-              >{{ $t("admin.duplicates.idHash") }}{{ selectedKeepId }}</strong
-            >{{ $t("admin.manualMerge.otherProfileMerged") }}</span
-          >
-          <span v-else class="theme-status-warning-text font-medium">{{
-            $t("admin.duplicates.chooseProfileToKeep")
-          }}</span>
-        </div>
-
-        <button
-          @click="mergeActors"
-          :disabled="!selectedKeepId || merging"
-          class="py-2.5 px-6 bg-green-600 hover:bg-green-500 disabled:bg-[var(--app-color-surface-muted)] disabled:text-[var(--app-color-text-muted)] text-white font-semibold rounded-xl text-sm transition-all duration-150 flex items-center justify-center shrink-0 shadow-lg shadow-green-900/10"
-        >
-          <span
-            v-if="merging"
-            class="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"
-          ></span>
-          <span>{{ merging ? "Merging..." : "Merge Profiles" }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Toast Notifications -->
-    <div
-      v-if="toast.show"
-      class="fixed bottom-6 right-6 z-50 p-4 rounded-xl border shadow-2xl text-sm max-w-sm flex items-center space-x-3"
-      :class="
-        toast.type === 'success'
-          ? 'theme-status-success border-[var(--app-color-success-border)] theme-status-success-text'
-          : toast.type === 'error'
-            ? 'theme-status-danger border-[var(--app-color-danger-border)] theme-status-danger-text'
-            : 'theme-surface-overlay theme-border theme-text'
-      "
-    >
-      <span>{{ toast.message }}</span>
+      <VoiceActorMergeReview
+        v-if="selectedKeepId"
+        :key="`${selectedKeepId}-${actorsToCompare.map((actor) => actor.id).join('-')}`"
+        :keep-id="selectedKeepId"
+        :duplicate-ids="
+          actorsToCompare.map((actor) => actor.id).filter((id) => id !== selectedKeepId)
+        "
+        @done="reset"
+      />
     </div>
   </div>
 </template>
@@ -561,7 +527,7 @@ definePageMeta({
 });
 
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
-import { readErrorMessage } from "~/utils/error-message";
+import VoiceActorMergeReview from "~/components/admin/VoiceActorMergeReview.vue";
 import type { Tables } from "@app/supabase/types";
 import { useMediaImage } from "~/composables/useMediaImage";
 
@@ -594,21 +560,7 @@ const worksCount = ref<Record<number, number>>({});
 const loadingWorks = ref(false);
 
 const selectedKeepId = ref<number | null>(null);
-const merging = ref(false);
 const error = ref("");
-
-const toast = ref({
-  show: false,
-  message: "",
-  type: "info",
-});
-
-const showToast = (message: string, type: "success" | "error" | "info" = "info") => {
-  toast.value = { show: true, message, type };
-  setTimeout(() => {
-    toast.value.show = false;
-  }, 3000);
-};
 
 // Computed
 const actorsToCompare = computed(() => {
@@ -775,35 +727,6 @@ const reset = () => {
   searchResultsB.value = [];
   selectedKeepId.value = null;
   error.value = "";
-};
-
-const mergeActors = async () => {
-  if (!selectedKeepId.value || !actorA.value || !actorB.value) return;
-
-  merging.value = true;
-  error.value = "";
-
-  try {
-    const otherId = selectedKeepId.value === actorA.value.id ? actorB.value.id : actorA.value.id;
-
-    await $fetch("/api/merge_voice_actor_duplicates", {
-      method: "POST",
-      body: {
-        keepId: selectedKeepId.value,
-        ids: [otherId],
-      },
-    });
-
-    showToast("Voice actor profiles merged successfully!", "success");
-
-    // Reset after success
-    reset();
-  } catch (err: unknown) {
-    console.error("Error merging voice actors:", err);
-    showToast(readErrorMessage(err) || "Failed to merge profiles", "error");
-  } finally {
-    merging.value = false;
-  }
 };
 
 const formatDate = (dateStr: string) => {
