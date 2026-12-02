@@ -58,6 +58,9 @@ export default defineAdminHandler(async (event) => {
     p_updates: updates,
   });
 
+  if (rpcError?.code === "PT409") {
+    throw createError({ statusCode: 409, message: rpcError.message });
+  }
   if (rpcError) {
     throw createError({ statusCode: 500, message: rpcError.message });
   }
