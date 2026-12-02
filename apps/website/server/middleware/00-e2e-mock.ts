@@ -1437,6 +1437,10 @@ export default defineEventHandler(async (event) => {
 
   // 1. Voice Actor Detail
   if (path.startsWith("/api/voice-actor/")) {
+    if (path === "/api/voice-actor/998" && url.searchParams.get("projection") === "page") {
+      const response = { ...projectVoiceActorPage(MOCK_VOICE_ACTOR), mergedIntoId: 1 };
+      return send(event, JSON.stringify(response), "application/json");
+    }
     const data =
       path === "/api/voice-actor/999" ? MOCK_VOICE_ACTOR_WITH_UNRESOLVED_WORK : MOCK_VOICE_ACTOR;
     const response =

@@ -196,6 +196,12 @@ test.describe("Voice Actor Profile & Filmography", () => {
     api.expectNoErrors();
   });
 
+  test("permanently redirects a merged profile to its survivor", async ({ request }) => {
+    const response = await request.get("/voice-actor/998", { maxRedirects: 0 });
+    expect(response.status()).toBe(308);
+    expect(response.headers().location).toBe("/voice-actor/1");
+  });
+
   test("keeps unresolved actors anonymous and non-navigable", async ({ page }) => {
     const api = await setupMockApi(page);
     await page.unroute("**/api/**");

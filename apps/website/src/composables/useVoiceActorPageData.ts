@@ -15,9 +15,14 @@ type VoiceActorPageResponse = Omit<VoiceActorResponse, "enhancedWorks"> & {
   workCount: number;
   /** An admin linked an account to this voice actor: the profile is run by the voice actor. */
   claimed?: boolean;
+  mergedIntoId?: number;
 };
 
-type VoiceActorPageDataPayload = VoiceActorDataPayload & { workCount: number; claimed: boolean };
+type VoiceActorPageDataPayload = VoiceActorDataPayload & {
+  workCount: number;
+  claimed: boolean;
+  mergedIntoId?: number;
+};
 
 export async function fetchVoiceActorPageData(
   id: string | number,
@@ -60,6 +65,7 @@ export async function fetchVoiceActorPageData(
       profilePicture: response.voiceActor.profile_picture,
       pictureCredit: response.pictureCredit ?? null,
       claimed: response.claimed ?? false,
+      mergedIntoId: response.mergedIntoId,
       backdropPath: response.backdropPath ?? null,
     };
   } catch (error) {
