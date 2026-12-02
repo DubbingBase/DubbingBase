@@ -3,7 +3,7 @@
 **Stack:** nuxt | none | typescript
 **Monorepo:** @app/website, @app/supabase, @app/locales, @app/shared-logic
 
-111 routes | 36 models | 52 env vars | 862 import links
+111 routes | 37 models | 52 env vars | 862 import links
 
 **API areas:** /api/actor, /api/admin, /api/advertisement, /api/audiobook, /api/career-grid, /api/character, /api/character-portraits, /api/characters, /api/count-voice-actor-works, /api/dashboard-stats
 

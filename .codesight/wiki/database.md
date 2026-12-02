@@ -2,7 +2,7 @@
 
 > **Navigation aid.** Schema shapes and field types extracted via AST. Read the actual schema source files before writing migrations or query logic.
 
-**unknown** — 36 models
+**unknown** — 37 models
 
 ### voice_actors
 
@@ -366,6 +366,14 @@ fk: uploaded_by
 - `author`: text _(required)_
 - `source_url`: text
 - `uploaded_by`: uuid _(fk)_
+
+### api_token_credit_quota
+
+fk: token_id
+
+- `token_id`: uuid _(required, fk)_
+- `hour_start`: timestamp(tz) _(required)_
+- `write_count`: integer _(required)_
 
 ## Schema Source Files
 

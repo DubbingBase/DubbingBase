@@ -1,7 +1,7 @@
 # Test Coverage
 
 > **45%** of routes and models are covered by tests
-> 223 test files found
+> 224 test files found
 
 ## Covered Routes
 
@@ -74,3 +74,4 @@
 - game_cast_orders
 - game_cast_order_entries
 - images
+- api_token_credit_quota

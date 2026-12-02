@@ -3,9 +3,9 @@
 > **Stack:** nuxt | none | vue | typescript
 > **Monorepo:** @app/website, @app/supabase, @app/locales, @app/shared-logic
 
-> 111 routes | 36 models | 155 components | 170 lib files | 52 env vars | 15 middleware | 45% test coverage
-> **Token savings:** this file is ~22,600 tokens. Without it, AI exploration would cost ~186,100 tokens. **Saves ~163,500 tokens per conversation.**
-> **Last scanned:** 2026-12-02 13:22 — re-run after significant changes
+> 111 routes | 37 models | 155 components | 170 lib files | 52 env vars | 15 middleware | 45% test coverage
+> **Token savings:** this file is ~22,700 tokens. Without it, AI exploration would cost ~186,500 tokens. **Saves ~163,800 tokens per conversation.**
+> **Last scanned:** 2026-12-02 13:44 — re-run after significant changes
 
 ---
 
@@ -383,6 +383,11 @@
 - source_url: text
 - uploaded_by: uuid (fk)
 
+### api_token_credit_quota
+- token_id: uuid (required, fk)
+- hour_start: timestamp(tz) (required)
+- write_count: integer (required)
+
 ---
 
 # Components
@@ -573,7 +578,7 @@
   - function requireMedia: (event, key) => Promise<void>
   - function requireCredit: (event, key, workId) => void
   - function errorCode: (error) => string
-  - function mutateCredits: (event, userId, operation, items, label) => void
+  - function mutateCredits: (event, userId, tokenId, operation, items, label) => void
   - _...8 more_
 - `apps/website/server/utils/api-v1/define.ts`
   - function defineApiRoute: (definition, TQuery, TResponse, TBody>) => void
@@ -1315,7 +1320,7 @@
 # Test Coverage
 
 > **45%** of routes and models are covered by tests
-> 223 test files found
+> 224 test files found
 
 ## Covered Routes
 
@@ -1388,6 +1393,7 @@
 - game_cast_orders
 - game_cast_order_entries
 - images
+- api_token_credit_quota
 
 ---
 

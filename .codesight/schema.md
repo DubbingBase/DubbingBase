@@ -254,3 +254,8 @@
 - author: text (required)
 - source_url: text
 - uploaded_by: uuid (fk)
+
+### api_token_credit_quota
+- token_id: uuid (required, fk)
+- hour_start: timestamp(tz) (required)
+- write_count: integer (required)

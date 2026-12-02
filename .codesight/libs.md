@@ -26,7 +26,7 @@
   - function requireMedia: (event, key) => Promise<void>
   - function requireCredit: (event, key, workId) => void
   - function errorCode: (error) => string
-  - function mutateCredits: (event, userId, operation, items, label) => void
+  - function mutateCredits: (event, userId, tokenId, operation, items, label) => void
   - _...8 more_
 - `apps/website/server/utils/api-v1/define.ts`
   - function defineApiRoute: (definition, TQuery, TResponse, TBody>) => void

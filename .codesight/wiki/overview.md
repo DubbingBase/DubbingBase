@@ -8,7 +8,7 @@
 
 ## Scale
 
-111 API routes · 36 database models · 155 UI components · 170 library files · 15 middleware layers · 52 environment variables
+111 API routes · 37 database models · 155 UI components · 170 library files · 15 middleware layers · 52 environment variables
 
 ## Subsystems
 
@@ -87,7 +87,7 @@
 - **[Voice-actor-picture-credit.post](./voice-actor-picture-credit.post.md)** — 1 routes — touches: auth
 - **[Voice-actors.get](./voice-actors.get.md)** — 1 routes
 
-**Database:** unknown, 36 models — see [database.md](./database.md)
+**Database:** unknown, 37 models — see [database.md](./database.md)
 
 **UI:** 155 components (vue) — see [ui.md](./ui.md)
 
