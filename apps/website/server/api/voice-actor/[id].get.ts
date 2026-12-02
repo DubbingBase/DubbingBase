@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: "Missing id parameter" });
   }
 
-  let voiceActorId = parseInt(id, 10);
+  const voiceActorId = parseInt(id, 10);
   if (isNaN(voiceActorId)) {
     throw createError({ statusCode: 400, message: "Invalid id parameter" });
   }
@@ -37,6 +37,7 @@ export default defineEventHandler(async (event) => {
       mediaService.getVoiceActorWithWorkAndMedia(actorId, acceptLanguage, {
         includePotentialWikipediaUrl: !pageProjection,
       });
+    let mergedIntoId: number | null = null;
     const baseData = await getProfile(voiceActorId).catch(async (failure: unknown) => {
       if (
         !isError(failure) ||
@@ -52,7 +53,7 @@ export default defineEventHandler(async (event) => {
       );
       if (error) throw error;
       if (survivor === null) throw failure;
-      voiceActorId = survivor;
+      mergedIntoId = survivor;
       return getProfile(survivor);
     });
     const picturePath = baseData.voiceActor.profile_picture;
@@ -61,18 +62,20 @@ export default defineEventHandler(async (event) => {
         null)
       : null;
     // Cosmetic (the claim block and the verified badge), so a failure must not break the page.
-    const claimed = await isVoiceActorClaimed(useSupabaseAdmin(event), voiceActorId).catch(
-      (claimError: unknown) => {
-        console.error("Failed to read voice actor claim state", claimError);
-        return false;
-      },
-    );
+    const claimed = await isVoiceActorClaimed(
+      useSupabaseAdmin(event),
+      mergedIntoId ?? voiceActorId,
+    ).catch((claimError: unknown) => {
+      console.error("Failed to read voice actor claim state", claimError);
+      return false;
+    });
     if (!pageProjection) return { ...baseData, pictureCredit, claimed };
 
     return {
       ...baseData,
       pictureCredit,
       claimed,
+      ...(mergedIntoId === null ? {} : { mergedIntoId }),
       workCount: baseData.voiceActor.work.length,
       voiceActor: { ...baseData.voiceActor, work: [] },
       enhancedWorks: baseData.enhancedWorks.map(({ media, ...work }) => ({
