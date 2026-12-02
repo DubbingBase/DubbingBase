@@ -52,7 +52,7 @@ export default defineEventHandler(async (event) => {
       });
     }
 
-    if (auditLog.entity_type !== "voice_actor") {
+    if (auditLog.entity_type !== "voice_actor" || auditLog.action === "merge_voice_actors") {
       throw createError({
         statusCode: 422,
         message: "This audit event does not have a supported rollback operation",
