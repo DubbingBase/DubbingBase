@@ -46,6 +46,13 @@ export function buildOpenApiSpec() {
           "This returns an existing project for the same language or creates one, registering the external media reference if needed. " +
           "The API stores provider IDs as supplied without contacting providers. Toys and advertisements must already exist. " +
           "Follow the returned path to `GET /projects/{projectId}` for its details or `PATCH /projects/{projectId}` to set its status or studio.",
+        "## Reviewing duplicate voice actors",
+        "Start with a voice actor ID from name search or the `duplicate_candidate` create response. " +
+          "Call `GET /voice-actors/{id}/duplicate-candidates` to see direct matches and contradictory identity evidence. " +
+          "Choose the actor to keep and send one to nineteen other IDs in `duplicateIds` to `POST /voice-actors/{id}/merge-preview`. " +
+          "Review the options for every conflicting field, the credit counts, and any blockers. " +
+          "A field without a conflict carries over its first option automatically. The survivor keeps its workflow status. " +
+          "Both endpoints require `voice-actors:read` and make no changes.",
         "## Voice actor photos",
         "Send the photo of a voice actor with `POST /voice-actors/{id}/picture` as `multipart/form-data`, the image in the `file` part: " +
           "`curl -X POST -H 'Authorization: Bearer …' -F file=@photo.jpg -F picture_author='Jane Doe' -F picture_license=cc-by-sa-4.0 …/api/v1/voice-actors/2404/picture`. " +

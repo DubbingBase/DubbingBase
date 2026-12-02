@@ -1742,6 +1742,10 @@ export type Database = {
           replayed: boolean;
         }[];
       };
+      find_voice_actor_duplicate_candidates: {
+        Args: { p_id: number; p_limit: number };
+        Returns: Json;
+      };
       find_voice_actor_merge_survivor: { Args: { p_id: number }; Returns: number };
       find_work_role_identity_matches: {
         Args: {
