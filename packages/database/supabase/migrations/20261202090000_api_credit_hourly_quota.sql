@@ -24,13 +24,21 @@ SET search_path = ''
 AS $function$
 DECLARE
   v_results JSONB;
+  v_admin BOOLEAN;
   v_hour_start TIMESTAMPTZ;
   v_write_count INTEGER;
 BEGIN
   -- Serialize writers for this token before choosing their hour, including across UTC rollover.
-  PERFORM 1 FROM public.api_tokens WHERE id = p_token_id AND user_id = p_user_id FOR UPDATE;
+  SELECT owner.raw_app_meta_data ->> 'role' = 'admin' INTO v_admin
+  FROM public.api_tokens AS token
+  JOIN auth.users AS owner ON owner.id = token.user_id
+  WHERE token.id = p_token_id AND token.user_id = p_user_id
+  FOR UPDATE OF token;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Invalid credit quota token' USING ERRCODE = '42501';
+  END IF;
+  IF v_admin THEN
+    RETURN public.api_mutate_credits(p_user_id, p_operation, p_items);
   END IF;
   v_hour_start := pg_catalog.date_trunc('hour', pg_catalog.clock_timestamp(), 'UTC');
   v_results := public.api_mutate_credits(p_user_id, p_operation, p_items);

@@ -1,8 +1,8 @@
 -- Rehearse on local Supabase. All fixtures and writes roll back.
 \set ON_ERROR_STOP on
 BEGIN;
-INSERT INTO auth.users (id, raw_app_meta_data)
-VALUES ('00000000-0000-4000-8000-000000000221', '{"role":"admin"}');
+INSERT INTO auth.users (id, raw_app_meta_data, email_confirmed_at)
+VALUES ('00000000-0000-4000-8000-000000000221', '{}', now());
 INSERT INTO public.api_tokens (id, user_id, name, prefix, token_hash, scopes)
 SELECT token, '00000000-0000-4000-8000-000000000221', 'Quota test', 'dbk_test',
        repeat(digit, 64), ARRAY['credits:create','credits:update']
@@ -73,4 +73,26 @@ BEGIN
   END IF;
 END;
 $$;
+-- Promote the existing owner with an exhausted token. The next batch uses the current role.
+UPDATE auth.users SET raw_app_meta_data = '{"role":"admin"}'
+WHERE id = '00000000-0000-4000-8000-000000000221';
+SET LOCAL ROLE service_role;
+DO $$
+DECLARE
+  batch jsonb;
+  result jsonb;
+BEGIN
+  SELECT jsonb_agg(jsonb_build_object('voice_actor_id', 812345672, 'content_id', 812345672,
+    'content_type', 'movie', 'language', 'fr-FR', 'character_name', 'Admin quota ' || n,
+    'actor_person_id', 123, 'performance', 'dialogues')) INTO batch FROM generate_series(1, 26) AS n;
+  result := public.api_mutate_credits('00000000-0000-4000-8000-000000000221',
+    '00000000-0000-4000-8000-000000000222', 'sync', batch);
+  IF jsonb_array_length(result) <> 26 THEN RAISE EXCEPTION 'admin quota exemption failed'; END IF;
+  PERFORM public.api_mutate_credits('00000000-0000-4000-8000-000000000221',
+    '00000000-0000-4000-8000-000000000222', 'update', jsonb_build_array(jsonb_build_object(
+    'work_id', result->0->'work_id', 'expected_updated_at', result->0->'after'->'updated_at',
+    'character_name', 'Admin patch')));
+END;
+$$;
+RESET ROLE;
 ROLLBACK;

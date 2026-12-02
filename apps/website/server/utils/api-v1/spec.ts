@@ -19,7 +19,7 @@ export function buildOpenApiSpec() {
       description: [
         "Admins create a token under Profile → API Key and send it as `Authorization: Bearer dbk_live_…`. " +
           "Every response is `no-store`; errors are `{ error: { code, message } }`. " +
-          "Credit sync and PATCH share a budget of 25 credit writes per token per UTC hour. Each successful PATCH, sync creation, update or rank placement counts once per item. Dry runs and unchanged sync items are free. " +
+          "Credit sync and PATCH share a budget of 25 credit writes per non-admin-owned token per UTC hour. Admin-owned tokens are exempt from the hourly quota. The 50-credit sync batch limit applies to every token. Each successful PATCH, sync creation, update or rank placement counts once per item. Dry runs and unchanged sync items are free. " +
           "A request that would exceed the budget returns `429 rate_limited` without applying its writes. " +
           "Percent-encode non-ASCII query text (`q=Pouss%C3%A9o`): raw UTF-8 in the request line is rejected by the HTTP server before the API sees it. " +
           "Languages are regional codes such as `fr-FR` or `fr-CA`; the allowed values are listed on each `language` field.",
