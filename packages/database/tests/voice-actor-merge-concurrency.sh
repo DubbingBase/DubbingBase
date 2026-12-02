@@ -78,7 +78,7 @@ SQL
 wait "$replay_pid"
 wait "$pid"
 pid=""
-rg -qx false "$scratch/first"
-rg -qx true "$scratch/replay"
+grep -Fxq false "$scratch/first"
+grep -Fxq true "$scratch/replay"
 [[ "$(psql_local -c "SELECT count(*) FROM public.audit_logs WHERE user_id = '$admin_id'")" == 1 ]]
 echo 'Concurrent overlap rejected and same-key retry replayed the committed receipt.'
