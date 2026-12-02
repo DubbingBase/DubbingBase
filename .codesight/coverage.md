@@ -1,7 +1,7 @@
 # Test Coverage
 
 > **45%** of routes and models are covered by tests
-> 220 test files found
+> 223 test files found
 
 ## Covered Routes
 
@@ -33,6 +33,7 @@
 - GET:/api/top-contributors
 - GET:/api/top-voice-actors
 - GET:/api/trending/movies
+- POST:/api/unlink-user-voice-actor
 - POST:/api/update-voice-actor
 - POST:/api/upload-profile-picture
 - GET:/api/v1/:type/:id/characters

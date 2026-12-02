@@ -3,7 +3,7 @@
 ## Most Imported Files (change these carefully)
 
 - `apps/website/server/utils/db/client.ts` — imported by **98** files
-- `apps/website/server/utils/auth-handlers.ts` — imported by **39** files
+- `apps/website/server/utils/auth-handlers.ts` — imported by **40** files
 - `apps/website/server/utils/index.ts` — imported by **33** files
 - `apps/website/server/utils/api-v1/define.ts` — imported by **29** files
 - `apps/website/server/utils/api-v1/errors.ts` — imported by **25** files
@@ -26,7 +26,7 @@
 ## Import Map (who imports what)
 
 - `apps/website/server/utils/db/client.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +93 more
-- `apps/website/server/utils/auth-handlers.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +34 more
+- `apps/website/server/utils/auth-handlers.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +35 more
 - `apps/website/server/utils/index.ts` ← `apps/website/server/api/actor/[id].get.ts`, `apps/website/server/api/advertisement/[id].get.ts`, `apps/website/server/api/audiobook/[id].get.ts`, `apps/website/server/api/career-grid.get.ts`, `apps/website/server/api/character/[source]/[id].get.ts` +28 more
 - `apps/website/server/utils/api-v1/define.ts` ← `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId].patch.ts` +24 more
 - `apps/website/server/utils/api-v1/errors.ts` ← `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId].patch.ts` +20 more

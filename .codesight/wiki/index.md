@@ -78,6 +78,7 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 - [Sync.post](./sync.post.md)
 - [Top-contributors.get](./top-contributors.get.md)
 - [Top-voice-actors.get](./top-voice-actors.get.md)
+- [Unlink-user-voice-actor.post](./unlink-user-voice-actor.post.md)
 - [Update-voice-actor.post](./update-voice-actor.post.md)
 - [Update_user_role.post](./update_user_role.post.md)
 - [Upload-profile-picture.post](./upload-profile-picture.post.md)
@@ -88,9 +89,9 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 
 ## Quick Stats
 
-- Routes: **110**
+- Routes: **111**
 - Models: **36**
-- Components: **154**
+- Components: **155**
 - Env vars: **35** required, **17** with defaults
 
 ## How to Use
@@ -118,4 +119,4 @@ These exist in your codebase but are **not** reflected in wiki articles:
 When in doubt, search the source. The wiki is a starting point, not a complete inventory.
 
 ---
-_Last compiled: 2026-12-02 · 78 articles · [codesight](https://github.com/Houseofmvps/codesight)_
+_Last compiled: 2026-12-02 · 79 articles · [codesight](https://github.com/Houseofmvps/codesight)_

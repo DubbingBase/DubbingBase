@@ -78,6 +78,7 @@
 - `GET` `/api/trending/movies` [cache] ✓
 - `GET` `/api/trending/shows` [cache]
 - `GET` `/api/trending/voice-actors`
+- `POST` `/api/unlink-user-voice-actor` [auth] ✓
 - `POST` `/api/update-voice-actor` [auth, cache, upload] ✓
 - `POST` `/api/update_user_role` [auth]
 - `POST` `/api/upload-profile-picture` [auth, upload] ✓

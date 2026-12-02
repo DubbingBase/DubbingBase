@@ -107,6 +107,7 @@
 - **audiobooks** [client] — `apps/website/src/pages/audiobooks.vue`
 - **[id]** [client] — `apps/website/src/pages/character/[source]/[id].vue`
 - **[id]** [client] — `apps/website/src/pages/characters/[id].vue`
+- **claim-profile** [client] — `apps/website/src/pages/claim-profile.vue`
 - **index** [client] — `apps/website/src/pages/contribute/index.vue`
 - **play** [client] — `apps/website/src/pages/contribute/task/play.vue`
 - **discussions** [client] — `apps/website/src/pages/discussions.vue`

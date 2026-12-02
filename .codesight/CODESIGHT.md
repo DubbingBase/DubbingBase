@@ -3,9 +3,9 @@
 > **Stack:** nuxt | none | vue | typescript
 > **Monorepo:** @app/website, @app/supabase, @app/locales, @app/shared-logic
 
-> 110 routes | 36 models | 154 components | 168 lib files | 52 env vars | 15 middleware | 45% test coverage
-> **Token savings:** this file is ~22,500 tokens. Without it, AI exploration would cost ~184,700 tokens. **Saves ~162,300 tokens per conversation.**
-> **Last scanned:** 2026-12-02 08:43 — re-run after significant changes
+> 111 routes | 36 models | 155 components | 170 lib files | 52 env vars | 15 middleware | 45% test coverage
+> **Token savings:** this file is ~22,600 tokens. Without it, AI exploration would cost ~186,100 tokens. **Saves ~163,500 tokens per conversation.**
+> **Last scanned:** 2026-12-02 13:22 — re-run after significant changes
 
 ---
 
@@ -89,6 +89,7 @@
 - `GET` `/api/trending/movies` [cache] ✓
 - `GET` `/api/trending/shows` [cache]
 - `GET` `/api/trending/voice-actors`
+- `POST` `/api/unlink-user-voice-actor` [auth] ✓
 - `POST` `/api/update-voice-actor` [auth, cache, upload] ✓
 - `POST` `/api/update_user_role` [auth]
 - `POST` `/api/upload-profile-picture` [auth, upload] ✓
@@ -493,6 +494,7 @@
 - **audiobooks** [client] — `apps/website/src/pages/audiobooks.vue`
 - **[id]** [client] — `apps/website/src/pages/character/[source]/[id].vue`
 - **[id]** [client] — `apps/website/src/pages/characters/[id].vue`
+- **claim-profile** [client] — `apps/website/src/pages/claim-profile.vue`
 - **index** [client] — `apps/website/src/pages/contribute/index.vue`
 - **play** [client] — `apps/website/src/pages/contribute/task/play.vue`
 - **discussions** [client] — `apps/website/src/pages/discussions.vue`
@@ -872,6 +874,7 @@
   - _...3 more_
 - `apps/website/server/utils/testing/supabase-server-stub.ts` — function serverSupabaseClient: () => Promise<never>
 - `apps/website/server/utils/urls/tmdb.ts` — function cleanCharacterName, const processMedia
+- `apps/website/server/utils/voice-actor-claim.ts` — function isVoiceActorClaimed: (supabase, voiceActorId) => Promise<boolean>, function isLinkedToVoiceActor: (supabase, userId, voiceActorId) => Promise<boolean>
 - `apps/website/server/utils/voice-actor-picture.ts`
   - function checkPictureFile: (data, declaredType) => void
   - function isActorPicturePath: (path, voiceActorId) => boolean
@@ -879,7 +882,7 @@
   - function getUploadRateLimiter: (event) => UploadRateLimiter | undefined
   - function enforceUploadLimit: (limiter, key) => Promise<void>
   - function storeVoiceActorPicture: (supabaseAdmin, input) => Promise<string>
-  - _...5 more_
+  - _...7 more_
 - `apps/website/server/utils/voice-actor-record.ts` — function isVoiceActorRecord: (value) => value is VoiceActorRecord, type VoiceActorRecord
 - `apps/website/server/utils/wiki-check-disposition.ts`
   - function wikiCheckDisposition: (evidence, candidateSectionIndexes, requestedLanguage?) => WikiCheckDisposition
@@ -973,6 +976,7 @@
 - `apps/website/src/composables/useSupabasePreconnect.ts` — function useSupabasePreconnect: () => void
 - `apps/website/src/composables/useTheme.ts` — function useTheme: () => void
 - `apps/website/src/composables/useUrlPagination.ts` — function readUrlPage: (value) => number, function useUrlPagination: (queryKey) => void
+- `apps/website/src/composables/useVoiceActorOwnership.ts` — function useVoiceActorOwnership: () => void
 - `apps/website/src/composables/useVoiceActorPageData.ts` — function fetchVoiceActorPageData: (id, lang?) => Promise<VoiceActorPageDataPayload | null>
 - `apps/website/src/composables/useVoiceActorPictureCredit.ts` — function useVoiceActorPictureCredit: () => void
 - `apps/website/src/composables/useVoiceActorProfileRecord.ts` — function useVoiceActorProfileRecord: () => void
@@ -1273,7 +1277,7 @@
 ## Most Imported Files (change these carefully)
 
 - `apps/website/server/utils/db/client.ts` — imported by **98** files
-- `apps/website/server/utils/auth-handlers.ts` — imported by **39** files
+- `apps/website/server/utils/auth-handlers.ts` — imported by **40** files
 - `apps/website/server/utils/index.ts` — imported by **33** files
 - `apps/website/server/utils/api-v1/define.ts` — imported by **29** files
 - `apps/website/server/utils/api-v1/errors.ts` — imported by **25** files
@@ -1296,7 +1300,7 @@
 ## Import Map (who imports what)
 
 - `apps/website/server/utils/db/client.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +93 more
-- `apps/website/server/utils/auth-handlers.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +34 more
+- `apps/website/server/utils/auth-handlers.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +35 more
 - `apps/website/server/utils/index.ts` ← `apps/website/server/api/actor/[id].get.ts`, `apps/website/server/api/advertisement/[id].get.ts`, `apps/website/server/api/audiobook/[id].get.ts`, `apps/website/server/api/career-grid.get.ts`, `apps/website/server/api/character/[source]/[id].get.ts` +28 more
 - `apps/website/server/utils/api-v1/define.ts` ← `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId].patch.ts` +24 more
 - `apps/website/server/utils/api-v1/errors.ts` ← `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId].patch.ts` +20 more
@@ -1311,7 +1315,7 @@
 # Test Coverage
 
 > **45%** of routes and models are covered by tests
-> 220 test files found
+> 223 test files found
 
 ## Covered Routes
 
@@ -1343,6 +1347,7 @@
 - GET:/api/top-contributors
 - GET:/api/top-voice-actors
 - GET:/api/trending/movies
+- POST:/api/unlink-user-voice-actor
 - POST:/api/update-voice-actor
 - POST:/api/upload-profile-picture
 - GET:/api/v1/:type/:id/characters

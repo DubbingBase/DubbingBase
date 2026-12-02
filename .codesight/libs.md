@@ -327,6 +327,7 @@
   - _...3 more_
 - `apps/website/server/utils/testing/supabase-server-stub.ts` — function serverSupabaseClient: () => Promise<never>
 - `apps/website/server/utils/urls/tmdb.ts` — function cleanCharacterName, const processMedia
+- `apps/website/server/utils/voice-actor-claim.ts` — function isVoiceActorClaimed: (supabase, voiceActorId) => Promise<boolean>, function isLinkedToVoiceActor: (supabase, userId, voiceActorId) => Promise<boolean>
 - `apps/website/server/utils/voice-actor-picture.ts`
   - function checkPictureFile: (data, declaredType) => void
   - function isActorPicturePath: (path, voiceActorId) => boolean
@@ -334,7 +335,7 @@
   - function getUploadRateLimiter: (event) => UploadRateLimiter | undefined
   - function enforceUploadLimit: (limiter, key) => Promise<void>
   - function storeVoiceActorPicture: (supabaseAdmin, input) => Promise<string>
-  - _...5 more_
+  - _...7 more_
 - `apps/website/server/utils/voice-actor-record.ts` — function isVoiceActorRecord: (value) => value is VoiceActorRecord, type VoiceActorRecord
 - `apps/website/server/utils/wiki-check-disposition.ts`
   - function wikiCheckDisposition: (evidence, candidateSectionIndexes, requestedLanguage?) => WikiCheckDisposition
@@ -428,6 +429,7 @@
 - `apps/website/src/composables/useSupabasePreconnect.ts` — function useSupabasePreconnect: () => void
 - `apps/website/src/composables/useTheme.ts` — function useTheme: () => void
 - `apps/website/src/composables/useUrlPagination.ts` — function readUrlPage: (value) => number, function useUrlPagination: (queryKey) => void
+- `apps/website/src/composables/useVoiceActorOwnership.ts` — function useVoiceActorOwnership: () => void
 - `apps/website/src/composables/useVoiceActorPageData.ts` — function fetchVoiceActorPageData: (id, lang?) => Promise<VoiceActorPageDataPayload | null>
 - `apps/website/src/composables/useVoiceActorPictureCredit.ts` — function useVoiceActorPictureCredit: () => void
 - `apps/website/src/composables/useVoiceActorProfileRecord.ts` — function useVoiceActorProfileRecord: () => void

@@ -3,13 +3,13 @@
 **Stack:** nuxt | none | typescript
 **Monorepo:** @app/website, @app/supabase, @app/locales, @app/shared-logic
 
-110 routes | 36 models | 52 env vars | 856 import links
+111 routes | 36 models | 52 env vars | 862 import links
 
 **API areas:** /api/actor, /api/admin, /api/advertisement, /api/audiobook, /api/career-grid, /api/character, /api/character-portraits, /api/characters, /api/count-voice-actor-works, /api/dashboard-stats
 
 **High-impact files** (change carefully):
 - apps/website/server/utils/db/client.ts (imported by 98 files)
-- apps/website/server/utils/auth-handlers.ts (imported by 39 files)
+- apps/website/server/utils/auth-handlers.ts (imported by 40 files)
 - apps/website/server/utils/index.ts (imported by 33 files)
 - apps/website/server/utils/api-v1/define.ts (imported by 29 files)
 - apps/website/server/utils/api-v1/errors.ts (imported by 25 files)

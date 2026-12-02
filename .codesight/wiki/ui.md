@@ -2,7 +2,7 @@
 
 > **Navigation aid.** Component inventory and prop signatures extracted via AST. Read the source files before adding props or modifying component logic.
 
-**154 components** (vue)
+**155 components** (vue)
 
 ## Client Components
 
@@ -113,6 +113,7 @@
 - **audiobooks** — `apps/website/src/pages/audiobooks.vue`
 - **[id]** — `apps/website/src/pages/character/[source]/[id].vue`
 - **[id]** — `apps/website/src/pages/characters/[id].vue`
+- **claim-profile** — `apps/website/src/pages/claim-profile.vue`
 - **index** — `apps/website/src/pages/contribute/index.vue`
 - **play** — `apps/website/src/pages/contribute/task/play.vue`
 - **discussions** — `apps/website/src/pages/discussions.vue`

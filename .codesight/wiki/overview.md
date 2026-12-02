@@ -8,7 +8,7 @@
 
 ## Scale
 
-110 API routes · 36 database models · 154 UI components · 168 library files · 15 middleware layers · 52 environment variables
+111 API routes · 36 database models · 155 UI components · 170 library files · 15 middleware layers · 52 environment variables
 
 ## Subsystems
 
@@ -80,6 +80,7 @@
 - **[Sync.post](./sync.post.md)** — 2 routes — touches: auth
 - **[Top-contributors.get](./top-contributors.get.md)** — 1 routes
 - **[Top-voice-actors.get](./top-voice-actors.get.md)** — 1 routes
+- **[Unlink-user-voice-actor.post](./unlink-user-voice-actor.post.md)** — 1 routes — touches: auth
 - **[Update-voice-actor.post](./update-voice-actor.post.md)** — 1 routes — touches: auth, cache, upload
 - **[Update_user_role.post](./update_user_role.post.md)** — 1 routes — touches: auth
 - **[Upload-profile-picture.post](./upload-profile-picture.post.md)** — 1 routes — touches: auth, upload
@@ -88,16 +89,16 @@
 
 **Database:** unknown, 36 models — see [database.md](./database.md)
 
-**UI:** 154 components (vue) — see [ui.md](./ui.md)
+**UI:** 155 components (vue) — see [ui.md](./ui.md)
 
-**Libraries:** 168 files — see [libraries.md](./libraries.md)
+**Libraries:** 170 files — see [libraries.md](./libraries.md)
 
 ## High-Impact Files
 
 Changes to these files have the widest blast radius across the codebase:
 
 - `apps/website/server/utils/db/client.ts` — imported by **98** files
-- `apps/website/server/utils/auth-handlers.ts` — imported by **39** files
+- `apps/website/server/utils/auth-handlers.ts` — imported by **40** files
 - `apps/website/server/utils/index.ts` — imported by **33** files
 - `apps/website/server/utils/api-v1/define.ts` — imported by **29** files
 - `apps/website/server/utils/api-v1/errors.ts` — imported by **25** files
