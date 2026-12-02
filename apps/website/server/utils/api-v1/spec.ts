@@ -53,6 +53,11 @@ export function buildOpenApiSpec() {
           "Review the options for every conflicting field, the credit counts, and any blockers. " +
           "A field without a conflict carries over its first option automatically. The survivor keeps its workflow status. " +
           "Both endpoints require `voice-actors:read` and make no changes.",
+        "To apply a reviewed merge, call `POST /voice-actors/{id}/merge` with `voice-actors:merge`. " +
+          'Send `duplicateIds`, the preview’s `previewToken`, a `fieldSources` map such as `{"bio":87}`, and a reason. ' +
+          "Choose an offered source actor for each conflict. A profile claim transfer, contradictory external IDs, or conflicting credit metadata blocks the merge. " +
+          "If you receive `409 stale_merge_preview`, load and review a new preview. " +
+          "For a transport retry, send the same body and UUID `Idempotency-Key` to retrieve the original receipt.",
         "## Voice actor photos",
         "Send the photo of a voice actor with `POST /voice-actors/{id}/picture` as `multipart/form-data`, the image in the `file` part: " +
           "`curl -X POST -H 'Authorization: Bearer …' -F file=@photo.jpg -F picture_author='Jane Doe' -F picture_license=cc-by-sa-4.0 …/api/v1/voice-actors/2404/picture`. " +

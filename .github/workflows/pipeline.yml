@@ -149,6 +149,17 @@ jobs:
           bash tests/admin-credit-imports-concurrency.sh
         working-directory: packages/database
 
+      - name: Run voice actor merge transaction and concurrency regressions
+        run: |
+          db_url="$(node ../../scripts/local-supabase.mjs db-url)"
+          psql "$db_url" -X -v ON_ERROR_STOP=1 \
+            -f tests/safe-voice-actor-merge.sql \
+            -f tests/show-character-credits.sql \
+            -f tests/shared-voice-actor-merge.sql \
+            -f tests/voice-actor-duplicate-candidates.sql
+          bash tests/voice-actor-merge-concurrency.sh
+        working-directory: packages/database
+
       - name: Stop isolated local Supabase
         if: always() && steps.local-supabase.outcome != 'skipped'
         run: mise run backend-stop

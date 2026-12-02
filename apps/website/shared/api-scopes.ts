@@ -6,6 +6,7 @@ export const API_SCOPES = [
   "voice-actors:read",
   "voice-actors:create",
   "voice-actors:update",
+  "voice-actors:merge",
   "credits:read",
   "credits:create",
   "credits:update",
