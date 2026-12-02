@@ -836,6 +836,10 @@ const voiceActorDataRequest = await useAsyncData(
 );
 const { data, pending, error } = voiceActorDataRequest;
 if (import.meta.server && error.value) throw error.value;
+const mergedIntoId = data.value?.mergedIntoId;
+if (mergedIntoId && mergedIntoId !== voiceActorId) {
+  await navigateTo(localePath(`/voice-actor/${mergedIntoId}`), { redirectCode: 308 });
+}
 
 const voiceActorData = useVoiceActorData(data);
 const claimed = computed(() => data.value?.claimed === true);

@@ -1,3 +1,4 @@
+import { isError } from "h3";
 import { useTmdbClient } from "../../utils";
 import { MediaService } from "../../utils/services/media";
 import { APP_LOCALES } from "@app/shared-logic";
@@ -32,31 +33,49 @@ export default defineEventHandler(async (event) => {
   try {
     const tmdbClient = useTmdbClient();
     const mediaService = new MediaService(tmdbClient, acceptLanguage);
-    const baseData = await mediaService.getVoiceActorWithWorkAndMedia(
-      voiceActorId,
-      acceptLanguage,
-      {
+    const getProfile = (actorId: number) =>
+      mediaService.getVoiceActorWithWorkAndMedia(actorId, acceptLanguage, {
         includePotentialWikipediaUrl: !pageProjection,
-      },
-    );
+      });
+    let mergedIntoId: number | null = null;
+    const baseData = await getProfile(voiceActorId).catch(async (failure: unknown) => {
+      if (
+        !isError(failure) ||
+        failure.statusCode !== 404 ||
+        voiceActorId < 1 ||
+        !Number.isSafeInteger(voiceActorId)
+      ) {
+        throw failure;
+      }
+      const { data: survivor, error } = await useSupabaseAdmin(event).rpc(
+        "find_voice_actor_merge_survivor",
+        { p_id: voiceActorId },
+      );
+      if (error) throw error;
+      if (survivor === null) throw failure;
+      mergedIntoId = survivor;
+      return getProfile(survivor);
+    });
     const picturePath = baseData.voiceActor.profile_picture;
     const pictureCredit = picturePath
       ? ((await loadPictureCredits(useSupabaseAdmin(event), [picturePath])).get(picturePath) ??
         null)
       : null;
     // Cosmetic (the claim block and the verified badge), so a failure must not break the page.
-    const claimed = await isVoiceActorClaimed(useSupabaseAdmin(event), voiceActorId).catch(
-      (claimError: unknown) => {
-        console.error("Failed to read voice actor claim state", claimError);
-        return false;
-      },
-    );
+    const claimed = await isVoiceActorClaimed(
+      useSupabaseAdmin(event),
+      mergedIntoId ?? voiceActorId,
+    ).catch((claimError: unknown) => {
+      console.error("Failed to read voice actor claim state", claimError);
+      return false;
+    });
     if (!pageProjection) return { ...baseData, pictureCredit, claimed };
 
     return {
       ...baseData,
       pictureCredit,
       claimed,
+      ...(mergedIntoId === null ? {} : { mergedIntoId }),
       workCount: baseData.voiceActor.work.length,
       voiceActor: { ...baseData.voiceActor, work: [] },
       enhancedWorks: baseData.enhancedWorks.map(({ media, ...work }) => ({
