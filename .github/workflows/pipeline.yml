@@ -167,6 +167,10 @@ jobs:
         needs.detect.outputs.website_validation == 'true' ||
         needs.detect.outputs.database_validation == 'true'
       )
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -183,17 +187,15 @@ jobs:
           node-version: "24"
           cache: "pnpm"
 
-      - name: Setup mise
-        uses: jdx/mise-action@v2
-
       - name: Install dependencies
         run: pnpm install --filter=@app/website... --filter=dubbing-base-monorepo --config.minimum-release-age=0 --config.minimum-release-age-strict=false
 
       - name: Install Playwright Browsers
-        run: pnpm exec playwright install chromium --with-deps
+        run: pnpm exec playwright install chromium --only-shell --with-deps
 
       - name: Run Playwright tests
-        run: pnpm exec playwright test --project=website 2>&1 | tee "$RUNNER_TEMP/playwright.log"
+        shell: bash
+        run: pnpm exec playwright test --project=website --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }} 2>&1 | tee "$RUNNER_TEMP/playwright.log"
 
       # Nitro's html-validate (@nuxtjs/html-validator) logs problems from the E2E
       # dev server instead of failing requests, so the server log is the gate.

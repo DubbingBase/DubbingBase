@@ -44,17 +44,10 @@ const ROUTES = [
 ];
 
 test.describe("server-rendered HTML", () => {
-  // The dev server answers 503 while Nuxt is still compiling on a cold start.
-  test.beforeAll(async ({ request }) => {
-    await expect
-      .poll(async () => (await request.get("/")).status(), { timeout: 120_000 })
-      .toBeLessThan(500);
-  });
-
   for (const route of ROUTES) {
-    test(`renders ${route}`, async ({ page }) => {
-      const response = await page.goto(route, { waitUntil: "domcontentloaded" });
-      expect(response?.status()).toBeLessThan(500);
+    test(`renders ${route}`, async ({ request }) => {
+      const response = await request.get(route);
+      expect(response.status()).toBe(200);
     });
   }
 });

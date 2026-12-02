@@ -1,3 +1,4 @@
+import type { HomeDataPayload } from "@app/shared-logic";
 import { Page, expect } from "@playwright/test";
 import {
   MOCK_VOICE_ACTOR,
@@ -462,10 +463,10 @@ export async function setupMockApi(page: Page, options: MockApiOptions = {}) {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          voice_actors: 2500,
-          dubbing_projects: 8500,
-          contributions: 12000,
-        }),
+          voiceActorCount: 2500,
+          dubbingProjectCount: 8500,
+          workCount: 12000,
+        } satisfies HomeDataPayload["homeStats"]),
       });
     }
 

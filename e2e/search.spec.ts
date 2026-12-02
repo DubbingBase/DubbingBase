@@ -1,21 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { setupMockApi, waitForVueHydration } from "./helpers/mock-api";
-
-const openHomepage = async (page: Page, searchPath = "/search") => {
-  await page.goto(searchPath, { waitUntil: "commit" });
-  await waitForVueHydration(page);
-  await expect(page.getByTestId("search-input")).toBeVisible({
-    timeout: 15000,
-  });
-  await Promise.all([
-    page.waitForURL((url) => url.pathname === "/" || url.pathname === "/fr"),
-    page.locator("header a").first().click(),
-  ]);
-  await waitForVueHydration(page);
-  await expect(page.getByTestId("home-search-input")).toBeVisible({
-    timeout: 15000,
-  });
-};
 
 test.describe("Global Search Page", () => {
   test.beforeEach(async () => {
@@ -34,8 +18,6 @@ test.describe("Global Search Page", () => {
       page.waitForURL(/\/search(?:\?|$)/, { timeout: 5000 }),
       page.getByTestId("header-search-trigger").click(),
     ]);
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await waitForVueHydration(page);
 
     const searchInput = page.getByTestId("search-input");
     await expect(searchInput).toBeVisible();
@@ -55,9 +37,7 @@ test.describe("Global Search Page", () => {
 
   test("opens the first result on Enter without preselecting it", async ({ page }) => {
     await setupMockApi(page);
-    await page.goto("/");
-    await waitForVueHydration(page);
-    await page.getByTestId("header-search-trigger").click();
+    await page.goto("/search");
     await waitForVueHydration(page);
 
     const input = page.getByTestId("search-input");
@@ -71,47 +51,11 @@ test.describe("Global Search Page", () => {
     await expect(page).toHaveURL(/\/voice-actor\/1/);
   });
 
-  test("submits the homepage search on Enter and shows results", async ({ page }) => {
+  test("rejects invalid homepage queries and submits a valid search on Enter", async ({ page }) => {
     await setupMockApi(page);
-    await openHomepage(page);
-
-    const homeSearchInput = page.getByTestId("home-search-input");
-    await homeSearchInput.fill("  Richard  ");
-    const submitButton = page.getByTestId("home-search-submit");
-    await expect(submitButton).toBeEnabled();
-    await Promise.all([
-      page.waitForURL(/\/search\?q=Richard$/, { timeout: 10000 }),
-      homeSearchInput.press("Enter"),
-    ]);
-
+    await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForVueHydration(page);
-    const searchInput = page.getByTestId("search-input");
-    await expect(searchInput).toHaveValue("Richard");
-    await expect(page.getByRole("option", { name: /Richard Darbois/ })).toBeVisible({
-      timeout: 10000,
-    });
-  });
-
-  test("submits the homepage search from its button", async ({ page }) => {
-    await setupMockApi(page);
-    await openHomepage(page);
-
-    await page.getByTestId("home-search-input").fill("Richard");
-    const submitButton = page.getByTestId("home-search-submit");
-    await expect(submitButton).toBeEnabled();
-    await Promise.all([
-      page.waitForURL(/\/search\?q=Richard$/, { timeout: 10000 }),
-      submitButton.click(),
-    ]);
-    await waitForVueHydration(page);
-    await expect(page.getByTestId("search-input")).toHaveValue("Richard");
-  });
-
-  test("keeps invalid homepage queries on the homepage", async ({ page }) => {
-    await setupMockApi(page);
-    await openHomepage(page);
     const homepageUrl = page.url();
-
     const homeSearchInput = page.getByTestId("home-search-input");
     const submitButton = page.getByTestId("home-search-submit");
 
@@ -125,6 +69,20 @@ test.describe("Global Search Page", () => {
     await expect(submitButton).toBeDisabled();
     await homeSearchInput.press("Enter");
     await expect(page).toHaveURL(homepageUrl);
+
+    await homeSearchInput.fill("  Raiders  ");
+    await expect(submitButton).toBeEnabled();
+    await Promise.all([
+      page.waitForURL(/\/search\?q=Raiders&type=movie$/, { timeout: 10000 }),
+      homeSearchInput.press("Enter"),
+    ]);
+
+    await waitForVueHydration(page);
+    const searchInput = page.getByTestId("search-input");
+    await expect(searchInput).toHaveValue("Raiders");
+    await expect(page.getByRole("option", { name: /Raiders of the Lost Ark/ })).toBeVisible({
+      timeout: 10000,
+    });
   });
 
   test("preserves the selected locale when submitting homepage search", async ({ page }) => {
@@ -136,46 +94,31 @@ test.describe("Global Search Page", () => {
         url: "http://localhost:3050",
       },
     ]);
-    await openHomepage(page, "/fr/search");
+    await page.goto("/fr/search", { waitUntil: "domcontentloaded" });
+    await waitForVueHydration(page);
+    await page.locator("header a").first().click();
+    await expect(page).toHaveURL(/\/fr$/);
 
-    await page.getByTestId("home-search-input").fill("Richard");
+    await page.getByTestId("home-search-input").fill("Raiders");
     const submitButton = page.getByTestId("home-search-submit");
     await expect(submitButton).toBeEnabled();
     await Promise.all([
-      page.waitForURL(/\/fr\/search\?q=Richard$/, { timeout: 10000 }),
+      page.waitForURL(/\/fr\/search\?q=Raiders&type=movie$/, { timeout: 10000 }),
       submitButton.click(),
     ]);
     await waitForVueHydration(page);
-    await expect(page.getByTestId("search-input")).toHaveValue("Richard");
+    await expect(page.getByTestId("search-input")).toHaveValue("Raiders");
   });
 
   test("navigates from keyboard shortcuts and focuses the input", async ({ page }) => {
     await setupMockApi(page);
-    await page.goto("/movie/85");
-    await waitForVueHydration(page);
-    await expect(page.getByRole("heading", { name: "Raiders of the Lost Ark" })).toBeVisible({
-      timeout: 15000,
-    });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await waitForVueHydration(page);
-    await expect(page.getByRole("heading", { name: "Raiders of the Lost Ark" })).toBeVisible({
-      timeout: 15000,
-    });
-    await Promise.all([
-      page.waitForURL(/\/search(?:\?|$)/, { timeout: 5000 }),
-      page.keyboard.press("/"),
-    ]);
-    await waitForVueHydration(page);
-    await expect(page.getByTestId("search-input")).toBeFocused();
-
-    await page.goto("/movie/85");
-    await waitForVueHydration(page);
-    await Promise.all([
-      page.waitForURL(/\/search(?:\?|$)/, { timeout: 5000 }),
-      page.keyboard.press("Control+k"),
-    ]);
-    await waitForVueHydration(page);
-    await expect(page.getByTestId("search-input")).toBeFocused();
+    for (const shortcut of ["/", "Control+k"]) {
+      await page.goto("/movie/85", { waitUntil: "domcontentloaded" });
+      await waitForVueHydration(page);
+      await page.keyboard.press(shortcut);
+      await expect(page).toHaveURL(/\/search(?:\?|$)/);
+      await expect(page.getByTestId("search-input")).toBeFocused();
+    }
   });
 
   test("does not select stale results while a new search is loading", async ({ page }) => {

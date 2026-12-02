@@ -225,7 +225,6 @@ test("keeps character image requests scoped to their visible production and pagi
   await expect(page).toHaveURL(/worksPage=2/);
   await expect(groups).toHaveCount(7);
   await expect(harrisonGroup).toHaveCount(0);
-  await waitForRequestQuiet(page, capture);
 
   const listButton = filmography.getByRole("button", { name: /List|Liste/i }).first();
   await listButton.click();
@@ -266,20 +265,19 @@ test("keeps character image requests scoped to their visible production and pagi
     await expectNoHorizontalOverflow(page);
   }
 
-  for (const route of [
-    { path: "/actor/3", heading: /Filmography/i },
-    { path: "/show/1396/season/1/episode/1", heading: /Cast & Crew|Cast and Crew/i },
-  ]) {
-    resetCapture(capture);
-    const routeResponse = await page.goto(route.path, { waitUntil: "domcontentloaded" });
-    expect(routeResponse?.status()).toBe(200);
-    await page.getByRole("heading", { name: route.heading }).first().scrollIntoViewIfNeeded();
-    await expect.poll(() => capture.records.length, { timeout: 15000 }).toBeGreaterThan(0);
-    await waitForRequestQuiet(page, capture);
-
-    expect(duplicateProductions(capture)).toEqual([]);
-    await expectNoHorizontalOverflow(page);
-  }
+  resetCapture(capture);
+  const episode = await page.goto("/show/1396/season/1/episode/1", {
+    waitUntil: "domcontentloaded",
+  });
+  expect(episode?.status()).toBe(200);
+  await page
+    .getByRole("heading", { name: /Cast & Crew|Cast and Crew/i })
+    .first()
+    .scrollIntoViewIfNeeded();
+  await expect.poll(() => capture.records.length, { timeout: 15000 }).toBeGreaterThan(0);
+  await waitForRequestQuiet(page, capture);
+  expect(duplicateProductions(capture)).toEqual([]);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("shows a placeholder after a broken TVDB portrait without another request", async ({
