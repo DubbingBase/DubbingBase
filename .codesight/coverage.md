@@ -1,7 +1,7 @@
 # Test Coverage
 
 > **45%** of routes and models are covered by tests
-> 224 test files found
+> 229 test files found
 
 ## Covered Routes
 
@@ -51,6 +51,7 @@
 - dubbing_project_crew
 - jobs
 - project_attachments
+- voice_actor_subscriptions
 - user_reports
 - audit_logs
 - gamification_task_locks
@@ -75,3 +76,4 @@
 - game_cast_order_entries
 - images
 - api_token_credit_quota
+- voice_actor_merge_requests

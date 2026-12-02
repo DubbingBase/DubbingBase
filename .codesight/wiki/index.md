@@ -37,6 +37,7 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 - [Delete_user.post](./delete_user.post.md)
 - [Detail-collections.get](./detail-collections.get.md)
 - [Docs.get](./docs.get.md)
+- [Duplicate-candidates.get](./duplicate-candidates.get.md)
 - [Entity-history.get](./entity-history.get.md)
 - [Find_duplicate_voice_actors.get](./find_duplicate_voice_actors.get.md)
 - [Game-characters.post](./game-characters.post.md)
@@ -55,7 +56,8 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 - [List_users.get](./list_users.get.md)
 - [Media-catalog.get](./media-catalog.get.md)
 - [Media-queue.post](./media-queue.post.md)
-- [Merge_voice_actor_duplicates.post](./merge_voice_actor_duplicates.post.md)
+- [Merge-preview.post](./merge-preview.post.md)
+- [Merge.post](./merge.post.md)
 - [Movies.get](./movies.get.md)
 - [Openapi.json.get](./openapi.json.get.md)
 - [Picture.post](./picture.post.md)
@@ -89,9 +91,9 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 
 ## Quick Stats
 
-- Routes: **111**
-- Models: **37**
-- Components: **155**
+- Routes: **115**
+- Models: **39**
+- Components: **156**
 - Env vars: **35** required, **17** with defaults
 
 ## How to Use
@@ -119,4 +121,4 @@ These exist in your codebase but are **not** reflected in wiki articles:
 When in doubt, search the source. The wiki is a starting point, not a complete inventory.
 
 ---
-_Last compiled: 2026-12-02 · 79 articles · [codesight](https://github.com/Houseofmvps/codesight)_
+_Last compiled: 2026-12-02 · 81 articles · [codesight](https://github.com/Houseofmvps/codesight)_

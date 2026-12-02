@@ -2,7 +2,7 @@
 
 > **Navigation aid.** Component inventory and prop signatures extracted via AST. Read the source files before adding props or modifying component logic.
 
-**155 components** (vue)
+**156 components** (vue)
 
 ## Client Components
 
@@ -55,6 +55,7 @@
 - **SimpleCastRoleDetail** — props: voiceActorOptions, lookups, roleLabel — `apps/website/src/components/admin/SimpleCastRoleDetail.vue`
 - **TextField** — props: label, id, type, placeholder, hint, maxlength, min, max, rows, multiline — `apps/website/src/components/admin/TextField.vue`
 - **UnsavedChangesDialog** — props: open — `apps/website/src/components/admin/UnsavedChangesDialog.vue`
+- **VoiceActorMergeReview** — props: keepId — `apps/website/src/components/admin/VoiceActorMergeReview.vue`
 - **BarChart** — `apps/website/src/components/admin/charts/BarChart.vue`
 - **LineChart** — `apps/website/src/components/admin/charts/LineChart.vue`
 - **PieChart** — `apps/website/src/components/admin/charts/PieChart.vue`

@@ -259,3 +259,15 @@
 - token_id: uuid (required, fk)
 - hour_start: timestamp(tz) (required)
 - write_count: integer (required)
+
+### voice_actor_merge_requests
+- user_id: uuid (required, fk)
+- request_id: uuid (required, fk)
+- fingerprint: text (required)
+- audit_id: uuid (required, fk)
+- reason: text (required)
+- receipt: jsonb (required)
+
+### voice_actor_merge_aliases
+- duplicate_id: bigint (pk, fk)
+- survivor_id: bigint (required, fk)

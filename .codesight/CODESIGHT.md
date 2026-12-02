@@ -3,9 +3,9 @@
 > **Stack:** nuxt | none | vue | typescript
 > **Monorepo:** @app/website, @app/supabase, @app/locales, @app/shared-logic
 
-> 111 routes | 37 models | 155 components | 170 lib files | 52 env vars | 15 middleware | 45% test coverage
-> **Token savings:** this file is ~22,700 tokens. Without it, AI exploration would cost ~186,500 tokens. **Saves ~163,800 tokens per conversation.**
-> **Last scanned:** 2026-12-02 13:44 — re-run after significant changes
+> 115 routes | 39 models | 156 components | 171 lib files | 52 env vars | 15 middleware | 45% test coverage
+> **Token savings:** this file is ~22,900 tokens. Without it, AI exploration would cost ~189,900 tokens. **Saves ~167,000 tokens per conversation.**
+> **Last scanned:** 2026-12-02 19:29 — re-run after significant changes
 
 ---
 
@@ -22,6 +22,8 @@
 - `POST` `/api/admin/queue/clear` [auth, queue]
 - `DELETE` `/api/admin/queue/item` [auth, queue]
 - `GET` `/api/admin/queue` [auth, queue]
+- `POST` `/api/admin/voice-actors/:id/merge-preview` params(id) [auth, cache]
+- `POST` `/api/admin/voice-actors/:id/merge` params(id) [auth, cache]
 - `POST` `/api/admin/work-duplicates/merge` [auth]
 - `GET` `/api/admin/work-duplicates` [auth, cache]
 - `GET` `/api/advertisement/:id` params(id)
@@ -55,7 +57,6 @@
 - `GET` `/api/list_users` [auth]
 - `GET` `/api/media-catalog` [db]
 - `POST` `/api/media-queue` [auth, queue] ✓
-- `POST` `/api/merge_voice_actor_duplicates` [auth]
 - `GET` `/api/movie/:id` params(id)
 - `POST` `/api/movie-characters/:id/character` params(id) [auth]
 - `PUT` `/api/movie-characters/:id/character` params(id) [auth]
@@ -110,6 +111,9 @@
 - `GET` `/api/v1/projects/:projectId` params(projectId)
 - `PATCH` `/api/v1/projects/:projectId` params(projectId) [auth]
 - `GET` `/api/v1/voice-actors/:id/credits` params(id)
+- `GET` `/api/v1/voice-actors/:id/duplicate-candidates` params(id)
+- `POST` `/api/v1/voice-actors/:id/merge-preview` params(id)
+- `POST` `/api/v1/voice-actors/:id/merge` params(id) [auth]
 - `PUT` `/api/v1/voice-actors/:id/picture/credit` params(id) [auth, upload]
 - `POST` `/api/v1/voice-actors/:id/picture` params(id) [auth, upload]
 - `GET` `/api/v1/voice-actors/:id` params(id)
@@ -388,6 +392,18 @@
 - hour_start: timestamp(tz) (required)
 - write_count: integer (required)
 
+### voice_actor_merge_requests
+- user_id: uuid (required, fk)
+- request_id: uuid (required, fk)
+- fingerprint: text (required)
+- audit_id: uuid (required, fk)
+- reason: text (required)
+- receipt: jsonb (required)
+
+### voice_actor_merge_aliases
+- duplicate_id: bigint (pk, fk)
+- survivor_id: bigint (required, fk)
+
 ---
 
 # Components
@@ -441,6 +457,7 @@
 - **SimpleCastRoleDetail** [client] — props: voiceActorOptions, lookups, roleLabel — `apps/website/src/components/admin/SimpleCastRoleDetail.vue`
 - **TextField** [client] — props: label, id, type, placeholder, hint, maxlength, min, max, rows, multiline — `apps/website/src/components/admin/TextField.vue`
 - **UnsavedChangesDialog** [client] — props: open — `apps/website/src/components/admin/UnsavedChangesDialog.vue`
+- **VoiceActorMergeReview** [client] — props: keepId — `apps/website/src/components/admin/VoiceActorMergeReview.vue`
 - **BarChart** [client] — `apps/website/src/components/admin/charts/BarChart.vue`
 - **LineChart** [client] — `apps/website/src/components/admin/charts/LineChart.vue`
 - **PieChart** [client] — `apps/website/src/components/admin/charts/PieChart.vue`
@@ -880,6 +897,7 @@
 - `apps/website/server/utils/testing/supabase-server-stub.ts` — function serverSupabaseClient: () => Promise<never>
 - `apps/website/server/utils/urls/tmdb.ts` — function cleanCharacterName, const processMedia
 - `apps/website/server/utils/voice-actor-claim.ts` — function isVoiceActorClaimed: (supabase, voiceActorId) => Promise<boolean>, function isLinkedToVoiceActor: (supabase, userId, voiceActorId) => Promise<boolean>
+- `apps/website/server/utils/voice-actor-merge.ts` — function previewVoiceActorMerge: (event, keepId, duplicateIds) => void, function applyVoiceActorMerge: (event, userId, requestId, keepId, input, origin) => void
 - `apps/website/server/utils/voice-actor-picture.ts`
   - function checkPictureFile: (data, declaredType) => void
   - function isActorPicturePath: (path, voiceActorId) => boolean
@@ -1281,17 +1299,17 @@
 
 ## Most Imported Files (change these carefully)
 
-- `apps/website/server/utils/db/client.ts` — imported by **98** files
-- `apps/website/server/utils/auth-handlers.ts` — imported by **40** files
+- `apps/website/server/utils/db/client.ts` — imported by **99** files
+- `apps/website/server/utils/auth-handlers.ts` — imported by **41** files
 - `apps/website/server/utils/index.ts` — imported by **33** files
-- `apps/website/server/utils/api-v1/define.ts` — imported by **29** files
-- `apps/website/server/utils/api-v1/errors.ts` — imported by **25** files
+- `apps/website/server/utils/api-v1/define.ts` — imported by **33** files
+- `apps/website/server/utils/api-v1/errors.ts` — imported by **30** files
+- `apps/website/server/utils/api-v1/voice-actors.ts` — imported by **22** files
 - `apps/website/server/utils/cache/index.ts` — imported by **20** files
-- `apps/website/server/utils/api-v1/tokens.ts` — imported by **17** files
-- `apps/website/server/utils/api-v1/voice-actors.ts` — imported by **17** files
-- `apps/website/server/utils/game-character-validation.ts` — imported by **16** files
-- `apps/website/shared/api-scopes.ts` — imported by **16** files
-- `apps/website/server/utils/api-v1/credits.ts` — imported by **16** files
+- `apps/website/server/utils/api-v1/tokens.ts` — imported by **18** files
+- `apps/website/server/utils/game-character-validation.ts` — imported by **17** files
+- `apps/website/shared/api-scopes.ts` — imported by **17** files
+- `apps/website/server/utils/api-v1/credits.ts` — imported by **17** files
 - `apps/website/server/utils/api-v1/media.ts` — imported by **15** files
 - `apps/website/server/utils/character-identity.ts` — imported by **11** files
 - `packages/shared-logic/src/types/index.ts` — imported by **11** files
@@ -1304,23 +1322,23 @@
 
 ## Import Map (who imports what)
 
-- `apps/website/server/utils/db/client.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +93 more
-- `apps/website/server/utils/auth-handlers.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +35 more
+- `apps/website/server/utils/db/client.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/work-duplicates/merge.post.ts`, `apps/website/server/api/admin/work-duplicates.get.ts` +94 more
+- `apps/website/server/utils/auth-handlers.ts` ← `apps/website/server/api/admin/queue/clear.post.ts`, `apps/website/server/api/admin/queue/item.delete.ts`, `apps/website/server/api/admin/queue.get.ts`, `apps/website/server/api/admin/voice-actors/[id]/merge-preview.post.ts`, `apps/website/server/api/admin/voice-actors/[id]/merge.post.ts` +36 more
 - `apps/website/server/utils/index.ts` ← `apps/website/server/api/actor/[id].get.ts`, `apps/website/server/api/advertisement/[id].get.ts`, `apps/website/server/api/audiobook/[id].get.ts`, `apps/website/server/api/career-grid.get.ts`, `apps/website/server/api/character/[source]/[id].get.ts` +28 more
-- `apps/website/server/utils/api-v1/define.ts` ← `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId].patch.ts` +24 more
-- `apps/website/server/utils/api-v1/errors.ts` ← `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId].patch.ts` +20 more
+- `apps/website/server/utils/api-v1/define.ts` ← `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId].patch.ts` +28 more
+- `apps/website/server/utils/api-v1/errors.ts` ← `apps/website/server/api/admin/voice-actors/[id]/merge-preview.post.ts`, `apps/website/server/api/admin/voice-actors/[id]/merge.post.ts`, `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts` +25 more
+- `apps/website/server/utils/api-v1/voice-actors.ts` ← `apps/website/server/api/admin/voice-actors/[id]/merge-preview.post.ts`, `apps/website/server/api/admin/voice-actors/[id]/merge.post.ts`, `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts` +17 more
 - `apps/website/server/utils/cache/index.ts` ← `apps/website/server/utils/api/igdb.test.ts`, `apps/website/server/utils/api/igdb.ts`, `apps/website/server/utils/api/openlibrary.test.ts`, `apps/website/server/utils/api/openlibrary.ts`, `apps/website/server/utils/api/podcast.test.ts` +15 more
-- `apps/website/server/utils/api-v1/tokens.ts` ← `apps/website/server/api/tokens/index.post.ts`, `apps/website/server/utils/api-tests/cast-order.test.ts`, `apps/website/server/utils/api-tests/character-link-api.test.ts`, `apps/website/server/utils/api-tests/credits-sync-link.test.ts`, `apps/website/server/utils/api-tests/movie-characters-api.test.ts` +12 more
-- `apps/website/server/utils/api-v1/voice-actors.ts` ← `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId].patch.ts` +12 more
-- `apps/website/server/utils/game-character-validation.ts` ← `apps/website/server/api/characters/[id].get.ts`, `apps/website/server/api/characters/[id].patch.ts`, `apps/website/server/api/characters.get.ts`, `apps/website/server/api/game-cast-order/[gameId].get.ts`, `apps/website/server/api/game-cast-order/[gameId].put.ts` +11 more
-- `apps/website/shared/api-scopes.ts` ← `apps/website/server/api/tokens/index.post.ts`, `apps/website/server/utils/api-tests/cast-order.test.ts`, `apps/website/server/utils/api-tests/character-link-api.test.ts`, `apps/website/server/utils/api-tests/credits-sync-link.test.ts`, `apps/website/server/utils/api-tests/movie-characters-api.test.ts` +11 more
+- `apps/website/server/utils/api-v1/tokens.ts` ← `apps/website/server/api/tokens/index.post.ts`, `apps/website/server/utils/api-tests/cast-order.test.ts`, `apps/website/server/utils/api-tests/character-link-api.test.ts`, `apps/website/server/utils/api-tests/credits-sync-link.test.ts`, `apps/website/server/utils/api-tests/movie-characters-api.test.ts` +13 more
+- `apps/website/server/utils/game-character-validation.ts` ← `apps/website/server/api/admin/voice-actors/[id]/merge.post.ts`, `apps/website/server/api/characters/[id].get.ts`, `apps/website/server/api/characters/[id].patch.ts`, `apps/website/server/api/characters.get.ts`, `apps/website/server/api/game-cast-order/[gameId].get.ts` +12 more
+- `apps/website/shared/api-scopes.ts` ← `apps/website/server/api/tokens/index.post.ts`, `apps/website/server/utils/api-tests/cast-order.test.ts`, `apps/website/server/utils/api-tests/character-link-api.test.ts`, `apps/website/server/utils/api-tests/credits-sync-link.test.ts`, `apps/website/server/utils/api-tests/movie-characters-api.test.ts` +12 more
 
 ---
 
 # Test Coverage
 
 > **45%** of routes and models are covered by tests
-> 224 test files found
+> 229 test files found
 
 ## Covered Routes
 
@@ -1370,6 +1388,7 @@
 - dubbing_project_crew
 - jobs
 - project_attachments
+- voice_actor_subscriptions
 - user_reports
 - audit_logs
 - gamification_task_locks
@@ -1394,6 +1413,7 @@
 - game_cast_order_entries
 - images
 - api_token_credit_quota
+- voice_actor_merge_requests
 
 ---
 
@@ -1415,7 +1435,7 @@
 - **detect** on `ubuntu-latest` — 2 steps
   - `actions/checkout@v4`
   - `dorny/paths-filter@v3`
-- **database-checks** on `ubuntu-latest` — 12 steps (needs: detect)
+- **database-checks** on `ubuntu-latest` — 13 steps (needs: detect)
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`

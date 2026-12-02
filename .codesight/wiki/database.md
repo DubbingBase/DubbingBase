@@ -2,7 +2,7 @@
 
 > **Navigation aid.** Schema shapes and field types extracted via AST. Read the actual schema source files before writing migrations or query logic.
 
-**unknown** — 37 models
+**unknown** — 39 models
 
 ### voice_actors
 
@@ -375,11 +375,29 @@ fk: token_id
 - `hour_start`: timestamp(tz) _(required)_
 - `write_count`: integer _(required)_
 
+### voice_actor_merge_requests
+
+fk: user_id, request_id, audit_id
+
+- `user_id`: uuid _(required, fk)_
+- `request_id`: uuid _(required, fk)_
+- `fingerprint`: text _(required)_
+- `audit_id`: uuid _(required, fk)_
+- `reason`: text _(required)_
+- `receipt`: jsonb _(required)_
+
+### voice_actor_merge_aliases
+
+pk: `duplicate_id` (bigint) · fk: duplicate_id, survivor_id
+
+- `duplicate_id`: bigint _(pk, fk)_
+- `survivor_id`: bigint _(required, fk)_
+
 ## Schema Source Files
 
 Read and edit these files when adding columns, creating migrations, or changing relations:
 
-- `apps/website/server/utils/db/client.ts` — imported by **98** files
+- `apps/website/server/utils/db/client.ts` — imported by **99** files
 - `apps/website/server/utils/db/queries.ts` — imported by **10** files
 
 ---

@@ -8,7 +8,7 @@
 
 ## Scale
 
-111 API routes · 37 database models · 155 UI components · 170 library files · 15 middleware layers · 52 environment variables
+115 API routes · 39 database models · 156 UI components · 171 library files · 15 middleware layers · 52 environment variables
 
 ## Subsystems
 
@@ -23,7 +23,7 @@
 - **[[projectId].patch](./[projectid].patch.md)** — 1 routes — touches: auth
 - **[[workId].get](./[workid].get.md)** — 1 routes
 - **[[workId].patch](./[workid].patch.md)** — 1 routes — touches: auth
-- **[Admin](./admin.md)** — 5 routes — touches: auth, queue, cache
+- **[Admin](./admin.md)** — 7 routes — touches: auth, queue, cache
 - **[Career-grid.get](./career-grid.get.md)** — 1 routes
 - **[Cast-order.get](./cast-order.get.md)** — 1 routes
 - **[Cast-order.put](./cast-order.put.md)** — 1 routes — touches: auth
@@ -39,6 +39,7 @@
 - **[Delete_user.post](./delete_user.post.md)** — 1 routes — touches: auth
 - **[Detail-collections.get](./detail-collections.get.md)** — 1 routes
 - **[Docs.get](./docs.get.md)** — 1 routes
+- **[Duplicate-candidates.get](./duplicate-candidates.get.md)** — 1 routes
 - **[Entity-history.get](./entity-history.get.md)** — 1 routes — touches: auth
 - **[Find_duplicate_voice_actors.get](./find_duplicate_voice_actors.get.md)** — 1 routes — touches: auth
 - **[Game-characters.post](./game-characters.post.md)** — 1 routes — touches: auth
@@ -57,7 +58,8 @@
 - **[List_users.get](./list_users.get.md)** — 1 routes — touches: auth
 - **[Media-catalog.get](./media-catalog.get.md)** — 1 routes — touches: db
 - **[Media-queue.post](./media-queue.post.md)** — 1 routes — touches: auth, queue
-- **[Merge_voice_actor_duplicates.post](./merge_voice_actor_duplicates.post.md)** — 1 routes — touches: auth
+- **[Merge-preview.post](./merge-preview.post.md)** — 1 routes
+- **[Merge.post](./merge.post.md)** — 1 routes — touches: auth
 - **[Movies.get](./movies.get.md)** — 1 routes — touches: cache
 - **[Openapi.json.get](./openapi.json.get.md)** — 1 routes
 - **[Picture.post](./picture.post.md)** — 1 routes — touches: auth, upload
@@ -87,22 +89,22 @@
 - **[Voice-actor-picture-credit.post](./voice-actor-picture-credit.post.md)** — 1 routes — touches: auth
 - **[Voice-actors.get](./voice-actors.get.md)** — 1 routes
 
-**Database:** unknown, 37 models — see [database.md](./database.md)
+**Database:** unknown, 39 models — see [database.md](./database.md)
 
-**UI:** 155 components (vue) — see [ui.md](./ui.md)
+**UI:** 156 components (vue) — see [ui.md](./ui.md)
 
-**Libraries:** 170 files — see [libraries.md](./libraries.md)
+**Libraries:** 171 files — see [libraries.md](./libraries.md)
 
 ## High-Impact Files
 
 Changes to these files have the widest blast radius across the codebase:
 
-- `apps/website/server/utils/db/client.ts` — imported by **98** files
-- `apps/website/server/utils/auth-handlers.ts` — imported by **40** files
+- `apps/website/server/utils/db/client.ts` — imported by **99** files
+- `apps/website/server/utils/auth-handlers.ts` — imported by **41** files
 - `apps/website/server/utils/index.ts` — imported by **33** files
-- `apps/website/server/utils/api-v1/define.ts` — imported by **29** files
-- `apps/website/server/utils/api-v1/errors.ts` — imported by **25** files
-- `apps/website/server/utils/cache/index.ts` — imported by **20** files
+- `apps/website/server/utils/api-v1/define.ts` — imported by **33** files
+- `apps/website/server/utils/api-v1/errors.ts` — imported by **30** files
+- `apps/website/server/utils/api-v1/voice-actors.ts` — imported by **22** files
 
 ## Required Environment Variables
 

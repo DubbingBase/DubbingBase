@@ -328,6 +328,7 @@
 - `apps/website/server/utils/testing/supabase-server-stub.ts` — function serverSupabaseClient: () => Promise<never>
 - `apps/website/server/utils/urls/tmdb.ts` — function cleanCharacterName, const processMedia
 - `apps/website/server/utils/voice-actor-claim.ts` — function isVoiceActorClaimed: (supabase, voiceActorId) => Promise<boolean>, function isLinkedToVoiceActor: (supabase, userId, voiceActorId) => Promise<boolean>
+- `apps/website/server/utils/voice-actor-merge.ts` — function previewVoiceActorMerge: (event, keepId, duplicateIds) => void, function applyVoiceActorMerge: (event, userId, requestId, keepId, input, origin) => void
 - `apps/website/server/utils/voice-actor-picture.ts`
   - function checkPictureFile: (data, declaredType) => void
   - function isActorPicturePath: (path, voiceActorId) => boolean

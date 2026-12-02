@@ -11,6 +11,8 @@
 - `POST` `/api/admin/queue/clear` [auth, queue]
 - `DELETE` `/api/admin/queue/item` [auth, queue]
 - `GET` `/api/admin/queue` [auth, queue]
+- `POST` `/api/admin/voice-actors/:id/merge-preview` params(id) [auth, cache]
+- `POST` `/api/admin/voice-actors/:id/merge` params(id) [auth, cache]
 - `POST` `/api/admin/work-duplicates/merge` [auth]
 - `GET` `/api/admin/work-duplicates` [auth, cache]
 - `GET` `/api/advertisement/:id` params(id)
@@ -44,7 +46,6 @@
 - `GET` `/api/list_users` [auth]
 - `GET` `/api/media-catalog` [db]
 - `POST` `/api/media-queue` [auth, queue] ✓
-- `POST` `/api/merge_voice_actor_duplicates` [auth]
 - `GET` `/api/movie/:id` params(id)
 - `POST` `/api/movie-characters/:id/character` params(id) [auth]
 - `PUT` `/api/movie-characters/:id/character` params(id) [auth]
@@ -99,6 +100,9 @@
 - `GET` `/api/v1/projects/:projectId` params(projectId)
 - `PATCH` `/api/v1/projects/:projectId` params(projectId) [auth]
 - `GET` `/api/v1/voice-actors/:id/credits` params(id)
+- `GET` `/api/v1/voice-actors/:id/duplicate-candidates` params(id)
+- `POST` `/api/v1/voice-actors/:id/merge-preview` params(id)
+- `POST` `/api/v1/voice-actors/:id/merge` params(id) [auth]
 - `PUT` `/api/v1/voice-actors/:id/picture/credit` params(id) [auth, upload]
 - `POST` `/api/v1/voice-actors/:id/picture` params(id) [auth, upload]
 - `GET` `/api/v1/voice-actors/:id` params(id)
