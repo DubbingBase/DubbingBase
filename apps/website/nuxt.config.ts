@@ -219,11 +219,18 @@ export default defineNuxtConfig({
   build: {
     // Inline the ESM build so unused icons are tree-shaken from the server bundle;
     // resolved externally, Nitro would bundle the 575 KB CommonJS build with every icon.
-    transpile: ["lucide-vue-next"],
+    transpile: isE2E ? [] : ["lucide-vue-next"],
   },
 
   vite: {
     plugins: [tailwindcss()],
+    // Browser routing disables HTTP caching in Playwright. Bundle the icon library once
+    // so each new page can hydrate without requesting every individual icon module.
+    optimizeDeps: {
+      include: isE2E
+        ? ["lucide-vue-next", "posthog-js/dist/module.slim", "@vueuse/core", "reka-ui"]
+        : [],
+    },
     // The website never uses Supabase realtime, so production builds swap its client for a stub
     // (see src/lib/realtime-stub.ts); this keeps about 26 KB gzipped out of the entry chunk.
     resolve: {
