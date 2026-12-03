@@ -45,8 +45,11 @@ AS $$
   JOIN public.voice_actors AS actor ON actor.id = matches.actor_id
   JOIN public.voice_actors AS candidate ON candidate.id = matches.candidate_id
   LEFT JOIN named USING (actor_id, candidate_id)
-  WHERE actor.date_of_birth IS NULL OR candidate.date_of_birth IS NULL
-    OR actor.date_of_birth = candidate.date_of_birth;
+  WHERE (actor.date_of_birth IS NULL OR candidate.date_of_birth IS NULL
+      OR actor.date_of_birth = candidate.date_of_birth)
+    AND (actor.tmdb_id IS NULL OR candidate.tmdb_id IS NULL OR actor.tmdb_id = candidate.tmdb_id)
+    AND (NULLIF(actor.wikidata_id, '') IS NULL OR NULLIF(candidate.wikidata_id, '') IS NULL
+      OR actor.wikidata_id = candidate.wikidata_id);
 $$;
 
 REVOKE ALL ON FUNCTION private.voice_actor_duplicate_links(bigint)
@@ -86,21 +89,23 @@ components AS (
 ),
 grouped AS (
   SELECT component_id, array_agg(actor_id ORDER BY actor_id) AS actor_ids,
-    count(DISTINCT actor.date_of_birth) AS known_birth_dates
+    count(DISTINCT actor.date_of_birth) > 1
+      OR count(DISTINCT actor.tmdb_id) > 1
+      OR count(DISTINCT NULLIF(actor.wikidata_id, '')) > 1 AS has_identity_conflict
   FROM components
   JOIN public.voice_actors AS actor ON actor.id = components.actor_id
   GROUP BY component_id
 ),
 review_groups AS (
-  SELECT actor_ids FROM grouped WHERE known_birth_dates <= 1
+  SELECT actor_ids FROM grouped WHERE NOT has_identity_conflict
   UNION ALL
-  -- Undated profiles may link otherwise separate people. In mixed components,
-  -- show the valid direct pairs instead of suggesting a merge of the whole group.
+  -- Incomplete profiles can link otherwise distinct people. Show eligible direct
+  -- pairs when a connected component has contradictory identity evidence.
   SELECT ARRAY[pair.id1, pair.id2]
   FROM duplicate_pairs AS pair
   JOIN components ON components.actor_id = pair.id1
   JOIN grouped USING (component_id)
-  WHERE grouped.known_birth_dates > 1
+  WHERE grouped.has_identity_conflict
 )
 SELECT COALESCE(
   json_agg(
@@ -157,10 +162,9 @@ BEGIN
     JOIN public.voice_actors AS actor ON actor.id = link.candidate_id
   ), limited AS (
     SELECT *,
-      (same_tmdb IS TRUE)::integer + (same_wikidata IS TRUE)::integer AS shared_ids,
-      (same_tmdb IS FALSE)::integer + (same_wikidata IS FALSE)::integer AS disagreements
+      (same_tmdb IS TRUE)::integer + (same_wikidata IS TRUE)::integer AS shared_ids
     FROM evidence
-    ORDER BY shared_ids DESC, disagreements, (same_birth_date IS TRUE) DESC, id
+    ORDER BY shared_ids DESC, (same_birth_date IS TRUE) DESC, id
     LIMIT p_limit + 1
   )
   SELECT COALESCE(jsonb_agg(jsonb_build_object(
@@ -172,11 +176,8 @@ BEGIN
       CASE WHEN same_wikidata THEN 'wikidata_id' END,
       CASE WHEN same_birth_date THEN 'date_of_birth' END
     ], NULL),
-    'conflicts', array_remove(ARRAY[
-      CASE WHEN same_tmdb IS FALSE THEN 'tmdb_id' END,
-      CASE WHEN same_wikidata IS FALSE THEN 'wikidata_id' END
-    ], NULL)
-  ) ORDER BY shared_ids DESC, disagreements, (same_birth_date IS TRUE) DESC, id), '[]'::jsonb)
+    'conflicts', '[]'::jsonb
+  ) ORDER BY shared_ids DESC, (same_birth_date IS TRUE) DESC, id), '[]'::jsonb)
   INTO v_candidates FROM limited;
 
   RETURN jsonb_build_object('actorId', p_id, 'candidates', v_candidates - p_limit,
