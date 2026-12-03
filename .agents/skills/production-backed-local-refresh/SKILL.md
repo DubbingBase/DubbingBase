@@ -25,9 +25,9 @@ Use this only when the user explicitly asks to read production data for a local 
 The repository database tasks use `database-install`, which installs only `@app/supabase` and its workspace dependencies. After confirming the destination is local and disposable data can be replaced, run:
 
 ```sh
-doppler run --project dubbingbase --config prd -- mise run reseed
+mise run pull-production
 ```
 
-`fetch-seed` writes the full data-only production dump to ignored `packages/database/supabase/seed.sql`; `reseed` applies the normal local Supabase reset. Run `mise run sync-storage` separately when the user also requested a Storage refresh. Use `mise run db-reset` when only a fresh local schema is needed.
+`pull-production` refreshes the database and Storage files in about 35 seconds and reads Doppler `prd` itself. `mise run reseed` refreshes only the database, `mise run sync-storage` only Storage files, and `mise run fetch-seed` only downloads the dump. All of them run `packages/database/production-refresh.sh`; see `doc.md` for its steps. Use `mise run db-reset` when only a fresh local schema is needed.
 
 Migrations own the schema and supported regional dubbing-language constraint. Shared TypeScript validates the same language set. Preserve unrelated or manually curated local data unless the user confirmed it is disposable. Never expose production records, dumps, tokens, or personal data in logs, commits, or reports.

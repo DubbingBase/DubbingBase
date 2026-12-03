@@ -129,45 +129,28 @@ dir = "packages/database"
 run = "doppler run --project dubbingbase --config prd -- pnpm exec supabase link --project-ref rrjgbneefiwoqvsjwzrz"
 
 [tasks.fetch-seed]
-description = "Dumps production application data for a local reseed"
-depends = ["supabase-link"]
+description = "Dumps production data (read-only) to supabase/production.dump"
+depends = ["database-install"]
 dir = "packages/database"
-run = "doppler run --project dubbingbase --config prd -- pnpm exec supabase db dump --data-only -x storage.buckets --file supabase/seed.sql --remote"
+run = "doppler run --project dubbingbase --config prd -- ./production-refresh.sh dump"
 
 [tasks.sync-storage]
-description = "Refreshes local Storage bucket files from the linked production project"
-depends = ["supabase-link"]
+description = "Refreshes local Storage files from production (read-only on production)"
+depends = ["database-install"]
 dir = "packages/database"
-run = "doppler run --project dubbingbase --config prd -- ./sync-storage.sh"
+run = "doppler run --project dubbingbase --config prd -- ./production-refresh.sh storage"
 
 [tasks.reseed]
-description = "Fetches production data and uses the normal local Supabase reset flow"
-depends = ["fetch-seed", "backend"]
+description = "Refreshes the local database from production (read-only on production)"
+depends = ["database-install"]
 dir = "packages/database"
-# The CLI loads the whole seed into memory (~2.6 GB for the 80 MB dump) and gets OOM-killed,
-# so reset without seeding and stream the seed through psql instead.
-# The dump has production's schema, so reset only up to the newest migration production has applied, load the
-# data, then apply the migrations production does not have yet on top of it (a migration that changes columns
-# cannot receive a dump taken before it).
-run = """
-set -e
-PROD_VERSION=$(doppler run --project dubbingbase --config prd -- pnpm exec supabase migration list --output-format json --remote | node scripts/production-schema-version.mjs)
-pnpm exec supabase db reset --no-seed --yes --version "$PROD_VERSION"
-DB_URL=$(node ../../scripts/local-supabase.mjs db-url)
-psql "$DB_URL" -v ON_ERROR_STOP=1 -q -1 -f supabase/seed.sql
-pnpm exec supabase migration up
-pnpm exec supabase seed buckets
-"""
+run = "doppler run --project dubbingbase --config prd -- ./production-refresh.sh database"
 
 [tasks.pull-production]
-description = "Restores local Supabase from production: database seed, then Storage files (read-only on production)"
-run = """
-mise run reseed
-# The link pins the service versions of production; restart so the running containers match.
-mise run backend-stop
-mise run backend
-mise run sync-storage
-"""
+description = "Refreshes the local database and Storage files from production (read-only on production)"
+depends = ["database-install"]
+dir = "packages/database"
+run = "doppler run --project dubbingbase --config prd -- ./production-refresh.sh all"
 
 [tasks.typecheck]
 description = "Type checks all workspaces"

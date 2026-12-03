@@ -11,3 +11,8 @@
 .env.keys
 .env.local
 .env.*.local
+
+# Production data dump written by mise run fetch-seed
+supabase/production.dump
+supabase/production.dump.partial
+supabase/.storage-cache/

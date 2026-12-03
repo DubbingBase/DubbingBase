@@ -40,6 +40,17 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     case "db-port":
       console.log(new URL(localDatabaseUrl()).port);
       break;
+    case "refresh-env": {
+      // Local endpoints for packages/database/production-refresh.sh, as shell assignments.
+      const { DB_URL, API_URL, SERVICE_ROLE_KEY } = localSupabaseStatus();
+      if (!SERVICE_ROLE_KEY?.startsWith("ey")) {
+        throw new Error("Local Supabase status did not supply a service_role JWT.");
+      }
+      console.log(`LOCAL_DB_URL=${loopbackUrl(DB_URL, "postgresql:").href}`);
+      console.log(`LOCAL_API_URL=${loopbackUrl(API_URL, "http:").origin}`);
+      console.log(`LOCAL_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY}`);
+      break;
+    }
     case "website": {
       const { API_URL, PUBLISHABLE_KEY, SECRET_KEY } = localSupabaseStatus();
       const url = loopbackUrl(API_URL, "http:");
