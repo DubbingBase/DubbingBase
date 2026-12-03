@@ -503,6 +503,30 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      # The Node build for the VPS replaces .output, so it runs after the Cloudflare artifact is
+      # uploaded. It uses mock values: the VPS reads its real secrets at start from a systemd
+      # environment file, and SITE_URL keeps canonical URLs on the production domain.
+      - name: Build website for the VPS
+        env:
+          NUXT_PUBLIC_SUPABASE_URL: https://mock.supabase.co
+          NUXT_PUBLIC_SUPABASE_KEY: mock-publishable-key
+          SUPABASE_PUBLISHABLE_KEY: mock-publishable-key
+          NUXT_SUPABASE_URL: https://mock.supabase.co
+          NUXT_SUPABASE_SECRET_KEY: mock-secret-key
+          SITE_URL: https://dubbingbase.com
+          NITRO_PRESET: node-server
+        run: pnpm --filter=@app/website build
+
+      - name: Upload VPS website build
+        if: github.ref == 'refs/heads/main' && needs.detect.outputs.website == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-build-node
+          path: apps/website/.output/**
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
   # Job 7.5: Require every relevant preflight check to succeed
   manual-website-guard:
     needs: [detect]
@@ -698,3 +722,54 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler deploy
+
+  # Job 9: Deploy the Node build to the VPS (main only). Off until the repository variable
+  # VPS_DEPLOY_ENABLED is "true", so the pipeline keeps working before the server exists.
+  # Setup and the one-time server steps are in docs/vps-deployment.md.
+  deploy-vps:
+    needs: [detect, release-validation, deploy-supabase]
+    if: |
+      always() &&
+      !cancelled() &&
+      vars.VPS_DEPLOY_ENABLED == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      needs.detect.outputs.website == 'true' &&
+      needs.release-validation.result == 'success' &&
+      (
+        (
+          needs.detect.outputs.database == 'true' &&
+          needs.deploy-supabase.result == 'success'
+        ) ||
+        (
+          needs.detect.outputs.database != 'true' &&
+          needs.deploy-supabase.result == 'skipped'
+        )
+      )
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_DIR: ${{ vars.VPS_DEPLOY_DIR || '/srv/dubbingbase' }}
+    steps:
+      - name: Download VPS website build
+        uses: actions/download-artifact@v4
+        with:
+          name: website-build-node
+          path: release
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Upload release and restart the service
+        env:
+          TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+        run: |
+          SSH="ssh -i $HOME/.ssh/id_deploy"
+          RELEASE="$DEPLOY_DIR/releases/$GITHUB_SHA"
+          rsync -az --delete -e "$SSH" release/ "$TARGET:$RELEASE/"
+          $SSH "$TARGET" "ln -sfn '$RELEASE' '$DEPLOY_DIR/current' && sudo systemctl restart dubbingbase && ls -1dt '$DEPLOY_DIR'/releases/* | tail -n +4 | xargs -r rm -rf"
