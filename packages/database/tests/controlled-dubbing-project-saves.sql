@@ -778,4 +778,107 @@ END;
 $$;
 RESET ROLE;
 
+DO $$
+DECLARE
+  v_admin UUID := '00000000-0000-0000-0000-000000563651';
+  v_editor UUID := '00000000-0000-0000-0000-000000563652';
+  v_project JSONB := '{"content_id":563651930,"content_type":"video_game","language":"fr-FR","studio_id":null,"status":"draft"}';
+  v_project_id BIGINT;
+  v_version TIMESTAMP;
+  v_remove JSONB;
+  v_keep JSONB;
+  v_audit_id UUID;
+  v_replayed BOOLEAN;
+  v_vote_id BIGINT;
+  v_request UUID := gen_random_uuid();
+BEGIN
+  SELECT result.project_id, result.updated_at INTO v_project_id, v_version
+  FROM public.save_dubbing_project_editor(
+    v_admin, gen_random_uuid(), NULL, NULL, v_project, '[]',
+    '[
+      {"character_name":"Remove me","voice_actor_id":563651001},
+      {"character_name":"Unrelated role","voice_actor_id":563651002}
+    ]'
+  ) AS result;
+  SELECT
+    jsonb_build_object('id', work.id, 'remove', TRUE, 'expected_updated_at', work.updated_at,
+      'expected', jsonb_build_object(
+        'actor_id', work.actor_id, 'game_character_id', work.game_character_id,
+        'character_name', work.character_name, 'voice_actor_id', work.voice_actor_id,
+        'performance', work.performance, 'note', work.note, 'status', work.status))
+  INTO v_remove
+  FROM public.work AS work
+  WHERE work.dubbing_project_id = v_project_id AND work.character_name = 'Remove me';
+  SELECT
+    jsonb_build_object('id', work.id, 'remove', TRUE, 'expected_updated_at', work.updated_at,
+      'expected', jsonb_build_object(
+        'actor_id', work.actor_id, 'game_character_id', work.game_character_id,
+        'character_name', work.character_name, 'voice_actor_id', work.voice_actor_id,
+        'performance', work.performance, 'note', work.note, 'status', work.status))
+  INTO v_keep
+  FROM public.work AS work
+  WHERE work.dubbing_project_id = v_project_id AND work.character_name = 'Unrelated role';
+  INSERT INTO public.votes (user_id, work_id, vote_type)
+  VALUES (v_editor, (v_remove ->> 'id')::BIGINT, 'up')
+  RETURNING id INTO v_vote_id;
+
+  BEGIN
+    PERFORM * FROM public.save_dubbing_project_editor(
+      v_editor, gen_random_uuid(), v_project_id, v_version, v_project, '[]', jsonb_build_array(v_remove)
+    );
+    RAISE EXCEPTION 'a non-admin removed a credit';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM * FROM public.save_dubbing_project_editor(
+      v_admin, gen_random_uuid(), v_project_id, v_version, v_project, '[]',
+      jsonb_build_array(
+        v_remove,
+        jsonb_set(v_keep, '{expected_updated_at}', '"2000-01-01T00:00:00Z"')
+      )
+    );
+    RAISE EXCEPTION 'a stale cast removal succeeded';
+  EXCEPTION WHEN object_not_in_prerequisite_state THEN
+    NULL;
+  END;
+  IF (SELECT count(*) FROM public.work WHERE dubbing_project_id = v_project_id) <> 2
+     OR NOT EXISTS (SELECT 1 FROM public.votes WHERE id = v_vote_id) THEN
+    RAISE EXCEPTION 'a failed removal partially changed cast or votes';
+  END IF;
+
+  SELECT result.audit_log_id INTO v_audit_id
+  FROM public.save_dubbing_project_editor(
+    v_admin, v_request, v_project_id, v_version, v_project, '[]', jsonb_build_array(v_remove)
+  ) AS result;
+  IF (SELECT count(*) FROM public.work WHERE dubbing_project_id = v_project_id) <> 1
+     OR NOT EXISTS (SELECT 1 FROM public.work WHERE id = (v_keep ->> 'id')::BIGINT)
+     OR EXISTS (SELECT 1 FROM public.votes WHERE id = v_vote_id)
+     OR NOT EXISTS (
+       SELECT 1 FROM public.audit_logs AS audit
+       WHERE audit.id = v_audit_id
+         AND jsonb_array_length(audit.previous_value -> 'cast') = 2
+         AND jsonb_array_length(audit.new_value -> 'cast') = 1
+         AND (audit.metadata -> 'removed_cast_votes' -> 0 ->> 'id')::BIGINT = v_vote_id
+     ) THEN
+    RAISE EXCEPTION 'cast removal failed to preserve the unrelated role or audit the removed data';
+  END IF;
+
+  SELECT result.replayed, result.updated_at INTO v_replayed, v_version
+  FROM public.save_dubbing_project_editor(
+    v_admin, v_request, v_project_id, v_version, v_project, '[]', jsonb_build_array(v_remove)
+  ) AS result;
+  IF v_replayed IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'retry did not replay the cast removal';
+  END IF;
+
+  PERFORM * FROM public.save_dubbing_project_editor(
+    v_admin, gen_random_uuid(), v_project_id, v_version, v_project, '[]', jsonb_build_array(v_keep)
+  );
+  IF EXISTS (SELECT 1 FROM public.work WHERE dubbing_project_id = v_project_id) THEN
+    RAISE EXCEPTION 'the last cast role was not removed';
+  END IF;
+END;
+$$;
+
 ROLLBACK;

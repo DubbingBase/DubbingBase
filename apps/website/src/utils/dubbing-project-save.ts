@@ -52,7 +52,15 @@ export type DubbingProjectCastSaveRow = Partial<
   id?: number;
   expected_updated_at?: string | null;
   expected?: WorkExpectedValues;
+  remove?: true;
 };
+
+export interface GameProjectCastRemoval {
+  id: number;
+  expected_updated_at: string | null;
+  expected: WorkExpectedValues;
+  remove: true;
+}
 
 export interface GameProjectCastEditorRow {
   /** Client-only stable identity for keyed rendering; never sent to the save API. */
