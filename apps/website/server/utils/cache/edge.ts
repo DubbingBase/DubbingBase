@@ -1,3 +1,5 @@
+import { getSqliteCache } from "./sqlite-store";
+
 /**
  * Cloudflare edge-cache options for an outbound provider `fetch`.
  *
@@ -36,6 +38,8 @@ function isWorkersEdgeCache(value: unknown): value is WorkersEdgeCache {
 }
 
 function workersDefaultCache(): WorkersEdgeCache | null {
+  // Node deployment: no Workers Cache API, use the SQLite store when it is active.
+  if (!Reflect.get(globalThis, "caches")) return getSqliteCache()?.http ?? null;
   const storage: unknown = Reflect.get(globalThis, "caches");
   const cache: unknown =
     typeof storage === "object" && storage !== null ? Reflect.get(storage, "default") : null;

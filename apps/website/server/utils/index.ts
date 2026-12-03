@@ -7,6 +7,7 @@ import { PodcastClient } from "./api/podcast";
 import { AdvertisementClient } from "./api/advertisement";
 import { ToyClient } from "./api/toy";
 import { WikipediaCache } from "./cache/wikipedia";
+import { getSqliteCache } from "./cache/sqlite-store";
 import { readProperty } from "@app/shared-logic";
 
 let _resolvedKv: CacheKv | null = null;
@@ -64,7 +65,8 @@ export function getCloudflareKv(event?: unknown): CacheKv | null {
     candidates.push(readPath(process, "env", "CACHE_KV"));
   }
 
-  _resolvedKv = findCacheKv(...candidates);
+  // Node deployment (the VPS): no KV binding, so fall back to the SQLite cache.
+  _resolvedKv = findCacheKv(...candidates) ?? getSqliteCache()?.kv ?? null;
   return _resolvedKv;
 }
 
