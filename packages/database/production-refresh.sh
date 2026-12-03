@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Refreshes local Supabase from production. Production is only read; everything written is local.
-# Run through Doppler `prd` (the mise tasks do this):
+# Needs the production credentials SUPABASE_DB_PASSWORD and SUPABASE_ACCESS_TOKEN in the environment:
 #
 #   production-refresh.sh all        database and Storage files   mise run pull-production
 #   production-refresh.sh database   database only                mise run reseed
@@ -11,7 +11,7 @@
 # loads production's data into it, then applies the migrations production does not have yet.
 set -euo pipefail
 cd "$(dirname "$0")"
-: "${SUPABASE_DB_PASSWORD:?Run through doppler run --project dubbingbase --config prd}"
+: "${SUPABASE_DB_PASSWORD:?Set SUPABASE_DB_PASSWORD (and SUPABASE_ACCESS_TOKEN) for production}"
 
 PROJECT_REF=rrjgbneefiwoqvsjwzrz
 DUMP=supabase/production.dump

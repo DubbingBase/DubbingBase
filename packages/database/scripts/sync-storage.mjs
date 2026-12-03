@@ -1,8 +1,8 @@
 // Mirrors the project Storage buckets of the linked production project into local Supabase.
 // Production is only read: objects are listed and downloaded with the service_role key read through
-// the Management API (Doppler `prd`). Downloads are cached in supabase/.storage-cache by ETag, so a refresh only
+// the Management API (SUPABASE_ACCESS_TOKEN). Downloads are cached in supabase/.storage-cache by ETag, so a refresh only
 // fetches objects that changed. Local objects are uploaded in parallel and local objects that no
-// longer exist in production are removed. The `download` phase needs Doppler `prd`; the `upload`
+// longer exist in production are removed. The `download` phase needs production credentials; the `upload`
 // phase only touches local Supabase. Called by production-refresh.sh.
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
@@ -33,7 +33,7 @@ function fail(message) {
 // project's service_role JWT through the Management API, as `supabase storage cp --remote` does.
 async function productionEndpoint() {
   const token = process.env.SUPABASE_ACCESS_TOKEN;
-  if (!token) fail("SUPABASE_ACCESS_TOKEN is missing: run through doppler --config prd");
+  if (!token) fail("SUPABASE_ACCESS_TOKEN is missing: set it for production");
   let link;
   try {
     link = JSON.parse(readFileSync(`${databaseDir}supabase/.link.json`, "utf8"));
