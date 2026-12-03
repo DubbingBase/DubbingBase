@@ -8,6 +8,7 @@ import {
 import { processMedia } from "../../utils/urls/tmdb";
 import { mediaPageAggregateCredits } from "../../utils/media-page-credits";
 import { withMediaServiceTimeout } from "../../utils/media-request";
+import { enqueueOnNavigate } from "../../utils/enqueue-on-navigate";
 export async function fetchShowData(event: H3Event, showId: number) {
   const acceptLanguage = getHeader(event, "accept-language") || undefined;
   const projection = getQuery(event).projection;
@@ -56,6 +57,13 @@ export async function fetchShowData(event: H3Event, showId: number) {
     : dubbingProjectData.voiceActors;
 
   const { serieWithImageUrls, aggregateCredits } = apiData;
+
+  enqueueOnNavigate(event, {
+    mediaType: "tv",
+    mediaId: showId,
+    media: serieWithImageUrls,
+    hasDubbingProjects: dubbingProjects.length > 0,
+  });
 
   const baseData = {
     serie: serieWithImageUrls,

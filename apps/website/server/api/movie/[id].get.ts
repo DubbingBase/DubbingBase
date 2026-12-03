@@ -6,6 +6,7 @@ import {
   getMediaPageDubbingProjectData,
 } from "../../utils/db/queries";
 import { withMediaServiceTimeout } from "../../utils/media-request";
+import { enqueueOnNavigate } from "../../utils/enqueue-on-navigate";
 export async function fetchMovieData(event: H3Event, movieId: number) {
   const acceptLanguage = getHeader(event, "accept-language") || undefined;
 
@@ -41,6 +42,13 @@ export async function fetchMovieData(event: H3Event, movieId: number) {
     : dubbingProjectData.voiceActors;
 
   const { movieWithImageUrls, collection } = apiData;
+
+  enqueueOnNavigate(event, {
+    mediaType: "movie",
+    mediaId: movieId,
+    media: movieWithImageUrls,
+    hasDubbingProjects: dubbingProjects.length > 0,
+  });
 
   const baseData = {
     movie: movieWithImageUrls,
