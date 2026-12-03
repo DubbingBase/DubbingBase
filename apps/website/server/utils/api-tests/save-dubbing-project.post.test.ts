@@ -176,6 +176,30 @@ describe("POST /api/save-dubbing-project", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("passes explicit saved-role removals to the atomic game project save", async () => {
+    routeMocks.getIgdbGame.mockRejectedValue(new Error("IGDB unavailable"));
+    const body = validBody();
+    const { id, expected_updated_at, expected } = body.cast[0]!;
+    const removal = { id, expected_updated_at, expected, remove: true };
+    const { rpc } = createSupabaseMock({
+      data: [{ project_id: 51, updated_at: null, audit_log_id: "audit", replayed: false }],
+      error: null,
+    });
+
+    const response = await post({
+      ...body,
+      project: { ...body.project, content_id: 42, content_type: "video_game" },
+      cast: [removal],
+    });
+
+    expect(response.status).toBe(200);
+    expect(routeMocks.getIgdbGame).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith(
+      "save_dubbing_project_editor",
+      expect.objectContaining({ p_project_id: 51, p_cast: [removal] }),
+    );
+  });
+
   it("validates media and actor references, then sends the entire save to one atomic RPC", async () => {
     const result = {
       project_id: 51,

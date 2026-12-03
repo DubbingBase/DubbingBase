@@ -258,6 +258,7 @@ import {
   type DubbingProjectStatus,
   serializeGameProjectCastRows,
   type GameProjectCastEditorRow,
+  type GameProjectCastRemoval,
   type DubbingProjectSaveResponse,
 } from "~/utils/dubbing-project-save";
 import { useAdminLookups, type AdminLookupOption } from "~/composables/useAdminLookups";
@@ -337,6 +338,7 @@ let pendingVaSelect: ((id: number) => void) | null = null;
 // Cast Rows
 type CastRow = GameProjectCastEditorRow;
 const castRows = ref<CastRow[]>([]);
+const removedCastRows = ref<GameProjectCastRemoval[]>([]);
 
 type SelectOption = AdminLookupOption;
 type GameProjectTab = {
@@ -406,6 +408,7 @@ const form = useEditorFormState({
     selectedStudioId: selectedStudioId.value,
     crew: crewState.snapshot(),
     castRows: castRows.value,
+    removedCastRows: removedCastRows.value,
     draftCharacters: draftCharacters.value,
   }),
   restore: (saved) => {
@@ -415,6 +418,7 @@ const form = useEditorFormState({
     selectedStudioId.value = saved.selectedStudioId;
     crewState.restore(saved.crew);
     castRows.value = saved.castRows;
+    removedCastRows.value = saved.removedCastRows;
     draftCharacters.value = saved.draftCharacters;
   },
 });
@@ -447,6 +451,19 @@ const addCastRow = () => {
   });
 };
 const removeCastRow = (key: string) => {
+  const row = castRows.value.find((entry) => entry.key === key);
+  if (row?.id !== undefined) {
+    if (row.expected === undefined || row.expectedUpdatedAt === undefined) {
+      showToast(t("common.error"), "error");
+      return;
+    }
+    removedCastRows.value.push({
+      id: row.id,
+      expected_updated_at: row.expectedUpdatedAt,
+      expected: row.expected,
+      remove: true,
+    });
+  }
   castRows.value = castRows.value.filter((row) => row.key !== key);
   if (selectedCastKey.value === key) selectedCastKey.value = null;
 };
@@ -762,7 +779,7 @@ const saveGameProject = async () => {
         status: status.value,
       },
       crew,
-      cast,
+      cast: [...cast, ...removedCastRows.value],
       ...(usedDrafts.length > 0 ? { new_game_characters: Object.fromEntries(usedDrafts) } : {}),
     });
     projectId = result.projectId;
@@ -966,6 +983,7 @@ watch(
         castRows.value = sortRowsByCastRank(rows, (row) =>
           row.game_character_id ? (loadedRanks[row.game_character_id] ?? null) : null,
         );
+        removedCastRows.value = [];
         castRanks.value = loadedRanks;
       }
 

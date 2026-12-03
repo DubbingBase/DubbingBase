@@ -107,6 +107,25 @@ function isExpectedValues(value: unknown): value is WorkExpectedValues {
 }
 
 function parseCastRow(value: unknown, contentType: MediaType): CastSaveRow {
+  if (isRecord(value) && "remove" in value) {
+    if (
+      contentType !== "video_game" ||
+      value.remove !== true ||
+      !hasOnlyKeys(value, ["id", "expected_updated_at", "expected", "remove"]) ||
+      !isPositiveId(value.id) ||
+      !isOptionalTimestamp(value.expected_updated_at) ||
+      !isExpectedValues(value.expected)
+    ) {
+      throw projectSaveError(400, "Invalid cast removal");
+    }
+    return {
+      id: value.id,
+      expected_updated_at: value.expected_updated_at,
+      expected: value.expected,
+      remove: true,
+    };
+  }
+
   if (
     !isRecord(value) ||
     !hasOnlyKeys(value, [
@@ -341,6 +360,9 @@ function parseBody(value: unknown): ProjectSaveBody {
   const assignedShowDrafts = new Set<string>();
   for (const item of value.cast) {
     const row = parseCastRow(item, contentType);
+    if (row.remove && value.project_id === null) {
+      throw projectSaveError(400, "New projects cannot remove cast roles");
+    }
     if (row.id !== undefined && castIds.has(row.id)) {
       throw projectSaveError(400, "Duplicate cast row id");
     }
@@ -479,7 +501,12 @@ async function validateExternalReferences(body: ProjectSaveBody, event: H3EventT
     }
 
     // The save RPC confirms that an existing project still belongs to this game.
-    if (body.project_id !== null && body.new_game_characters) return;
+    if (
+      body.project_id !== null &&
+      (body.new_game_characters || body.cast.some((row) => row.remove))
+    ) {
+      return;
+    }
     // Local characters already belong to this game; otherwise confirm the game itself exists.
     if (requestedLocalIds.length === 0) {
       try {
