@@ -38,7 +38,7 @@ async function productionEndpoint() {
   try {
     link = JSON.parse(readFileSync(`${databaseDir}supabase/.link.json`, "utf8"));
   } catch {
-    fail("No readable supabase/.link.json: run `mise run supabase-link` first");
+    fail("No readable supabase/.link.json: run `mise run pull-production`, which links it");
   }
   const ref = link?.project?.ref;
   if (typeof ref !== "string" || !/^[a-z0-9]+$/.test(ref)) {
@@ -230,9 +230,7 @@ async function upload() {
   console.log(`Storage synced: ${uploaded} objects uploaded, ${removed} removed locally`);
 }
 
-const phase = process.argv[2] ?? "all";
-if (phase !== "download" && phase !== "upload" && phase !== "all") {
-  fail("Usage: node scripts/sync-storage.mjs [download|upload]");
-}
-if (phase !== "upload") await download();
-if (phase !== "download") await upload();
+const phase = process.argv[2];
+if (phase === "download") await download();
+else if (phase === "upload") await upload();
+else fail("Usage: node scripts/sync-storage.mjs download|upload");

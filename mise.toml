@@ -121,36 +121,11 @@ depends = ["database-install", "backend"]
 dir = "packages/database"
 run = "pnpm exec supabase gen types --lang=typescript > src/database.types.ts && pnpm exec oxfmt src/database.types.ts && node scripts/normalize-nullable-rpc-args.mjs"
 
-[tasks.supabase-link]
-description = "Links the local Supabase CLI to the production project (read-only use)"
-hide = true
-depends = ["database-install"]
-dir = "packages/database"
-run = "doppler run --project dubbingbase --config prd -- pnpm exec supabase link --project-ref rrjgbneefiwoqvsjwzrz"
-
-[tasks.fetch-seed]
-description = "Dumps production data (read-only) to supabase/production.dump"
-depends = ["database-install"]
-dir = "packages/database"
-run = "./production-refresh.sh dump"
-
-[tasks.sync-storage]
-description = "Refreshes local Storage files from production (read-only on production)"
-depends = ["database-install"]
-dir = "packages/database"
-run = "./production-refresh.sh storage"
-
-[tasks.reseed]
-description = "Refreshes the local database from production (read-only on production)"
-depends = ["database-install"]
-dir = "packages/database"
-run = "./production-refresh.sh database"
-
 [tasks.pull-production]
 description = "Refreshes the local database and Storage files from production (read-only on production)"
 depends = ["database-install"]
 dir = "packages/database"
-run = "./production-refresh.sh all"
+run = "./production-refresh.sh"
 
 [tasks.typecheck]
 description = "Type checks all workspaces"

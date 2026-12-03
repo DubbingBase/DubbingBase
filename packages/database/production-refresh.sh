@@ -1,14 +1,11 @@
 #!/usr/bin/env bash
-# Refreshes local Supabase from production. Production is only read; everything written is local.
-# Needs the production credentials SUPABASE_DB_PASSWORD and SUPABASE_ACCESS_TOKEN in the environment:
+# Refreshes the local Supabase database and Storage files from production (`mise run pull-production`).
+# Production is only read; everything written is local. Needs the production credentials
+# SUPABASE_DB_PASSWORD and SUPABASE_ACCESS_TOKEN in the environment.
 #
-#   production-refresh.sh all        database and Storage files   mise run pull-production
-#   production-refresh.sh database   database only                mise run reseed
-#   production-refresh.sh storage    Storage files only           mise run sync-storage
-#   production-refresh.sh dump       download the dump only       mise run fetch-seed
-#
-# A database refresh rebuilds the local schema from the migrations up to the version production runs,
-# loads production's data into it, then applies the migrations production does not have yet.
+# It rebuilds the local schema from the migrations up to the version production runs, loads
+# production's data into it, copies production's Storage files, then applies the migrations
+# production does not have yet.
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${SUPABASE_DB_PASSWORD:?Set SUPABASE_DB_PASSWORD (and SUPABASE_ACCESS_TOKEN) for production}"
@@ -51,12 +48,8 @@ use_local_stack() {
   source "$LOGS/local.env"
   set +a
 }
-start_stack_and_reset() {
-  supabase start --runtime docker --preparation on-demand >/dev/null
-  record_local_endpoints &
-  reset_schema "$1"
-  wait $!
-}
+# The endpoints are read before the reset: during it the stack restarts and cannot report them.
+start_stack_and_reset() { start_stack && reset_schema "$1"; }
 
 # Links the CLI to production. The link pins production's service versions in supabase.lock; returns
 # non-zero when that changed the pins, so the caller can restart the local stack on them.
@@ -132,71 +125,38 @@ likely_production_version() {
   echo "${version:-$(latest_migration)}"
 }
 
-# Refreshes the database, and the Storage files too when the first argument is `with-storage`.
-refresh() {
-  local with_storage=false guess version pins_changed=false
-  [ "${1:-}" = with-storage ] && with_storage=true
-  # The schema reset takes most of the time, so it starts first, on the version production most likely
-  # runs, while production is linked and read. The dump then gives the real version; a wrong guess
-  # only costs a second reset.
-  guess=$(likely_production_version)
-  log "Resetting the local schema to migration $guess while production is read"
-  background reset start_stack_and_reset "$guess"
-  link_production || pins_changed=true
-  if $with_storage; then background storage-download node scripts/sync-storage.mjs download; fi
-  dump_production
-  version=$(dump_version)
-  log "Production is at migration $version; waiting for the schema"
-  await reset
+# The schema reset takes most of the time, so it starts first, on the version production most likely
+# runs, while production is linked and read. The dump then gives the real version; a wrong guess only
+# costs a second reset.
+guess=$(likely_production_version)
+log "Resetting the local schema to migration $guess while production is read"
+background reset start_stack_and_reset "$guess"
+pins_changed=false
+link_production || pins_changed=true
+background storage-download node scripts/sync-storage.mjs download
+dump_production
+version=$(dump_version)
+log "Production is at migration $version; waiting for the schema"
+await reset
+use_local_stack
+if $pins_changed; then
+  log "Production's service versions changed; restarting the local stack on them"
+  supabase stop >/dev/null
+  start_stack
   use_local_stack
-  if $pins_changed; then
-    log "Production's service versions changed; restarting the local stack on them"
-    supabase stop >/dev/null
-    start_stack
-    use_local_stack
-    reset_schema "$version"
-  elif [ "$version" != "$guess" ]; then
-    log "Resetting again to migration $version"
-    reset_schema "$version"
-  fi
-  if $with_storage; then
-    await storage-download
-    cat "$LOGS/storage-download.log"
-    # Storage lives outside the restored schemas, so it uploads while the data loads.
-    log "Loading the data while Storage objects upload"
-    background storage-upload node scripts/sync-storage.mjs upload
-    load_dump
-    await storage-upload
-    cat "$LOGS/storage-upload.log"
-  else
-    log "Loading the data"
-    load_dump
-  fi
-  apply_newer_migrations "$version"
-  log "Done"
-}
+  reset_schema "$version"
+elif [ "$version" != "$guess" ]; then
+  log "Resetting again to migration $version"
+  reset_schema "$version"
+fi
+await storage-download
+cat "$LOGS/storage-download.log"
 
-refresh_storage() {
-  background start start_stack
-  link_production || true
-  node scripts/sync-storage.mjs download
-  await start
-  use_local_stack
-  supabase seed buckets --yes >/dev/null
-  node scripts/sync-storage.mjs upload
-  log "Done"
-}
-
-case "${1:-}" in
-  all) refresh with-storage ;;
-  database) refresh ;;
-  storage) refresh_storage ;;
-  dump)
-    link_production || true
-    dump_production
-    ;;
-  *)
-    echo "Usage: production-refresh.sh all|database|storage|dump" >&2
-    exit 1
-    ;;
-esac
+# Storage lives outside the restored schemas, so it uploads while the data loads.
+log "Loading the data while Storage objects upload"
+background storage-upload node scripts/sync-storage.mjs upload
+load_dump
+await storage-upload
+cat "$LOGS/storage-upload.log"
+apply_newer_migrations "$version"
+log "Done"

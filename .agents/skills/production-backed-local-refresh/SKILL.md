@@ -21,6 +21,6 @@ The repository database tasks use `database-install`, which installs only `@app/
 mise run pull-production
 ```
 
-`pull-production` refreshes the database and Storage files in about 35 seconds and reads the production credentials from the environment. `mise run reseed` refreshes only the database, `mise run sync-storage` only Storage files, and `mise run fetch-seed` only downloads the dump. All of them run `packages/database/production-refresh.sh`; see `doc.md` for its steps. Use `mise run db-reset` when only a fresh local schema is needed.
+`pull-production` refreshes the database and Storage files in about 35 seconds and reads the production credentials from the environment. It runs `packages/database/production-refresh.sh`; see `doc.md` for its steps. Use `mise run db-reset` when only a fresh local schema is needed.
 
 Migrations own the schema and supported regional dubbing-language constraint. Shared TypeScript validates the same language set. Preserve unrelated or manually curated local data unless the user confirmed it is disposable. Never expose production records, dumps, tokens, or personal data in logs, commits, or reports.
