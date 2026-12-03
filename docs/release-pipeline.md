@@ -30,4 +30,4 @@ This migration drops `dubbing_projects.content_id/content_type`, `toy_metadata.c
 - The migration sets `lock_timeout = '5s'` and runs in one transaction: if it cannot take its table locks it applies nothing and can simply be rerun.
 - There is no down migration. Take a database backup or PITR marker first; recovery is a restore.
 - Toys and advertisements keep their positive legacy ids as `media.id`; negative legacy ids get new ids.
-- `mise run reseed` loads the production dump at production's schema version and then applies newer migrations on top of the data, so a column-changing migration can be rehearsed against real data locally.
+- `mise run pull-production` loads production's data at production's schema version and then applies newer migrations on top of it, so a column-changing migration can be rehearsed against real data locally.
