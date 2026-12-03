@@ -10,13 +10,12 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { localSupabaseStatus } from "../../../scripts/local-supabase.mjs";
 
-// Keep in sync with [storage.buckets.*] in supabase/config.toml.
+// The buckets defined in supabase/config.toml, the same ones `supabase db reset` creates locally.
 const BUCKETS = [
-  "gamification_uploads",
-  "project_attachments",
-  "studio_logos",
-  "voice_actor_profile_pictures",
-];
+  ...readFileSync(new URL("../supabase/config.toml", import.meta.url), "utf8").matchAll(
+    /^\[storage\.buckets\.([\w-]+)\]$/gm,
+  ),
+].map((match) => match[1]);
 const CONCURRENCY = 16;
 const PAGE_SIZE = 1000;
 
