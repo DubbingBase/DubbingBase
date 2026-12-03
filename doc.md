@@ -2,7 +2,7 @@ Apply production migrations through the CI/CD deployment workflow. Do not run `s
 
 `mise run db-reset` builds the local schema from migrations without production data. `dubbing_projects.language` is non-null text constrained by the supported regional-code set in `public.is_valid_dubbing_language(text)`. Shared TypeScript uses the same supported-code list at request boundaries; this is a product-supported list, not a full CLDR/IANA registry.
 
-For a production-backed local refresh, run one of these. Each supplies the production credentials (`SUPABASE_DB_PASSWORD`, `SUPABASE_ACCESS_TOKEN`) itself, only reads production and writes only to local Supabase:
+For a production-backed local refresh, run one of these. Each needs the production credentials `SUPABASE_DB_PASSWORD` and `SUPABASE_ACCESS_TOKEN` in the environment, only reads production and writes only to local Supabase:
 
 | Task                       | Refreshes                                                               |
 | -------------------------- | ----------------------------------------------------------------------- |

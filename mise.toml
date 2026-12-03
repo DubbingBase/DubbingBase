@@ -132,25 +132,25 @@ run = "doppler run --project dubbingbase --config prd -- pnpm exec supabase link
 description = "Dumps production data (read-only) to supabase/production.dump"
 depends = ["database-install"]
 dir = "packages/database"
-run = "doppler run --project dubbingbase --config prd -- ./production-refresh.sh dump"
+run = "./production-refresh.sh dump"
 
 [tasks.sync-storage]
 description = "Refreshes local Storage files from production (read-only on production)"
 depends = ["database-install"]
 dir = "packages/database"
-run = "doppler run --project dubbingbase --config prd -- ./production-refresh.sh storage"
+run = "./production-refresh.sh storage"
 
 [tasks.reseed]
 description = "Refreshes the local database from production (read-only on production)"
 depends = ["database-install"]
 dir = "packages/database"
-run = "doppler run --project dubbingbase --config prd -- ./production-refresh.sh database"
+run = "./production-refresh.sh database"
 
 [tasks.pull-production]
 description = "Refreshes the local database and Storage files from production (read-only on production)"
 depends = ["database-install"]
 dir = "packages/database"
-run = "doppler run --project dubbingbase --config prd -- ./production-refresh.sh all"
+run = "./production-refresh.sh all"
 
 [tasks.typecheck]
 description = "Type checks all workspaces"
