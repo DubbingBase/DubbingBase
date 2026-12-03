@@ -24,6 +24,8 @@
 - `GOOGLE_AI_KEY` **required** — .env.example
 - `IGDB_CLIENT_ID` **required** — .env.example
 - `IGDB_CLIENT_SECRET` **required** — .env.example
+- `LOCAL_API_URL` **required** — packages/database/scripts/sync-storage.mjs
+- `LOCAL_SERVICE_ROLE_KEY` **required** — packages/database/scripts/sync-storage.mjs
 - `NITRO_PRESET` (has default) — apps/website/nuxt.config.ts
 - `NODE_ENV` (has default) — .env.example
 - `NUXT_DISCORD_WEBHOOK_CHECK_URL` **required** — apps/website/server/utils/notifications/discord.ts
@@ -49,6 +51,7 @@
 - `ROUTE_CPU_PROFILE_DIR` **required** — apps/website/scripts/route-cpu-ssr.mjs
 - `ROUTE_CPU_PROFILE_ROOT` (has default) — apps/website/scripts/route-cpu-ssr.mjs
 - `ROUTE_CPU_ROUTES` **required** — apps/website/scripts/route-cpu-ssr.mjs
+- `SUPABASE_ACCESS_TOKEN` **required** — packages/database/scripts/sync-storage.mjs
 - `SUPABASE_PUBLISHABLE_KEY` (has default) — apps/website/vitest.config.ts
 - `SUPABASE_SECRET_KEY` (has default) — apps/website/server/api/prepare-trending-media.post.ts
 - `SUPABASE_URL` (has default) — apps/website/server/utils/db/client.ts

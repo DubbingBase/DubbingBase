@@ -8,7 +8,7 @@
 
 ## Scale
 
-116 API routes · 39 database models · 156 UI components · 174 library files · 15 middleware layers · 53 environment variables
+116 API routes · 39 database models · 156 UI components · 174 library files · 15 middleware layers · 56 environment variables
 
 ## Subsystems
 
@@ -121,7 +121,7 @@ Changes to these files have the widest blast radius across the codebase:
 - `DISCORD_WEBHOOK_URL` — `apps/website/server/utils/notifications/discord.ts`
 - `DISCORD_WEBHOOK_URL_1` — `apps/website/server/utils/notifications/discord.ts`
 - `DISCORD_WEBHOOK_URL_2` — `apps/website/server/utils/notifications/discord.ts`
-- _...23 more_
+- _...26 more_
 
 ---
 _Back to [index.md](./index.md) · Generated 2026-12-03_
