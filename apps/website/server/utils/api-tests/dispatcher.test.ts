@@ -52,6 +52,19 @@ describe("getReadyMediaQueueNames", () => {
 });
 
 describe("dispatcher", () => {
+  it("does no work while scheduled tasks are switched off", async () => {
+    vi.stubEnv("DISABLE_SCHEDULED_TASKS", "true");
+    try {
+      const result = await runDispatcher({ context: {} });
+
+      expect(result).toEqual({ result: "skipped", reason: "scheduled_tasks_disabled" });
+      expect(mocks.rpc).not.toHaveBeenCalled();
+      expect(mocks.localFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("returns after one readiness call when all queues are empty", async () => {
     mocks.rpc.mockResolvedValue({ data: [], error: null });
 
