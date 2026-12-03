@@ -2,6 +2,30 @@ import type { HttpCacheStore } from "./sqlite-store";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
+/**
+ * The answer's text, read in chunks so an oversized body is dropped as soon as it passes the byte
+ * limit instead of being read whole. Returns null when the limit is exceeded.
+ */
+async function readTextUpTo(response: Response, maxBytes: number): Promise<string | null> {
+  const reader = response.clone().body?.getReader();
+  if (!reader) return null;
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    bytes += value.byteLength;
+    if (bytes > maxBytes) {
+      // Not awaited: cancelling one branch of a cloned stream only settles once the caller's
+      // branch is read or cancelled too.
+      void reader.cancel().catch(() => undefined);
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 /** The lifetime `edgeCache()` asks for on a 2xx answer, or 0 when the request opted out. */
 function readTtl(init: RequestInit | undefined): number {
   const cf: unknown = Reflect.get(init ?? {}, "cf");
@@ -30,7 +54,11 @@ export function createEdgeCachingFetch(
     if (ttl <= 0 || method !== "GET") return baseFetch(input, init);
 
     const url = input instanceof Request ? input.url : String(input);
-    const language = new Headers(init?.headers).get("Accept-Language") ?? "";
+    // As in Fetch, headers passed in init replace those of a Request input.
+    const language =
+      new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get(
+        "Accept-Language",
+      ) ?? "";
     const key = new Request(
       `https://edge-cache.invalid/get/${encodeURIComponent(url)}?lang=${encodeURIComponent(language)}`,
     );
@@ -45,8 +73,8 @@ export function createEdgeCachingFetch(
     const contentType = response.headers.get("Content-Type") ?? "";
     if (!response.ok || !/json|text/.test(contentType)) return response;
 
-    const body = await response.clone().text();
-    if (body.length <= MAX_BODY_BYTES) {
+    const body = await readTextUpTo(response, MAX_BODY_BYTES);
+    if (body !== null) {
       await store
         .put(
           key,
