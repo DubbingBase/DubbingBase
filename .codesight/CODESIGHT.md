@@ -5,7 +5,7 @@
 
 > 116 routes | 39 models | 156 components | 174 lib files | 53 env vars | 15 middleware | 45% test coverage
 > **Token savings:** this file is ~23,100 tokens. Without it, AI exploration would cost ~191,400 tokens. **Saves ~168,200 tokens per conversation.**
-> **Last scanned:** 2026-12-03 14:14 — re-run after significant changes
+> **Last scanned:** 2026-12-03 15:06 — re-run after significant changes
 
 ---
 
@@ -1031,7 +1031,7 @@
   - function createStableRequestIdFactory: (randomUUID) => void
   - function createDubbingProjectSaveClient: (transport, randomUUID) => void
   - function isDubbingProjectSaveConflict: (error) => boolean
-  - _...13 more_
+  - _...14 more_
 - `apps/website/src/utils/duplicate-work.ts`
   - function duplicateWorkDraftHasChanges: (initial, current) => boolean
   - function canPrefetchDuplicateWorkPage: (requestSucceeded, currentIndex, groupCount, nextCursor) => boolean
