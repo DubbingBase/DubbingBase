@@ -7,6 +7,7 @@ import {
   type MediaQueueName,
 } from "../utils/media-queue-readiness";
 import { readProperty } from "@app/shared-logic";
+import { SCHEDULED_TASKS_DISABLED_RESULT, scheduledTasksDisabled } from "../utils/scheduled-tasks";
 
 // Stop starting new batches after this long so the next cron tick takes over cleanly.
 const DRAIN_BUDGET_MS = 40_000;
@@ -19,6 +20,8 @@ export default defineTask({
     description: "Cron dispatcher that drains ready media queues within the tick",
   },
   async run(event) {
+    if (scheduledTasksDisabled()) return SCHEDULED_TASKS_DISABLED_RESULT;
+
     const cf = readProperty(event?.context, "cloudflare");
     const config = useRuntimeConfig();
     const nitroApp = useNitroApp();

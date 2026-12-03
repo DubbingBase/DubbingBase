@@ -1,5 +1,6 @@
 import { readPath, readProperty } from "@app/shared-logic";
 import { internalRequestHeaders, resolveInternalSecret } from "../utils/internal-secret";
+import { SCHEDULED_TASKS_DISABLED_RESULT, scheduledTasksDisabled } from "../utils/scheduled-tasks";
 
 export default defineTask({
   meta: {
@@ -7,6 +8,8 @@ export default defineTask({
     description: "Enqueues the daily trending movies and TV shows",
   },
   async run(event) {
+    if (scheduledTasksDisabled()) return SCHEDULED_TASKS_DISABLED_RESULT;
+
     const cf: unknown = readPath(event, "context", "cloudflare");
     const config = useRuntimeConfig();
     const nitroApp = useNitroApp();
