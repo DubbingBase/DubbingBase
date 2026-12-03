@@ -52,6 +52,39 @@ function apiV1ManifestSource(): string {
   return `${imports.join("\n")}\nexport default [${entries.join(",")}];`;
 }
 
+const cacheControl = (value: string) => ({ headers: { "Cache-Control": value } });
+const IMMUTABLE = "public, max-age=31536000, immutable";
+const WEEK = "public, max-age=604800";
+const DAY = "public, max-age=86400";
+
+/**
+ * The same rules as public/_headers, which only Cloudflare Assets reads. On a Node server these
+ * make Nitro send them for the static files; the Worker serves assets before Nitro, so there
+ * public/_headers stays the source that applies. The hashed /workbox-*.js file has no rule here:
+ * Nitro wildcards match whole path segments only, so it stays uncached on Node.
+ */
+const STATIC_HEADER_RULES: Record<string, ReturnType<typeof cacheControl>> = {
+  "/sw.js": cacheControl("no-cache"),
+  "/manifest.webmanifest": cacheControl(DAY),
+  "/offline.html": cacheControl(DAY),
+  "/offline": cacheControl(DAY),
+  "/favicon-96x96.png": cacheControl(WEEK),
+  "/favicon.ico": cacheControl(WEEK),
+  "/favicon-16x16.png": cacheControl(WEEK),
+  "/favicon-32x32.png": cacheControl(WEEK),
+  "/apple-touch-icon.png": cacheControl(WEEK),
+  "/android-chrome-192x192.png": cacheControl(WEEK),
+  "/android-chrome-512x512.png": cacheControl(WEEK),
+  "/logo2.png": cacheControl(WEEK),
+  "/_i18n/**": cacheControl(IMMUTABLE),
+  ...Object.fromEntries(
+    ABOUT_PRERENDER_ROUTES.map((route) => [
+      route,
+      cacheControl("public, max-age=3600, stale-while-revalidate=86400"),
+    ]),
+  ),
+};
+
 export default defineNuxtConfig({
   rootDir: resolve(import.meta.dirname),
   compatibilityDate: "2026-09-08",
@@ -100,10 +133,11 @@ export default defineNuxtConfig({
         },
   },
 
-  routeRules: ADMIN_SPA_ROUTE_RULES,
+  routeRules: { ...STATIC_HEADER_RULES, ...ADMIN_SPA_ROUTE_RULES },
 
   runtimeConfig: {
     homepageStylesheet: "",
+    appVersion,
     supabaseSecretKey: env("SUPABASE_SECRET_KEY"),
     supabaseUrl,
     tmdbApiKey: env("TMDB_API_KEY"),
@@ -318,6 +352,9 @@ export default defineNuxtConfig({
   },
 
   image: {
+    // The Worker resolves to no provider (images are served as is); the Node preset would pick
+    // IPX and add a CPU-heavy /_ipx route. Pin it so both deployments behave the same.
+    provider: "none",
     domains: [
       "image.tmdb.org",
       "images.igdb.com",
