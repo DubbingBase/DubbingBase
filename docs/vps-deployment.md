@@ -11,6 +11,11 @@ tasks (the Worker has no cron triggers); the Worker keeps production web traffic
 - The `deploy-vps` job rsyncs it to `$DEPLOY_DIR/releases/<sha>`, points `current` at it and
   restarts the `dubbingbase` systemd service. It keeps the last 3 releases. It only runs when
   the repository variable `VPS_DEPLOY_ENABLED` is `true`.
+- The job posts to the admin Discord webhook (the same `DISCORD_WEBHOOK_URL` secret the build uses)
+  right before the restart and again after it. The second message reports success only once
+  `http://127.0.0.1:3000/api/health` answers `ok` on the server (it retries for 60 seconds, so keep
+  `PORT=3000`); otherwise it reports the failure and the job fails. A notification problem never
+  fails the deploy.
 - A Cloudflare Tunnel (`cloudflared`) sends the test hostname to Node on `127.0.0.1:3000`.
   TLS ends at Cloudflare, so the server needs no public web port and no reverse proxy.
 
