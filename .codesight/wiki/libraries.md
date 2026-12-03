@@ -2,9 +2,9 @@
 
 > **Navigation aid.** Library inventory extracted via AST. Read the source files listed here before modifying exported functions.
 
-**173 library files** across 4 modules
+**174 library files** across 4 modules
 
-## Website (146 files)
+## Website (147 files)
 
 - `apps/website/src/utils/dubbing-project-save.ts` — getEditableDubbingProjectStatus, serializeGameProjectCastRows, createRequestId, createStableRequestIdFactory, createDubbingProjectSaveClient, isDubbingProjectSaveConflict, …
 - `apps/website/server/utils/notifications/discord.ts` — shortText, errorFields, normalizeDiscordUrl, buildDiscordEmbed, beginDiscordDigest, severityOf, …
@@ -31,7 +31,7 @@
 - `apps/website/server/utils/search-ranking.ts` — rankSearchResults, getTmdbLocale, projectSearchResult, orderCharacterHits, SearchItem, MEDIA_TYPE_WEIGHTS, …
 - `apps/website/src/composables/useEditorFormState.ts` — createEditorFormState, createUnsavedChangesLeaveGuard, useEditorFormState, createEditorRowKey, EditorFormStateOptions, EditorFormState, …
 - `apps/website/src/composables/useEntityHistory.ts` — useEntityHistory, HistoryEntityType, HistoryKind, HistoryChangeType, HistoryChange, HistoryEntry, …
-- _…and 121 more files_
+- _…and 122 more files_
 
 ## Shared-logic (25 files)
 

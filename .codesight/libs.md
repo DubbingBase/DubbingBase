@@ -103,6 +103,7 @@
   - class SimpleKeyValidator
   - interface CacheKeyInput
   - const CACHE_SCHEMA_VERSION
+- `apps/website/server/utils/cache/edge-fetch.ts` — function createEdgeCachingFetch: (baseFetch, store) => typeof fetch
 - `apps/website/server/utils/cache/edge.ts`
   - function edgeCache: (ttlSeconds) => EdgeCacheInit
   - function fetchWithEdgePostCache: (identity, ttlSeconds, send) => void

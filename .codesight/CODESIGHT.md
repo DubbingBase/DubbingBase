@@ -3,9 +3,9 @@
 > **Stack:** nuxt | none | vue | typescript
 > **Monorepo:** @app/website, @app/supabase, @app/locales, @app/shared-logic
 
-> 116 routes | 39 models | 156 components | 173 lib files | 53 env vars | 15 middleware | 45% test coverage
-> **Token savings:** this file is ~23,100 tokens. Without it, AI exploration would cost ~191,100 tokens. **Saves ~168,000 tokens per conversation.**
-> **Last scanned:** 2026-12-03 13:24 — re-run after significant changes
+> 116 routes | 39 models | 156 components | 174 lib files | 53 env vars | 15 middleware | 45% test coverage
+> **Token savings:** this file is ~23,100 tokens. Without it, AI exploration would cost ~191,400 tokens. **Saves ~168,200 tokens per conversation.**
+> **Last scanned:** 2026-12-03 14:14 — re-run after significant changes
 
 ---
 
@@ -673,6 +673,7 @@
   - class SimpleKeyValidator
   - interface CacheKeyInput
   - const CACHE_SCHEMA_VERSION
+- `apps/website/server/utils/cache/edge-fetch.ts` — function createEdgeCachingFetch: (baseFetch, store) => typeof fetch
 - `apps/website/server/utils/cache/edge.ts`
   - function edgeCache: (ttlSeconds) => EdgeCacheInit
   - function fetchWithEdgePostCache: (identity, ttlSeconds, send) => void
@@ -1345,7 +1346,7 @@
 # Test Coverage
 
 > **45%** of routes and models are covered by tests
-> 232 test files found
+> 233 test files found
 
 ## Covered Routes
 
