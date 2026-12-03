@@ -25,7 +25,7 @@ const response = v.object({
 export const route = defineApiRoute({
   summary: "Find possible duplicates of a voice actor",
   description:
-    "Returns direct name and external-ID matches with identity evidence and disagreements. The results are candidates for review.",
+    "Returns direct name and external-ID matches for review. A pair is excluded if both profiles have different known birth dates, TMDB IDs, or Wikidata IDs.",
   tags: ["Voice actors"],
   scope: "voice-actors:read",
   params: v.object({ id: positiveId }),
