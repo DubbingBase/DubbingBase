@@ -99,14 +99,40 @@ function isUploadRateLimiter(value: unknown): value is UploadRateLimiter {
   return typeof readProperty(value, "limit") === "function";
 }
 
-/** The Cloudflare limiter binding, or undefined outside Workers; a Worker without it refuses uploads. */
+/** Same limit as the Cloudflare binding in wrangler.toml: 10 uploads per 60 seconds per key. */
+const NODE_LIMIT = 10;
+const NODE_PERIOD_MS = 60_000;
+
+/** In-process fixed-window limiter for the Node deployment, which has no Cloudflare binding. */
+export function createInMemoryUploadLimiter(now: () => number = Date.now): UploadRateLimiter {
+  const windows = new Map<string, { resetAt: number; count: number }>();
+  return {
+    limit: async ({ key }) => {
+      const time = now();
+      for (const [existing, window] of windows) {
+        if (window.resetAt <= time) windows.delete(existing);
+      }
+      const window = windows.get(key) ?? { resetAt: time + NODE_PERIOD_MS, count: 0 };
+      window.count += 1;
+      windows.set(key, window);
+      return { success: window.count <= NODE_LIMIT };
+    },
+  };
+}
+
+const nodeUploadLimiter = createInMemoryUploadLimiter();
+
+/**
+ * The Cloudflare limiter binding on Workers (a Worker without it refuses uploads), an in-memory
+ * limiter on a production Node server, and none in development and tests.
+ */
 export function getUploadRateLimiter(event: H3Event): UploadRateLimiter | undefined {
   const cloudflare = readProperty(event.context, "cloudflare");
   const env = readProperty(cloudflare, "env");
   const binding = readProperty(env, RATE_LIMITER_BINDING);
   if (isUploadRateLimiter(binding)) return binding;
   if (cloudflare) throw new PictureError(503, "Upload protection is unavailable");
-  return undefined;
+  return process.env.NODE_ENV === "production" ? nodeUploadLimiter : undefined;
 }
 
 export async function enforceUploadLimit(limiter: UploadRateLimiter, key: string): Promise<void> {
