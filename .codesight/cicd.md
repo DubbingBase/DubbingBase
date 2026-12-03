@@ -5,7 +5,7 @@
 | Workflow | Triggers | Jobs | Deploy | Environments |
 |---|---|---|---|---|
 | codesight | push, workflow_dispatch | 1 | — | — |
-| Release and Deployment Pipeline | push, workflow_dispatch | 13 | cloudflare | — |
+| Release and Deployment Pipeline | push, workflow_dispatch | 14 | cloudflare | — |
 
 ### Release and Deployment Pipeline
 
@@ -43,10 +43,11 @@
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`
-- **build-website** on `ubuntu-latest` — 7 steps (needs: detect)
+- **build-website** on `ubuntu-latest` — 9 steps (needs: detect)
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`
+  - `actions/upload-artifact@v4`
   - `actions/upload-artifact@v4`
 - **manual-website-guard** on `ubuntu-latest` — 2 steps (needs: detect)
   - `actions/checkout@v4`
@@ -61,6 +62,8 @@
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`
   - `actions/download-artifact@v4`
+- **deploy-vps** on `ubuntu-latest` — 3 steps (needs: detect, release-validation, deploy-supabase)
+  - `actions/download-artifact@v4`
 
 ### Secrets
 
@@ -74,6 +77,10 @@
 - `SUPABASE_URL`
 - `TMDB_API_KEY`
 - `TVDB_API_KEY`
+- `VPS_HOST`
+- `VPS_SSH_KEY`
+- `VPS_SSH_KNOWN_HOSTS`
+- `VPS_USER`
 
 ---
 _Source: .github/workflows/codesight.yml, .github/workflows/pipeline.yml_

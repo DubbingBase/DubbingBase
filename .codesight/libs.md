@@ -134,6 +134,10 @@
   - function applyCachePolicy: (event, options) => void
   - interface CacheDecisionInput
   - type CacheDecision
+- `apps/website/server/utils/cache/sqlite-store.ts`
+  - function getSqliteCache: () => SqliteCache | null
+  - class SqliteCache
+  - interface HttpCacheStore
 - `apps/website/server/utils/cache/wikipedia.ts`
   - function sortLanguagesByPopularity: (languages) => string[]
   - function extractAvailableLanguages: (sitelinks, {...}) => string[]
@@ -278,6 +282,7 @@
   - function createMediaResponseError: (provider, response) => Error
   - function fetchMediaRequest: (input, init?) => Promise<Response>
   - class RetryableMediaRequestError
+- `apps/website/server/utils/scheduled-tasks.ts` — function scheduledTasksDisabled: (env, string | undefined>) => void, const SCHEDULED_TASKS_DISABLED_RESULT
 - `apps/website/server/utils/search-ranking.ts`
   - function rankSearchResults: (items) => SearchItem[]
   - function getTmdbLocale: (locale) => string
@@ -333,10 +338,10 @@
   - function checkPictureFile: (data, declaredType) => void
   - function isActorPicturePath: (path, voiceActorId) => boolean
   - function removePictureBestEffort: (supabaseAdmin, path, logMessage) => Promise<void>
+  - function createInMemoryUploadLimiter: (now) => void
   - function getUploadRateLimiter: (event) => UploadRateLimiter | undefined
   - function enforceUploadLimit: (limiter, key) => Promise<void>
-  - function storeVoiceActorPicture: (supabaseAdmin, input) => Promise<string>
-  - _...7 more_
+  - _...8 more_
 - `apps/website/server/utils/voice-actor-record.ts` — function isVoiceActorRecord: (value) => value is VoiceActorRecord, type VoiceActorRecord
 - `apps/website/server/utils/wiki-check-disposition.ts`
   - function wikiCheckDisposition: (evidence, candidateSectionIndexes, requestedLanguage?) => WikiCheckDisposition

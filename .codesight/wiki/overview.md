@@ -8,7 +8,7 @@
 
 ## Scale
 
-115 API routes · 39 database models · 156 UI components · 171 library files · 15 middleware layers · 52 environment variables
+116 API routes · 39 database models · 156 UI components · 173 library files · 15 middleware layers · 53 environment variables
 
 ## Subsystems
 
@@ -47,6 +47,7 @@
 - **[Get-random-task.get](./get-random-task.get.md)** — 1 routes
 - **[Get-random-task.post](./get-random-task.post.md)** — 1 routes — touches: auth
 - **[Get-studio-details.get](./get-studio-details.get.md)** — 1 routes
+- **[Health.get](./health.get.md)** — 1 routes
 - **[Home-stats.get](./home-stats.get.md)** — 1 routes
 - **[Index.get](./index.get.md)** — 9 routes — touches: db, auth, cache
 - **[Index.post](./index.post.md)** — 4 routes — touches: auth, db, cache, email
@@ -93,7 +94,7 @@
 
 **UI:** 156 components (vue) — see [ui.md](./ui.md)
 
-**Libraries:** 171 files — see [libraries.md](./libraries.md)
+**Libraries:** 173 files — see [libraries.md](./libraries.md)
 
 ## High-Impact Files
 

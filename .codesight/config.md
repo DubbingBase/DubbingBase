@@ -4,6 +4,7 @@
 
 - `BENCH_CREDITS` (has default) — packages/database/benchmarks/bulk-extracted-credits.mjs
 - `BENCH_REPETITIONS` (has default) — packages/database/benchmarks/bulk-extracted-credits.mjs
+- `CACHE_SQLITE_PATH` (has default) — apps/website/server/utils/cache/sqlite-store.ts
 - `CI` **required** — playwright.config.ts
 - `DISCORD_ADMIN_WEBHOOK_LOG_URL` **required** — .env.example
 - `DISCORD_CHECK_WEBHOOK_URL` **required** — apps/website/server/utils/notifications/discord.ts

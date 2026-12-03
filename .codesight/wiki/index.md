@@ -45,6 +45,7 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 - [Get-random-task.get](./get-random-task.get.md)
 - [Get-random-task.post](./get-random-task.post.md)
 - [Get-studio-details.get](./get-studio-details.get.md)
+- [Health.get](./health.get.md)
 - [Home-stats.get](./home-stats.get.md)
 - [Index.get](./index.get.md)
 - [Index.post](./index.post.md)
@@ -91,10 +92,10 @@ Structural map compiled from source code via AST. No LLM — deterministic, 200m
 
 ## Quick Stats
 
-- Routes: **115**
+- Routes: **116**
 - Models: **39**
 - Components: **156**
-- Env vars: **35** required, **17** with defaults
+- Env vars: **35** required, **18** with defaults
 
 ## How to Use
 
@@ -121,4 +122,4 @@ These exist in your codebase but are **not** reflected in wiki articles:
 When in doubt, search the source. The wiki is a starting point, not a complete inventory.
 
 ---
-_Last compiled: 2026-12-03 · 81 articles · [codesight](https://github.com/Houseofmvps/codesight)_
+_Last compiled: 2026-12-03 · 82 articles · [codesight](https://github.com/Houseofmvps/codesight)_

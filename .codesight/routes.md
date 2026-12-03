@@ -37,6 +37,7 @@
 - `GET` `/api/get-random-task` ✓
 - `POST` `/api/get-random-task` [auth] ✓
 - `GET` `/api/get-studio-details` ✓
+- `GET` `/api/health`
 - `GET` `/api/home-stats`
 - `POST` `/api/internal-media-create` [auth] ✓
 - `GET` `/api/internal-media-credits` ✓

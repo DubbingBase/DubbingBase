@@ -3,9 +3,9 @@
 > **Stack:** nuxt | none | vue | typescript
 > **Monorepo:** @app/website, @app/supabase, @app/locales, @app/shared-logic
 
-> 115 routes | 39 models | 156 components | 171 lib files | 52 env vars | 15 middleware | 45% test coverage
-> **Token savings:** this file is ~22,900 tokens. Without it, AI exploration would cost ~189,900 tokens. **Saves ~167,000 tokens per conversation.**
-> **Last scanned:** 2026-12-03 08:57 — re-run after significant changes
+> 116 routes | 39 models | 156 components | 173 lib files | 53 env vars | 15 middleware | 45% test coverage
+> **Token savings:** this file is ~23,100 tokens. Without it, AI exploration would cost ~191,100 tokens. **Saves ~168,000 tokens per conversation.**
+> **Last scanned:** 2026-12-03 13:01 — re-run after significant changes
 
 ---
 
@@ -48,6 +48,7 @@
 - `GET` `/api/get-random-task` ✓
 - `POST` `/api/get-random-task` [auth] ✓
 - `GET` `/api/get-studio-details` ✓
+- `GET` `/api/health`
 - `GET` `/api/home-stats`
 - `POST` `/api/internal-media-create` [auth] ✓
 - `GET` `/api/internal-media-credits` ✓
@@ -703,6 +704,10 @@
   - function applyCachePolicy: (event, options) => void
   - interface CacheDecisionInput
   - type CacheDecision
+- `apps/website/server/utils/cache/sqlite-store.ts`
+  - function getSqliteCache: () => SqliteCache | null
+  - class SqliteCache
+  - interface HttpCacheStore
 - `apps/website/server/utils/cache/wikipedia.ts`
   - function sortLanguagesByPopularity: (languages) => string[]
   - function extractAvailableLanguages: (sitelinks, {...}) => string[]
@@ -847,6 +852,7 @@
   - function createMediaResponseError: (provider, response) => Error
   - function fetchMediaRequest: (input, init?) => Promise<Response>
   - class RetryableMediaRequestError
+- `apps/website/server/utils/scheduled-tasks.ts` — function scheduledTasksDisabled: (env, string | undefined>) => void, const SCHEDULED_TASKS_DISABLED_RESULT
 - `apps/website/server/utils/search-ranking.ts`
   - function rankSearchResults: (items) => SearchItem[]
   - function getTmdbLocale: (locale) => string
@@ -902,10 +908,10 @@
   - function checkPictureFile: (data, declaredType) => void
   - function isActorPicturePath: (path, voiceActorId) => boolean
   - function removePictureBestEffort: (supabaseAdmin, path, logMessage) => Promise<void>
+  - function createInMemoryUploadLimiter: (now) => void
   - function getUploadRateLimiter: (event) => UploadRateLimiter | undefined
   - function enforceUploadLimit: (limiter, key) => Promise<void>
-  - function storeVoiceActorPicture: (supabaseAdmin, input) => Promise<string>
-  - _...7 more_
+  - _...8 more_
 - `apps/website/server/utils/voice-actor-record.ts` — function isVoiceActorRecord: (value) => value is VoiceActorRecord, type VoiceActorRecord
 - `apps/website/server/utils/wiki-check-disposition.ts`
   - function wikiCheckDisposition: (evidence, candidateSectionIndexes, requestedLanguage?) => WikiCheckDisposition
@@ -1213,6 +1219,7 @@
 
 - `BENCH_CREDITS` (has default) — packages/database/benchmarks/bulk-extracted-credits.mjs
 - `BENCH_REPETITIONS` (has default) — packages/database/benchmarks/bulk-extracted-credits.mjs
+- `CACHE_SQLITE_PATH` (has default) — apps/website/server/utils/cache/sqlite-store.ts
 - `CI` **required** — playwright.config.ts
 - `DISCORD_ADMIN_WEBHOOK_LOG_URL` **required** — .env.example
 - `DISCORD_CHECK_WEBHOOK_URL` **required** — apps/website/server/utils/notifications/discord.ts
@@ -1305,12 +1312,13 @@
 - `apps/website/server/utils/api-v1/define.ts` — imported by **33** files
 - `apps/website/server/utils/api-v1/errors.ts` — imported by **30** files
 - `apps/website/server/utils/api-v1/voice-actors.ts` — imported by **22** files
-- `apps/website/server/utils/cache/index.ts` — imported by **20** files
+- `apps/website/server/utils/cache/index.ts` — imported by **21** files
 - `apps/website/server/utils/api-v1/tokens.ts` — imported by **18** files
 - `apps/website/server/utils/game-character-validation.ts` — imported by **17** files
 - `apps/website/shared/api-scopes.ts` — imported by **17** files
 - `apps/website/server/utils/api-v1/credits.ts` — imported by **17** files
 - `apps/website/server/utils/api-v1/media.ts` — imported by **15** files
+- `apps/website/server/utils/narrow.ts` — imported by **11** files
 - `apps/website/server/utils/character-identity.ts` — imported by **11** files
 - `packages/shared-logic/src/types/index.ts` — imported by **11** files
 - `apps/website/server/utils/db/queries.ts` — imported by **10** files
@@ -1318,7 +1326,6 @@
 - `apps/website/server/utils/services/media.ts` — imported by **10** files
 - `apps/website/server/utils/auth.ts` — imported by **10** files
 - `apps/website/server/utils/cache/http.ts` — imported by **9** files
-- `apps/website/server/utils/narrow.ts` — imported by **9** files
 
 ## Import Map (who imports what)
 
@@ -1328,7 +1335,7 @@
 - `apps/website/server/utils/api-v1/define.ts` ← `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/characters/[characterId].patch.ts` +28 more
 - `apps/website/server/utils/api-v1/errors.ts` ← `apps/website/server/api/admin/voice-actors/[id]/merge-preview.post.ts`, `apps/website/server/api/admin/voice-actors/[id]/merge.post.ts`, `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts` +25 more
 - `apps/website/server/utils/api-v1/voice-actors.ts` ← `apps/website/server/api/admin/voice-actors/[id]/merge-preview.post.ts`, `apps/website/server/api/admin/voice-actors/[id]/merge.post.ts`, `apps/website/server/api/v1/[type]/[id]/cast/[castId]/character.put.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.get.ts`, `apps/website/server/api/v1/[type]/[id]/cast-order.put.ts` +17 more
-- `apps/website/server/utils/cache/index.ts` ← `apps/website/server/utils/api/igdb.test.ts`, `apps/website/server/utils/api/igdb.ts`, `apps/website/server/utils/api/openlibrary.test.ts`, `apps/website/server/utils/api/openlibrary.ts`, `apps/website/server/utils/api/podcast.test.ts` +15 more
+- `apps/website/server/utils/cache/index.ts` ← `apps/website/server/utils/api/igdb.test.ts`, `apps/website/server/utils/api/igdb.ts`, `apps/website/server/utils/api/openlibrary.test.ts`, `apps/website/server/utils/api/openlibrary.ts`, `apps/website/server/utils/api/podcast.test.ts` +16 more
 - `apps/website/server/utils/api-v1/tokens.ts` ← `apps/website/server/api/tokens/index.post.ts`, `apps/website/server/utils/api-tests/cast-order.test.ts`, `apps/website/server/utils/api-tests/character-link-api.test.ts`, `apps/website/server/utils/api-tests/credits-sync-link.test.ts`, `apps/website/server/utils/api-tests/movie-characters-api.test.ts` +13 more
 - `apps/website/server/utils/game-character-validation.ts` ← `apps/website/server/api/admin/voice-actors/[id]/merge.post.ts`, `apps/website/server/api/characters/[id].get.ts`, `apps/website/server/api/characters/[id].patch.ts`, `apps/website/server/api/characters.get.ts`, `apps/website/server/api/game-cast-order/[gameId].get.ts` +12 more
 - `apps/website/shared/api-scopes.ts` ← `apps/website/server/api/tokens/index.post.ts`, `apps/website/server/utils/api-tests/cast-order.test.ts`, `apps/website/server/utils/api-tests/character-link-api.test.ts`, `apps/website/server/utils/api-tests/credits-sync-link.test.ts`, `apps/website/server/utils/api-tests/movie-characters-api.test.ts` +12 more
@@ -1338,7 +1345,7 @@
 # Test Coverage
 
 > **45%** of routes and models are covered by tests
-> 229 test files found
+> 232 test files found
 
 ## Covered Routes
 
@@ -1424,7 +1431,7 @@
 | Workflow | Triggers | Jobs | Deploy | Environments |
 |---|---|---|---|---|
 | codesight | push, workflow_dispatch | 1 | — | — |
-| Release and Deployment Pipeline | push, workflow_dispatch | 13 | cloudflare | — |
+| Release and Deployment Pipeline | push, workflow_dispatch | 14 | cloudflare | — |
 
 ### Release and Deployment Pipeline
 
@@ -1462,10 +1469,11 @@
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`
-- **build-website** on `ubuntu-latest` — 7 steps (needs: detect)
+- **build-website** on `ubuntu-latest` — 9 steps (needs: detect)
   - `actions/checkout@v4`
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`
+  - `actions/upload-artifact@v4`
   - `actions/upload-artifact@v4`
 - **manual-website-guard** on `ubuntu-latest` — 2 steps (needs: detect)
   - `actions/checkout@v4`
@@ -1480,6 +1488,8 @@
   - `pnpm/action-setup@v4`
   - `actions/setup-node@v4`
   - `actions/download-artifact@v4`
+- **deploy-vps** on `ubuntu-latest` — 3 steps (needs: detect, release-validation, deploy-supabase)
+  - `actions/download-artifact@v4`
 
 ### Secrets
 
@@ -1493,6 +1503,10 @@
 - `SUPABASE_URL`
 - `TMDB_API_KEY`
 - `TVDB_API_KEY`
+- `VPS_HOST`
+- `VPS_SSH_KEY`
+- `VPS_SSH_KNOWN_HOSTS`
+- `VPS_USER`
 
 ---
 _Source: .github/workflows/codesight.yml, .github/workflows/pipeline.yml_
