@@ -27,8 +27,10 @@ runners must be able to reach its SSH port.
 
 ## One-time server setup
 
-1. Create a non-root service user (for example `dubbingbase`), `/srv/dubbingbase/releases` owned
-   by the deploy user, and `/var/lib/dubbingbase` writable by the service user (SQLite cache).
+1. Create a non-root service user (for example `dubbingbase`), a `deploy` user for CI with
+   `/srv/dubbingbase/releases` and an authorized key, and `/var/lib/dubbingbase` writable by the
+   service user (SQLite cache). Install `rsync`. Limit the deploy user's `sudo` to
+   `systemctl restart dubbingbase` in `/etc/sudoers.d/`.
 2. Install Node 24 (the same major version as CI; `node:sqlite` is needed).
 3. Write `/etc/dubbingbase.env`, owned by root, mode `0600`, outside the release directory:
 
@@ -39,6 +41,7 @@ runners must be able to reach its SSH port.
    DISABLE_SCHEDULED_TASKS=true
    CACHE_SQLITE_PATH=/var/lib/dubbingbase/cache.sqlite
    NUXT_PUBLIC_SUPABASE_URL=...
+   NUXT_PUBLIC_SUPABASE_COOKIE_PREFIX=sb-<project ref>-auth-token
    NUXT_PUBLIC_SUPABASE_KEY=...
    NUXT_SUPABASE_URL=...
    NUXT_SUPABASE_SECRET_KEY=...
@@ -52,6 +55,10 @@ runners must be able to reach its SSH port.
    NUXT_DISCORD_WEBHOOK_EXTRACT_URL=...
    NUXT_DISCORD_WEBHOOK_URL=...
    ```
+
+   `NUXT_PUBLIC_SUPABASE_COOKIE_PREFIX` is required: the build derives the cookie prefix from the
+   Supabase URL it sees, which is a mock URL in CI, and the server uses it to recognise signed-in
+   requests. Without it logins would look anonymous.
 
    Private runtime config keys map to `NUXT_<KEY>` variables. The build does not contain these
    values; keep `DISABLE_SCHEDULED_TASKS=true` while the Worker owns the crons.
@@ -76,8 +83,9 @@ runners must be able to reach its SSH port.
    WantedBy=multi-user.target
    ```
 
-5. Install `cloudflared` as a service, create a tunnel, and route the test hostname to
-   `http://127.0.0.1:3000`. Keep the web ports closed in the firewall.
+5. Install `cloudflared` as a service and create a tunnel. For a token-managed tunnel, add the
+   route in Zero Trust (Networks, Tunnels, the tunnel, Public Hostname): the test hostname to
+   `http://localhost:3000`, which also creates the DNS record. Keep the web ports closed.
 6. In Cloudflare, add a Transform Rule that sets `X-Robots-Tag: noindex` on the test hostname.
    Remove it at cutover. An optional Cache Rule ("eligible for cache, respect origin headers")
    lets Cloudflare cache the public pages like the Worker does.
