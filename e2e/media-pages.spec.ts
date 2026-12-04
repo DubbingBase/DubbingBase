@@ -94,7 +94,7 @@ test.describe("Media Detail Pages", () => {
     await page.goto("/movie/85", { waitUntil: "domcontentloaded" });
     await waitForVueHydration(page);
 
-    await page.getByRole("link", { name: /Original Version/ }).click();
+    await page.getByRole("link", { name: /Original version/ }).click();
     await expect(page).toHaveURL(/\/movie\/85\?dub=original/);
     await expect(page.getByText("Original audio", { exact: true })).toBeVisible();
     await expect(page.getByText("Harrison Ford", { exact: true })).toHaveCount(2);
@@ -108,7 +108,7 @@ test.describe("Media Detail Pages", () => {
     });
 
     await page.goto("/movie/85?dub=8501", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Voice Actor", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Voice actor", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Richard Darbois", { exact: true })).toBeVisible();
     await expect(page.getByText("Original audio", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Not specified", { exact: true }).first()).toBeVisible();
@@ -126,7 +126,7 @@ test.describe("Media Detail Pages", () => {
 
     await navigateClientSide(page, "/movie/85?dub=original");
     await expect(page).toHaveURL(/\/movie\/85\?dub=original/);
-    await expect(page.getByRole("link", { name: /Original Version/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Original version/ })).toHaveCount(0);
     await expect(page.getByText("Dubbing Brothers", { exact: true })).toHaveCount(0);
   });
 
@@ -473,7 +473,7 @@ test.describe("Media Detail Pages", () => {
       await page.goto(route.path, { waitUntil: "domcontentloaded" });
       await waitForVueHydration(page);
       const castSection = page
-        .getByRole("heading", { name: "Cast & Crew" })
+        .getByRole("heading", { name: "Cast & crew" })
         .locator("xpath=ancestor::section[1]");
       const search = castSection.locator('input[type="search"]');
       await search.fill(route.voiceActor);
@@ -482,12 +482,33 @@ test.describe("Media Detail Pages", () => {
     }
   });
 
-  test("only exposes show JSON-LD on the show route", async ({ page }) => {
+  test("exposes one JSON-LD type per route without leaking the show markup", async ({ page }) => {
+    const jsonLdTypes = async (): Promise<string[]> =>
+      page.locator('head script[type="application/ld+json"]').evaluateAll((nodes) =>
+        nodes.flatMap((node) => {
+          const parsed: unknown = JSON.parse(node.textContent ?? "null");
+          const items = Array.isArray(parsed) ? parsed : [parsed];
+          return items.flatMap((item) =>
+            typeof item === "object" && item !== null && "@type" in item
+              ? [String(item["@type"])]
+              : [],
+          );
+        }),
+      );
+
     await page.goto("/show/1396", { waitUntil: "domcontentloaded" });
     await expect(page.locator('head script[type="application/ld+json"]')).toHaveCount(1);
+    const seriesTypes = await jsonLdTypes();
+    expect(seriesTypes).toContain("TVSeries");
+    expect(seriesTypes).not.toContain("TVSeason");
+    expect(seriesTypes).not.toContain("TVEpisode");
 
     await page.goto("/show/1396/season/1", { waitUntil: "domcontentloaded" });
-    await expect(page.locator('head script[type="application/ld+json"]')).toHaveCount(0);
+    await expect(page.locator('head script[type="application/ld+json"]')).toHaveCount(1);
+    const seasonTypes = await jsonLdTypes();
+    expect(seasonTypes).toContain("TVSeason");
+    expect(seasonTypes).not.toContain("TVSeries");
+    expect(seasonTypes).not.toContain("TVEpisode");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       "href",
       /show\/1396\/season\/1/,
@@ -496,7 +517,11 @@ test.describe("Media Detail Pages", () => {
     await page.goto("/show/1396/season/1/episode/1", {
       waitUntil: "domcontentloaded",
     });
-    await expect(page.locator('head script[type="application/ld+json"]')).toHaveCount(0);
+    await expect(page.locator('head script[type="application/ld+json"]')).toHaveCount(1);
+    const episodeTypes = await jsonLdTypes();
+    expect(episodeTypes).toContain("TVEpisode");
+    expect(episodeTypes).not.toContain("TVSeries");
+    expect(episodeTypes).not.toContain("TVSeason");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       "href",
       /show\/1396\/season\/1\/episode\/1/,
@@ -727,7 +752,7 @@ test.describe("Media Detail Pages", () => {
     await page.goto("/show/1396", { waitUntil: "domcontentloaded" });
     await waitForVueHydration(page);
 
-    await page.getByRole("link", { name: /Original Version/ }).click();
+    await page.getByRole("link", { name: /Original version/ }).click();
     await expect(page).toHaveURL(/\/show\/1396\?dub=original/);
     await page.locator('a[href*="/show/1396/season/1"]').first().click();
     await expect(page).toHaveURL(/\/show\/1396\/season\/1\?dub=original/);
