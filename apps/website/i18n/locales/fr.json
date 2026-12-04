@@ -438,6 +438,8 @@
     "synopsis": "Synopsis",
     "noSynopsis": "Aucun synopsis disponible.",
     "castAndCrew": "Distribution & Équipe",
+    "dubCastCompletion": "{percent} % complété · {complete}/{total} entrées de la distribution avec un comédien de doublage et un lien TVDB",
+    "castTvdbCoverage": "{percent} % lié à TVDB · {complete}/{total} entrées de la distribution",
     "tabCast": "Distribution",
     "tabCrew": "Équipe",
     "tabsLabel": "Distribution et équipe",

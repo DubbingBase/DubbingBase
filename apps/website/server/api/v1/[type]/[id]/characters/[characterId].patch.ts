@@ -17,7 +17,7 @@ import { useSupabaseAdmin } from "../../../../../utils/db/client";
 export const route = defineApiRoute({
   summary: "Set the references of a game, movie or show character",
   description:
-    "Games take `igdb_character_id` and `wikidata_qid`; movies take `tmdb_cast_id` (TMDB's `cast_id` of the entry) and `wikidata_qid`; shows take `tmdb_credit_id` (TMDB's `credit_id` of the role) and `wikidata_qid`. `null` clears a reference.",
+    "Games take `igdb_character_id` and `wikidata_qid`; movies take `tmdb_cast_id` (TMDB's `cast_id` of the entry) and `wikidata_qid`; shows take `tmdb_credit_id` (TMDB's `credit_id` of the role) and `wikidata_qid`. Movies and shows also take `tvdb_character_id`. `null` clears a reference.",
   tags: ["Characters"],
   scope: "characters:update",
   idempotent: true,

@@ -13,22 +13,22 @@ export function mediaPageMovieCredits(credits: unknown) {
   return {
     cast: cast
       .filter(isRecord)
-      .map((member) => pickFields(member, ["id", "name", "profile_path", "character"])),
+      .map((member) => pickFields(member, ["id", "name", "profile_path", "character", "cast_id"])),
   };
 }
 
-// The page renders every cast member and role, but never provider crew or
-// credit bookkeeping. Keep that data in the default API response only.
-export function mediaPageAggregateCredits(credits: unknown) {
+// The show page needs credit IDs to look up saved TVDB role references.
+export function mediaPageAggregateCredits(credits: unknown, includeCreditIds = false) {
   const cast = isRecord(credits) && Array.isArray(credits.cast) ? credits.cast : [];
+  const roleFields = includeCreditIds
+    ? ["character", "episode_count", "credit_id"]
+    : ["character", "episode_count"];
   return {
     cast: cast.filter(isRecord).map((member) => ({
       ...pickFields(member, ["id", "name", "profile_path", "character"]),
       ...(Array.isArray(member.roles)
         ? {
-            roles: member.roles
-              .filter(isRecord)
-              .map((role) => pickFields(role, ["character", "episode_count"])),
+            roles: member.roles.filter(isRecord).map((role) => pickFields(role, roleFields)),
           }
         : {}),
     })),

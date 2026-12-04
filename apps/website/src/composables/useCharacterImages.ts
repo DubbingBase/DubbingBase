@@ -16,6 +16,7 @@ export type CharacterImageRequest = {
   mediaType: "movie" | "tv";
   mediaId: number | string;
   names: readonly (string | null | undefined)[];
+  tvdbCharacterId?: number | null;
 };
 
 /**
@@ -63,12 +64,15 @@ const NAME_SEPARATOR = "|";
 
 /** Wire format and map key of one card; null when there is no usable role name. */
 export function characterImageKey(request: CharacterImageRequest): string | null {
+  if (String(request.mediaId) === "") return null;
+  const production = `${request.mediaType}:${request.mediaId}:`;
+  if (request.tvdbCharacterId != null) {
+    return `${production}${NAME_SEPARATOR}${request.tvdbCharacterId}`;
+  }
   const names = request.names
     .map((name) => name?.replaceAll(NAME_SEPARATOR, " ").trim())
     .filter((name): name is string => Boolean(name));
-  return names.length > 0 && String(request.mediaId) !== ""
-    ? `${request.mediaType}:${request.mediaId}:${names.join(NAME_SEPARATOR)}`
-    : null;
+  return names.length ? `${production}${names.join(NAME_SEPARATOR)}` : null;
 }
 
 function productionOf(key: string): string {
@@ -180,7 +184,9 @@ export function useCharacterImages(
       tvdbIds.value = { ...tvdbIds.value, [production]: roster.tvdbId };
     }
     for (const key of keys) {
-      const match = selectTvdbCharacter(namesOf(key), roster.characters);
+      const names = namesOf(key);
+      const savedId = names[0] === "" ? Number(names[1]) : undefined;
+      const match = selectTvdbCharacter(names, roster.characters, savedId);
       if (match) characterIds[key] = match.id;
       if (match?.image) images[key] = { src: match.image, source: "tvdb" };
       else images[key] = null;
@@ -353,6 +359,7 @@ export function useCharacterImages(
 
   /** TVDB role id of the uniquely matched character, even when it has no image. */
   function characterIdFor(request: CharacterImageRequest): string | undefined {
+    if (request.tvdbCharacterId != null) return String(request.tvdbCharacterId);
     const key = characterImageKey(request);
     return key ? characterIds[key] : undefined;
   }

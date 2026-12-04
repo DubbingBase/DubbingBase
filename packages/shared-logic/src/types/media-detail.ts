@@ -17,6 +17,7 @@ export interface MediaDetailWork extends Record<string, unknown> {
   /** The film or show role this credit voices, and the DubbingBase character that role belongs to. */
   movie_character_id?: string | null;
   show_character_id?: string | null;
+  tvdb_character_id?: number | null;
   character_id?: string | null;
   voice_actor?: MediaDetailVoiceActor | null;
 }
@@ -36,7 +37,8 @@ export interface MediaDetailCastMember extends Record<string, unknown> {
   name?: string;
   character?: string | null;
   profile_path?: string | null;
-  roles?: Array<{ character: string; episode_count?: number }>;
+  cast_id?: number;
+  roles?: Array<{ character: string; episode_count?: number; credit_id?: string }>;
 }
 
 export interface MediaDetailCredits extends Record<string, unknown> {
@@ -76,6 +78,7 @@ export interface MediaDetailCharacterProfilePicture extends Record<string, unkno
 interface MediaDetailResponseBase {
   dubbingProjects: MediaDetailDubbingProject[];
   voiceActors?: MediaDetailVoiceActor[];
+  tvdbCastRoles?: Record<string, { roleId: string; tvdbCharacterId: number }>;
 }
 
 export interface MovieDetailResponse extends MediaDetailResponseBase {

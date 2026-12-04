@@ -439,6 +439,8 @@
     "synopsis": "Synopsis",
     "noSynopsis": "No synopsis available.",
     "castAndCrew": "Cast & Crew",
+    "dubCastCompletion": "{percent}% complete · {complete}/{total} cast entries with a voice actor and TVDB link",
+    "castTvdbCoverage": "{percent}% linked to TVDB · {complete}/{total} cast entries",
     "tabCast": "Cast",
     "tabCrew": "Crew",
     "tabsLabel": "Cast and crew",

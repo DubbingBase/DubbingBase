@@ -34,7 +34,7 @@ export async function fetchShowData(event: H3Event, showId: number) {
     const creditsWithImages = processMedia({
       credits:
         projection === "media-page"
-          ? mediaPageAggregateCredits(aggregateCredits)
+          ? mediaPageAggregateCredits(aggregateCredits, true)
           : aggregateCredits,
     });
     return {
@@ -69,6 +69,9 @@ export async function fetchShowData(event: H3Event, showId: number) {
     serie: serieWithImageUrls,
     aggregateCredits,
     dubbingProjects,
+    ...(Array.isArray(dubbingProjectData) || !("tvdbCastRoles" in dubbingProjectData)
+      ? {}
+      : { tvdbCastRoles: dubbingProjectData.tvdbCastRoles }),
     ...(voiceActors === undefined ? {} : { voiceActors }),
   };
   return baseData;

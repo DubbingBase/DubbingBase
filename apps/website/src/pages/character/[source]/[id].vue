@@ -96,7 +96,7 @@
             :label="$t('character.showBack')"
           />
           <DetailsExternalLink
-            v-else-if="character.externalUrl"
+            v-if="character.externalUrl"
             :href="character.externalUrl"
             label="TVDB"
           />

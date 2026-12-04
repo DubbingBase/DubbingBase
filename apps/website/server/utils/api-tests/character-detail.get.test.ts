@@ -150,6 +150,26 @@ describe("GET /api/character/:source/:id", () => {
     expect(body).toMatchObject({ appearances: [{ credits: [] }] });
   });
 
+  it("uses explicit TVDB aliases to identify original performers and dubbed credits", async () => {
+    routeMocks.getCharacterProfilePictures.mockResolvedValue({
+      characters: [{ id: 77, name: 'Richard "Rick" O\'Connell', image: null }],
+    });
+    routeMocks.getMediaWithVoiceActors.mockResolvedValue({
+      media: { credits: { cast: [{ id: 123, character: "Rick O'Connell" }] } },
+    });
+    routeMocks.getDubbingProjects.mockResolvedValue([
+      { id: 9, language: "fr-FR", works: [{ id: 20, character_name: "Rick O'Connell" }] },
+    ]);
+    const app = createApp();
+    app.use("/tvdb/77", handler);
+    const response = await toWebHandler(app)(new Request("http://localhost/tvdb/77"));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      appearances: [{ originalPerformers: [{ id: 123 }], credits: [{ id: 20 }] }],
+    });
+  });
+
   it.each([undefined, "mug77"])(
     "preserves game credits and passes through image ID %s",
     async (imageId) => {

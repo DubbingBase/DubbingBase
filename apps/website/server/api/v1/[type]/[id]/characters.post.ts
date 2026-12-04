@@ -19,7 +19,7 @@ import { useSupabaseAdmin } from "../../../../utils/db/client";
 export const route = defineApiRoute({
   summary: "Register a game, movie or show character",
   description:
-    "A game character is registered for the game (optionally with its IGDB id); a movie character stands for one TMDB cast entry of the movie (`tmdb_cast_id`, TMDB's `cast_id`); a show character stands for one TMDB credit of the show (`tmdb_credit_id`, TMDB's `credit_id`). " +
+    "A game character is registered for the game (optionally with its IGDB id); a movie character stands for one TMDB cast entry of the movie (`tmdb_cast_id`, TMDB's `cast_id`); a show character stands for one TMDB credit of the show (`tmdb_credit_id`, TMDB's `credit_id`). Movies and shows can include `tvdb_character_id`. " +
     "A role that already exists (same cast entry, or same name) is returned as is with `created: false`.",
   tags: ["Characters"],
   scope: "characters:create",
