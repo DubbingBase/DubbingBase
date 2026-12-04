@@ -10,6 +10,8 @@ export const API_SCOPES = [
   "credits:read",
   "credits:create",
   "credits:update",
+  "credits:merge",
+  "credits:delete",
   "characters:read",
   "characters:create",
   "characters:update",

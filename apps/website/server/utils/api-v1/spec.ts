@@ -58,6 +58,12 @@ export function buildOpenApiSpec() {
           "Choose an offered source actor for each conflict. A profile claim transfer, contradictory external IDs, or conflicting credit metadata blocks the merge. " +
           "If you receive `409 stale_merge_preview`, load and review a new preview. " +
           "For a transport retry, send the same body and UUID `Idempotency-Key` to retrieve the original receipt.",
+        "## Merging duplicate credits",
+        "Two credits for the same dubbing project, voice actor, cast ID and role (a linked character, otherwise the role name ignoring case, accents and spacing) are one role listed twice. " +
+          "`GET /duplicate-credits` (`credits:read`) pages through these groups, oldest first, with each credit's performance, status, review status, note and votes. " +
+          "Review a group, then call `POST /duplicate-credits/merge` (`credits:merge`) with the survivor as `canonical_id`, every credit of the group as `credit_ids`, and optional `updates` for the survivor's `performance`, `status`, `reviewed_status`, `note` or `character_name`; omitted fields keep the survivor's value. " +
+          "The other credits are deleted and their votes move to the survivor (one vote per user, the latest). The merge is atomic. " +
+          "If you receive `409 duplicate_group_changed`, the group changed since you listed it (or was already merged): list it again. A retry after success returns this too.",
         "## Voice actor photos",
         "Send the photo of a voice actor with `POST /voice-actors/{id}/picture` as `multipart/form-data`, the image in the `file` part: " +
           "`curl -X POST -H 'Authorization: Bearer …' -F file=@photo.jpg -F picture_author='Jane Doe' -F picture_license=cc-by-sa-4.0 …/api/v1/voice-actors/2404/picture`. " +
@@ -104,7 +110,7 @@ export function buildOpenApiSpec() {
           "`GET` and `PATCH` return an `ETag`; send it back as `If-Match` on PATCH and a credit changed in the meantime is refused with 412 `precondition_failed` instead of being overwritten. " +
           "This is how to complete a credit that has no character name: it keeps its id, history and review state. " +
           "A sync item for a voice actor who already has a nameless credit with the same cast id is refused with 409 `nameless_credit_exists` naming that credit, so complete it with PATCH. " +
-          "The API cannot delete credits; leave that to the website.\n" +
+          "Delete a credit that should not exist with `DELETE /{type}/{id}/credits/{workId}` (`credits:delete`, optional `If-Match`): it removes the credit and its votes and keeps both in the audit log. Prefer PATCH to correct a credit and the duplicate merge below for duplicates.\n" +
           "6. Cast ranking is available only for games. Use a full GET to obtain the ETag for If-Match (HEAD does not supply it). A game's cast order is shared by every language: `GET /games/{id}/cast-order` returns its ranked characters at positions 1..n with an `ETag`, and `PUT /games/{id}/cast-order` replaces the whole list (`If-Match` required; 412 if it changed). " +
           "The game page lists ranked characters first (the cast order says who the main characters are), then the others: voiced, then alphabetical. Any character can be ranked; new IGDB or DubbingBase characters stay unranked until placed, and existing positions never move on their own.",
         "## Rules",
