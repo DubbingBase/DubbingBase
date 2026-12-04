@@ -39,6 +39,11 @@ The Node build renders the share-preview cards itself (`GET /og/<type>/<id>.png`
 - `Cache-Control` is `public, max-age=<at most 300>, s-maxage=<time left in our cache>`, so a
   Cloudflare Cache Rule ("respect origin headers") serves the images from the edge without ever
   holding one longer than the server does.
+- A response that rendered the card (not one served from a cache) carries a `Server-Timing` header,
+  e.g. `load;dur=112, queue;dur=0, layout;dur=13, raster;dur=248`: `load` is the database and
+  provider lookups plus image downloads, `queue` the wait for a render slot, `layout` satori, and
+  `raster` resvg plus the palette quantizer. A cold render should stay under one second; check a
+  title nobody has opened with `curl -sD- -o /dev/null https://<host>/og/movie/<id>.png`.
 
 ## GitHub settings
 
