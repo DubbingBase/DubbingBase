@@ -1722,6 +1722,17 @@ export type Database = {
         };
         Returns: number;
       };
+      enqueue_media_fetch_on_navigate: {
+        Args: {
+          p_cooldown?: string;
+          p_media_type: string;
+          p_poster_path?: string;
+          p_title?: string;
+          p_tmdb_id: number;
+          p_wiki_id?: string;
+        };
+        Returns: number;
+      };
       find_duplicate_voice_actors_rpc: { Args: Record<PropertyKey, never>; Returns: Json };
       find_duplicate_work_groups: {
         Args: { p_after_group_id?: number; p_limit?: number };

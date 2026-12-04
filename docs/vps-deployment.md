@@ -1,8 +1,8 @@
 # VPS deployment (side by side with the Cloudflare Worker)
 
 The VPS runs the same website with the Nitro `node-server` preset on a separate, noindexed
-hostname, next to the Worker, against the same Supabase project. The Worker keeps production
-traffic and the scheduled tasks.
+hostname, next to the Worker, against the same Supabase project. The VPS owns the scheduled
+tasks (the Worker has no cron triggers); the Worker keeps production web traffic until cutover.
 
 ## How it fits together
 
@@ -11,6 +11,11 @@ traffic and the scheduled tasks.
 - The `deploy-vps` job rsyncs it to `$DEPLOY_DIR/releases/<sha>`, points `current` at it and
   restarts the `dubbingbase` systemd service. It keeps the last 3 releases. It only runs when
   the repository variable `VPS_DEPLOY_ENABLED` is `true`.
+- The job posts to the admin Discord webhook (the same `DISCORD_WEBHOOK_URL` secret the build uses)
+  right before the restart and again after it. The second message reports success only once
+  `http://127.0.0.1:3000/api/health` answers `ok` on the server (it retries for 60 seconds, so keep
+  `PORT=3000`); otherwise it reports the failure and the job fails. A notification problem never
+  fails the deploy.
 - A Cloudflare Tunnel (`cloudflared`) sends the test hostname to Node on `127.0.0.1:3000`.
   TLS ends at Cloudflare, so the server needs no public web port and no reverse proxy.
 
@@ -38,7 +43,6 @@ runners must be able to reach its SSH port.
    NODE_ENV=production
    HOST=127.0.0.1
    PORT=3000
-   DISABLE_SCHEDULED_TASKS=true
    CACHE_SQLITE_PATH=/var/lib/dubbingbase/cache.sqlite
    NUXT_PUBLIC_SUPABASE_URL=...
    NUXT_PUBLIC_SUPABASE_COOKIE_PREFIX=sb-<project ref>-auth-token
@@ -61,7 +65,8 @@ runners must be able to reach its SSH port.
    requests. Without it logins would look anonymous.
 
    Private runtime config keys map to `NUXT_<KEY>` variables. The build does not contain these
-   values; keep `DISABLE_SCHEDULED_TASKS=true` while the Worker owns the crons.
+   values. Do not set `DISABLE_SCHEDULED_TASKS`: the Node server runs the crons in process
+   (see "Scheduled tasks").
 
 4. Install the service, `/etc/systemd/system/dubbingbase.service`:
 
@@ -91,9 +96,42 @@ runners must be able to reach its SSH port.
    lets Cloudflare cache the public pages like the Worker does.
 7. Point an uptime check at `https://<test hostname>/api/health`.
 
+## Scheduled tasks
+
+The VPS runs two Nitro scheduled tasks in the `node-server` process, with no external scheduler:
+
+| Cron        | Task                     | What it does                                              |
+| :---------- | :----------------------- | :-------------------------------------------------------- |
+| `* * * * *` | `dispatcher`             | Drains the ready media queues for up to about 40 seconds. |
+| `0 6 * * *` | `enqueue-trending-media` | Enqueues the daily trending movies and TV shows (UTC).    |
+
+The server clock decides when they fire, so keep it in UTC or synced (`timedatectl`). A task that is
+still running when its next tick fires is shared, not started twice. A restart during a deploy drops
+at most one tick; queue messages that were in flight come back after their visibility timeout.
+
+Run exactly one deployment with the crons enabled. Any other deployment that shares the Supabase
+project (staging, a second instance) must set `DISABLE_SCHEDULED_TASKS=true`.
+
+To pause the crons, set `DISABLE_SCHEDULED_TASKS=true` in `/etc/dubbingbase.env` and run
+`sudo systemctl restart dubbingbase`. Remove the line and restart to resume.
+
+### Cutover order
+
+The first deploy of this change removes the Worker's cron triggers. Do the switch in this order so
+the queue is never without a dispatcher for long:
+
+1. Merge the change. The Worker deploy stops its crons; the VPS deploy ships the same build.
+2. Right after the merge, remove `DISABLE_SCHEDULED_TASKS=true` from `/etc/dubbingbase.env` and
+   restart the service. Avoid doing this at 06:00 UTC.
+3. Confirm `[Dispatcher]` lines and the next daily trending enqueue in the log.
+
+If the VPS env is changed first, both deployments run the dispatcher until the Worker deploy
+finishes. That is safe for the queue (messages are popped with a visibility timeout), only wasteful.
+
 ## Checks after the first deploy
 
 - `/api/health` returns `{"status":"ok","version":...}`.
-- The service log shows `[Cache] Using SQLite cache at ...` and no `[Dispatcher]` lines.
+- The service log shows `[Cache] Using SQLite cache at ...`.
+- Within a minute of the start, `journalctl -u dubbingbase` shows `[Dispatcher]` lines when the queue has work (empty ticks log at debug level only), and no `scheduled_tasks_disabled` results.
 - `/about` and `/_i18n/<hash>/en/messages.json` carry the cache headers from `public/_headers`.
 - `/_ipx/...` answers 404.

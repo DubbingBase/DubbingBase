@@ -265,7 +265,8 @@ export class IgdbClient {
   }
 
   async getGame(id: number, pageProjection = false): Promise<IgdbGame | null> {
-    const pageFields = `id, name, slug, summary, rating, first_release_date,
+    const pageFields = `id, name, slug, summary, rating, rating_count, game_type, first_release_date,
+       themes.id,
        cover.image_id,
        artworks.image_id,
        screenshots.image_id,

@@ -1,0 +1,6 @@
+---
+"@app/website": patch
+"@app/supabase": patch
+---
+
+Queue a movie, TV show or video game for the Wikipedia dubbing discovery again when a visitor opens its page and it has no dubbing data yet, but only for well-known titles that are out: at least 500 TMDB votes for a movie, 100 for a show or 50 IGDB ratings for a main game, remake or remaster, released at least 7 days ago. There is no upper age, so classics qualify. A title is not queued again while a scan of it is recent (3 days for a title released in the last 60 days, otherwise 30): the new `enqueue_media_fetch_on_navigate` RPC refuses a title whose scan was archived within the cooldown, and a server remembers each title it handled for an hour. Quality filters skip adult titles, shorts under 40 minutes, extras, unreleased movies, news, talk, reality and video shows, erotic games, and DLC, bundles and ports. Before queueing, the title is looked up on Wikidata: it must have an item with at least one Wikipedia article (a game is found by its IGDB id only: a game without one is not queued and its name is never searched), and that item is passed to the scan so it no longer refetches TMDB or searches a game's name. Any deployment that has the scheduled tasks disabled skips all of this.
