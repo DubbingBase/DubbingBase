@@ -265,22 +265,3 @@ export function truncateMetaText(text: string, max: number = 160): string {
   if (/[\ud800-\udbff]$/.test(head)) head = head.slice(0, -1);
   return `${head.replace(/[\s,;:.\-–—]+$/u, "")}…`;
 }
-
-export type ImageMetaEntry =
-  | { property: string; content: string }
-  | { name: string; content: string };
-
-/**
- * `og:image` (and `twitter:image`) meta entries for a page image. With no image there are no
- * entries at all, rather than tags with an empty `content`.
- */
-export function imageMeta(
-  image: string | null | undefined,
-  options: { twitter?: boolean } = {},
-): ImageMetaEntry[] {
-  const content = image?.trim();
-  if (!content) return [];
-  const entries: ImageMetaEntry[] = [{ property: "og:image", content }];
-  if (options.twitter !== false) entries.push({ name: "twitter:image", content });
-  return entries;
-}

@@ -86,10 +86,12 @@ describe("movie detail", () => {
     const movie = nodes.find((node) => node["@type"] === "Movie");
     expect(movie).toMatchObject({ name: "Ratchet & Clank" });
     expect(movie).not.toHaveProperty("image");
-    // No poster or backdrop: no image meta tags either, rather than tags with an empty content.
+    // No poster or backdrop: the generated card stands in, and no image tag has an empty content.
     const headTags = await readHeadTags();
-    expect(headTags).not.toContain("og:image");
-    expect(headTags).not.toContain("twitter:image");
+    expect(headTags).toContain(
+      'property="og:image" content="https://dubbingbase.com/og/movie/234004.png',
+    );
+    expect(headTags).not.toContain('content=""');
     // The UI locale is not the work's language, so none is claimed.
     expect(movie).not.toHaveProperty("inLanguage");
     expect(movie?.actor).toEqual([

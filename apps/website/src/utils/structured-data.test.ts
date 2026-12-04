@@ -4,7 +4,6 @@ import {
   breadcrumbList,
   collectionPageNodes,
   creativeWorkNodes,
-  imageMeta,
   isoDate,
   itemList,
   jsonLdLanguage,
@@ -366,24 +365,5 @@ describe("truncateMetaText", () => {
     // 20 code units hold ten whole emoji; an odd limit would split the eleventh in half.
     expect(truncateMetaText("😀".repeat(100), 21)).toBe("😀".repeat(10) + "…");
     expect(truncateMetaText("😀".repeat(100), 20)).toBe("😀".repeat(9) + "…");
-  });
-});
-
-describe("imageMeta", () => {
-  it("gives the Open Graph and Twitter image entries for an image", () => {
-    expect(imageMeta("https://image.tmdb.org/a.jpg")).toEqual([
-      { property: "og:image", content: "https://image.tmdb.org/a.jpg" },
-      { name: "twitter:image", content: "https://image.tmdb.org/a.jpg" },
-    ]);
-    expect(imageMeta("https://image.tmdb.org/a.jpg", { twitter: false })).toEqual([
-      { property: "og:image", content: "https://image.tmdb.org/a.jpg" },
-    ]);
-  });
-
-  it("gives no entry at all when the page has no image", () => {
-    expect(imageMeta("")).toEqual([]);
-    expect(imageMeta("  ")).toEqual([]);
-    expect(imageMeta(null)).toEqual([]);
-    expect(imageMeta(undefined)).toEqual([]);
   });
 });
