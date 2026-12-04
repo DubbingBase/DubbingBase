@@ -141,7 +141,6 @@ function frame(backdrop: string | null, content: OgChild): OgElement {
         "radial-gradient(circle at 12% 0%, rgba(103, 232, 249, 0.14), rgba(16, 19, 26, 0) 55%)",
       color: COLOR.text,
       fontFamily: FONT,
-      overflow: "hidden",
     },
     [
       backdrop
@@ -186,7 +185,6 @@ function homeTemplate(card: OgHomeCard): OgElement {
         "radial-gradient(circle at 15% 0%, rgba(103, 232, 249, 0.2), rgba(16, 19, 26, 0) 50%)",
       color: COLOR.text,
       fontFamily: FONT,
-      overflow: "hidden",
     },
     [
       // A second, violet glow in the opposite corner echoes the accent bar.
@@ -239,34 +237,65 @@ function homeTemplate(card: OgHomeCard): OgElement {
   );
 }
 
-/** The image on the right: a tall rounded poster or cover, or a circular portrait. */
+/** How far the soft shadow or halo reaches past the image. */
+const GLOW = 72;
+
+/**
+ * The image on the right: a tall rounded poster or cover, or a circular portrait, over a soft
+ * shadow. The shadow is a radial gradient, not a CSS `box-shadow`: satori turns every blurred
+ * shadow into an SVG Gaussian-blur filter, and rasterising two of them took resvg about 700 ms of
+ * a card's one second.
+ */
 function visual(card: OgEntityCard): OgElement {
   const { color, shape } = OG_SUBJECT_STYLES[card.subject];
   const width = IMAGE_WIDTH[shape];
   const portrait = shape === "portrait";
   const size = portrait ? width : VISUAL_HEIGHT;
   const frameStyle = {
+    // Positioned like the shadow and halo, so that they paint in document order (below the image)
+    // instead of above it, as CSS stacking would put absolutely positioned boxes.
+    position: "relative",
     borderRadius: portrait ? width / 2 : 22,
     border: portrait ? `6px solid ${color}` : "2px solid rgba(255, 255, 255, 0.18)",
-    boxShadow: portrait
-      ? `0 0 0 14px ${color}1f, 0 28px 60px rgba(0, 0, 0, 0.55)`
-      : "0 30px 64px rgba(0, 0, 0, 0.65)",
   };
-  if (card.image) {
-    return image(card.image, width, size, { ...frameStyle, objectFit: "cover" });
-  }
   const initial = Array.from(card.title)[0]?.toUpperCase() ?? "?";
-  return box(
-    {
-      ...frameStyle,
-      width,
-      height: size,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: "#202632",
-    },
-    portrait ? text({ color, fontSize: 140, fontWeight: 700 }, initial) : logo(120),
-  );
+  const main = card.image
+    ? image(card.image, width, size, { ...frameStyle, objectFit: "cover" })
+    : box(
+        {
+          ...frameStyle,
+          width,
+          height: size,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: "#202632",
+        },
+        portrait ? text({ color, fontSize: 140, fontWeight: 700 }, initial) : logo(120),
+      );
+  const shadow = box({
+    position: "absolute",
+    left: -GLOW,
+    top: -GLOW + 28,
+    width: width + 2 * GLOW,
+    height: size + 2 * GLOW,
+    backgroundImage:
+      "radial-gradient(closest-side, rgba(0, 0, 0, 0.62) 55%, rgba(0, 0, 0, 0) 100%)",
+  });
+  return box({ position: "relative", width, height: size }, [
+    shadow,
+    // A portrait gets a halo in the kind's colour; the element exists for every kind so that all
+    // cards draw the same tree.
+    box({
+      position: "absolute",
+      left: -14,
+      top: -14,
+      width: width + 28,
+      height: size + 28,
+      borderRadius: portrait ? (width + 28) / 2 : 36,
+      backgroundColor: portrait ? `${color}1f` : "rgba(0, 0, 0, 0)",
+    }),
+    main,
+  ]);
 }
 
 /** Kind pill, plus how many roles for the kinds that count them. */

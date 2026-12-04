@@ -8,14 +8,22 @@ import {
   setResponseStatus,
 } from "h3";
 import { getOrRenderOgImage } from "../og/cache";
+import type { OgCard } from "../og/card";
 import { cardTtlSeconds, ogCacheControl } from "../og/policy";
 import { loadOgCard } from "../og/cards";
-import { OgBusyError, renderOgPng } from "../og/render";
+import { OgBusyError, renderOgPng, type OgTimings } from "../og/render";
 import { resolveOgLocale } from "../og/strings";
 import { ogTargetKey, parseOgPath } from "../og/target";
 import { OG_TEMPLATE_VERSION } from "../../shared/og-image";
 import { buildOgTemplate } from "../og/templates";
 import { asString } from "../utils/narrow";
+
+function hasPhotos(card: OgCard): boolean {
+  return (
+    card.kind === "entity" &&
+    (card.image !== null || card.backdrop !== null || card.strip.length > 0)
+  );
+}
 
 const FALLBACK_IMAGE = "/android-chrome-512x512.png";
 
@@ -32,13 +40,21 @@ export default defineEventHandler(async (event) => {
   const locale = resolveOgLocale(asString(getQuery(event).lang));
   const key = `og:v${OG_TEMPLATE_VERSION}:${ogTargetKey(target)}:${locale}`;
 
+  // Filled only when this request rendered the card; a cached image has nothing to report.
+  const timings: OgTimings = {};
   let image;
   try {
     image = await getOrRenderOgImage(key, async () => {
+      const started = performance.now();
       const card = await loadOgCard(target, locale);
+      timings.load = Math.round(performance.now() - started);
       if (!card) return null;
       return {
-        png: await renderOgPng(buildOgTemplate(card), { locale }),
+        png: await renderOgPng(buildOgTemplate(card), {
+          locale,
+          timings,
+          photos: hasPhotos(card),
+        }),
         ttlSeconds: cardTtlSeconds(card),
       };
     });
@@ -69,6 +85,16 @@ export default defineEventHandler(async (event) => {
   setHeader(event, "Content-Type", "image/png");
   setHeader(event, "ETag", image.etag);
   setHeader(event, "Content-Disposition", "inline");
+  if (Object.keys(timings).length > 0) {
+    // `load` is the database and provider lookups plus image downloads; the rest is rendering.
+    setHeader(
+      event,
+      "Server-Timing",
+      Object.entries(timings)
+        .map(([stage, duration]) => `${stage};dur=${duration}`)
+        .join(", "),
+    );
+  }
   if (getRequestHeader(event, "if-none-match") === image.etag) {
     setResponseStatus(event, 304);
     return "";

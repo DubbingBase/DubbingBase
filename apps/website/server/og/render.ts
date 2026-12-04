@@ -39,30 +39,32 @@ function release(): void {
 /**
  * Rasterised photos make lossless PNGs of 0.5 to 1 MB, and some crawlers (WhatsApp) drop previews
  * that heavy. An adaptive 256-colour palette with dithering keeps them visually identical at a
- * fifth of the size. The original is kept if quantizing fails or does not help.
+ * fifth of the size. It starts from resvg's raw pixels, which skips encoding a lossless PNG only
+ * to decode it again. Cards without photos are small already, and a palette would band their
+ * smooth gradients, so they keep the lossless PNG.
  */
-const SHRINK_ABOVE_BYTES = 200_000;
-
-async function shrinkPng(png: Uint8Array): Promise<Uint8Array> {
-  // Cards without photos are already small, and the palette would band their smooth gradients.
-  if (png.byteLength <= SHRINK_ABOVE_BYTES) return png;
-  try {
-    const smaller = await sharp(png).png({ palette: true, quality: 85, effort: 6 }).toBuffer();
-    return smaller.byteLength < png.byteLength ? smaller : png;
-  } catch (error) {
-    console.warn(
-      "[OG] Could not quantize the PNG:",
-      error instanceof Error ? error.message : error,
-    );
-    return png;
-  }
+async function quantize(pixels: Uint8Array, width: number, height: number): Promise<Uint8Array> {
+  return await sharp(pixels, { raw: { width, height, channels: 4 } })
+    .png({ palette: true, quality: 70, effort: 3 })
+    .toBuffer();
 }
+
+/** Milliseconds spent in each stage of one render, for the `Server-Timing` header. */
+export type OgTimings = Record<string, number>;
 
 export async function renderOgPng(
   template: OgElement,
-  options: { locale?: string; fonts?: Font[] } = {},
+  options: { locale?: string; fonts?: Font[]; timings?: OgTimings; photos?: boolean } = {},
 ): Promise<Uint8Array> {
+  const { timings } = options;
+  let mark = performance.now();
+  const lap = (stage: string): void => {
+    const now = performance.now();
+    if (timings) timings[stage] = Math.round(now - mark);
+    mark = now;
+  };
   await acquire();
+  lap("queue");
   try {
     const svg = await satori(template, {
       width: OG_WIDTH,
@@ -72,14 +74,19 @@ export async function renderOgPng(
         loadAdditionalFont(languageCode, segment, options.locale),
       onStyleError: (error) => console.warn("[OG] Ignored style:", error),
     });
+    lap("layout");
     // Satori turns text into paths, so the rasteriser needs no fonts of its own.
     const image = await renderAsync(svg, {
       fitTo: { mode: "width", value: OG_WIDTH },
       font: { loadSystemFonts: false },
     });
-    const png = image.asPng();
+    // Photos are quantized from the raw pixels; everything else is encoded as it is.
+    const png = options.photos
+      ? await quantize(image.pixels, image.width, image.height)
+      : image.asPng();
+    lap("raster");
     if (png.byteLength === 0) throw new Error("The OG renderer returned an empty PNG");
-    return await shrinkPng(png);
+    return png;
   } finally {
     release();
   }

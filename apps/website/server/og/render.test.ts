@@ -109,6 +109,23 @@ describe("OG image rendering", () => {
     }
   });
 
+  it("quantizes photo cards from raw pixels into a smaller, still valid 1200x630 PNG", async () => {
+    const card = CARDS.movie;
+    if (!card) throw new Error("The movie fixture is missing");
+    const template = buildOgTemplate(card);
+    const lossless = await renderOgPng(template, { fonts: FONTS, locale: card.locale });
+    const quantized = await renderOgPng(template, {
+      fonts: FONTS,
+      locale: card.locale,
+      photos: true,
+    });
+    expect([...quantized.subarray(0, 4)]).toEqual(PNG_SIGNATURE);
+    const view = new DataView(quantized.buffer, quantized.byteOffset, quantized.byteLength);
+    expect(view.getUint32(16)).toBe(1200);
+    expect(view.getUint32(20)).toBe(630);
+    expect(quantized.byteLength).toBeLessThan(lossless.byteLength);
+  });
+
   describe("coherence between kinds of card", () => {
     function texts(node: OgChild): string[] {
       if (node === null || node === undefined || node === false) return [];

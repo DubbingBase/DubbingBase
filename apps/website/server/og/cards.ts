@@ -192,18 +192,21 @@ async function voiceActorCard(id: number, locale: string): Promise<OgCard | null
 }
 
 async function actorCard(id: number, locale: string): Promise<OgCard | null> {
-  const person = await tmdbLookup(
-    () => useTmdbClient().get(`person/${id}`, undefined, tmdbLanguage(locale)),
-    "TMDB person",
-  );
+  const [person, works] = await Promise.all([
+    tmdbLookup(
+      () => useTmdbClient().get(`person/${id}`, undefined, tmdbLanguage(locale)),
+      "TMDB person",
+    ),
+    useSupabaseAdmin()
+      .from("work")
+      .select("created_at, dubbing_projects(language, media:media_id(id,kind,content_id))", {
+        count: "exact",
+      })
+      .eq("actor_id", id)
+      .limit(MAX_WORK_ROWS),
+  ]);
   if (!person) return null;
-  const { data, count, error } = await useSupabaseAdmin()
-    .from("work")
-    .select("created_at, dubbing_projects(language, media:media_id(id,kind,content_id))", {
-      count: "exact",
-    })
-    .eq("actor_id", id)
-    .limit(MAX_WORK_ROWS);
+  const { data, count, error } = works;
   if (error) throw error;
 
   const images = createImageLoader();
@@ -226,20 +229,30 @@ async function actorCard(id: number, locale: string): Promise<OgCard | null> {
   });
 }
 
-/** The poster, backdrop and languages every production card (movie, show, season, episode) has. */
+/**
+ * The poster, backdrop and languages every production card (movie, show, season, episode) has.
+ * `languages` is already running: it only needs the ids, so it overlaps the provider lookup.
+ */
 async function productionImages(
   images: ImageLoader,
   paths: { poster: string | null; backdrop: string | null },
-  kind: MediaKind,
-  contentId: number,
-  locale: string,
+  languages: Promise<string[]>,
 ): Promise<Pick<OgEntityCard, "image" | "backdrop" | "languages">> {
-  const [image, backdrop, languages] = await Promise.all([
+  const [image, backdrop, resolved] = await Promise.all([
     images.load(resolveMediaImage(paths.poster, { tmdbSize: IMAGE_SIZES.poster })),
     images.load(resolveMediaImage(paths.backdrop, { tmdbSize: IMAGE_SIZES.backdrop })),
-    mediaDubbingLanguages(kind, contentId, locale),
+    languages,
   ]);
-  return { image, backdrop, languages };
+  return { image, backdrop, languages: resolved };
+}
+
+/**
+ * Starts a lookup now and lets the caller await it later. A rejection nobody has awaited yet (the
+ * record turned out not to exist, so the card is abandoned) must not surface as unhandled.
+ */
+function startEarly<T>(request: Promise<T>): Promise<T> {
+  request.catch(() => undefined);
+  return request;
 }
 
 async function movieOrShowCard(
@@ -247,6 +260,7 @@ async function movieOrShowCard(
   locale: string,
 ): Promise<OgCard | null> {
   const tmdbKind = target.type === "movie" ? "movie" : "tv";
+  const languages = startEarly(mediaDubbingLanguages(tmdbKind, target.id, locale));
   const details = await tmdbLookup(
     () => useTmdbClient().fetchMediaSummary(target.id, tmdbKind, tmdbLanguage(locale)),
     "TMDB media",
@@ -264,9 +278,7 @@ async function movieOrShowCard(
         poster: readString(details, "poster_path"),
         backdrop: readString(details, "backdrop_path"),
       },
-      tmdbKind,
-      target.id,
-      locale,
+      languages,
     )),
     complete: !images.failed,
   });
@@ -278,23 +290,23 @@ async function seasonOrEpisodeCard(
 ): Promise<OgCard | null> {
   const tmdb = useTmdbClient();
   const language = tmdbLanguage(locale);
-  const show = await tmdbLookup(
-    () => tmdb.fetchMediaSummary(target.id, "tv", language),
-    "TMDB show",
-  );
-  if (!show) return null;
-  const part = await tmdbLookup(
-    () =>
-      target.type === "season"
-        ? tmdb.getSeason(target.id, target.season, language)
-        : tmdb.get(
-            `tv/${target.id}/season/${target.season}/episode/${target.episode}`,
-            undefined,
-            language,
-          ),
-    "TMDB season",
-  );
-  if (!part) return null;
+  const languages = startEarly(mediaDubbingLanguages("tv", target.id, locale));
+  // The show and its season (or episode) do not depend on each other.
+  const [show, part] = await Promise.all([
+    tmdbLookup(() => tmdb.fetchMediaSummary(target.id, "tv", language), "TMDB show"),
+    tmdbLookup(
+      () =>
+        target.type === "season"
+          ? tmdb.getSeason(target.id, target.season, language)
+          : tmdb.get(
+              `tv/${target.id}/season/${target.season}/episode/${target.episode}`,
+              undefined,
+              language,
+            ),
+      "TMDB season",
+    ),
+  ]);
+  if (!show || !part) return null;
 
   const showName = readString(show, "name") ?? "DubbingBase";
   const showPoster = readString(show, "poster_path");
@@ -306,9 +318,7 @@ async function seasonOrEpisodeCard(
     target.type === "season"
       ? { poster: readString(part, "poster_path") ?? showPoster, backdrop: showBackdrop }
       : { poster: showPoster, backdrop: readString(part, "still_path") ?? showBackdrop },
-    "tv",
-    target.id,
-    locale,
+    languages,
   );
 
   if (target.type === "season") {
@@ -334,18 +344,19 @@ async function seasonOrEpisodeCard(
 }
 
 async function gameCard(id: number, locale: string): Promise<OgCard | null> {
+  const languages = startEarly(mediaDubbingLanguages("video_game", id, locale));
   const game = await withMediaServiceTimeout(() => useIgdbClient().getGame(id, true), "IGDB game");
   if (!game) return null;
   const images = createImageLoader();
   const coverId = game.cover?.image_id;
   // Screenshots show the game; the first artwork is often just the logo.
   const artworkId = game.screenshots?.[0]?.image_id ?? game.artworks?.[0]?.image_id;
-  const [image, backdrop, languages] = await Promise.all([
+  const [image, backdrop, resolvedLanguages] = await Promise.all([
     images.load(resolveMediaImage(coverId ? `igdb:${coverId}` : null, { igdbSize: "cover_big" })),
     images.load(
       resolveMediaImage(artworkId ? `igdb:${artworkId}` : null, { igdbSize: "screenshot_med" }),
     ),
-    mediaDubbingLanguages("video_game", id, locale),
+    languages,
   ]);
   return entityCard({
     locale,
@@ -356,7 +367,7 @@ async function gameCard(id: number, locale: string): Promise<OgCard | null> {
       : null,
     image,
     backdrop,
-    languages,
+    languages: resolvedLanguages,
     complete: !images.failed,
   });
 }
