@@ -1,17 +1,33 @@
 import { useSupabaseAdmin } from "../../../utils/db/client";
 import { useIgdbClient, useTmdbClient, useTvdbClient } from "../../../utils";
-import { isRecord, MEDIA_EMBED, mediaRefFromEmbed, readProperty } from "@app/shared-logic";
+import {
+  isRecord,
+  MEDIA_EMBED,
+  mediaRefFromEmbed,
+  readProperty,
+  selectTvdbCharacter,
+} from "@app/shared-logic";
 import { MediaService } from "../../../utils/services/media";
 import { getDubbingProjects, getGamePageDubbingProjects } from "../../../utils/db/queries";
 import { loadGameCharacterCatalog } from "../../../utils/game-characters";
 import { formatGameDetailCastCards, resolveCharacterName } from "@app/shared-logic";
-import { parseLocaleQuery, tmdbLanguage } from "../../../utils/character-identity";
+import {
+  parseLocaleQuery,
+  tmdbLanguage,
+  tvdbCharacterUrl,
+} from "../../../utils/character-identity";
 import { findTmdbCastEntry } from "../../../utils/api-v1/movie-characters";
 import { findTmdbCreditRole } from "../../../utils/api-v1/show-characters";
 import { asString } from "../../../utils/narrow";
 
-function normalizedName(value: string | null | undefined): string {
-  return value?.normalize("NFKC").trim().toLocaleLowerCase() ?? "";
+async function loadTvdbCharacter(id: number | null, language: string | undefined) {
+  if (id === null) return null;
+  try {
+    const response = await useTvdbClient().getCharacterById(id, language);
+    return isRecord(response) && isRecord(response.data) ? response.data : null;
+  } catch {
+    return null;
+  }
 }
 
 export default defineEventHandler(async (event) => {
@@ -50,30 +66,20 @@ export default defineEventHandler(async (event) => {
     const character = characters.find((candidate) => String(candidate.id) === id);
     if (!character) throw createError({ statusCode: 404, statusMessage: "Character not found" });
 
-    let providerCharacter: Record<string, unknown> = {};
-    try {
-      const response = await useTvdbClient().getCharacterById(
-        characterId,
-        getHeader(event, "accept-language"),
-      );
-      const value: unknown = isRecord(response) ? response.data : undefined;
-      if (isRecord(value)) providerCharacter = value;
-    } catch {
-      // Keep the stored dubbing credits usable when TVDB is unavailable.
-    }
-    const name =
-      typeof providerCharacter.name === "string" ? providerCharacter.name : character.name;
-    const matchingNames = new Set(
-      characters.map((entry) => normalizedName(entry.name)).filter(Boolean),
+    const providerCharacter = await loadTvdbCharacter(
+      characterId,
+      getHeader(event, "accept-language"),
     );
-    const uniqueRoleName =
-      matchingNames.has(normalizedName(name)) &&
-      characters.filter((entry) => normalizedName(entry.name) === normalizedName(name)).length ===
-        1;
-    const projects = uniqueRoleName ? await getDubbingProjects(mediaId, mediaType) : [];
+    const name =
+      typeof providerCharacter?.name === "string" ? providerCharacter.name : character.name;
+    const matchesCharacter = (roleName: unknown): boolean =>
+      typeof roleName === "string" && selectTvdbCharacter([roleName], characters)?.id === id;
+    const projects = matchesCharacter(character.name)
+      ? await getDubbingProjects(mediaId, mediaType)
+      : [];
     const credits = projects.flatMap((project) =>
       (project.works ?? [])
-        .filter((work) => normalizedName(work.character_name) === normalizedName(name))
+        .filter((work) => matchesCharacter(work.character_name))
         .map((work) => ({ project, work })),
     );
     const mediaTitle = isRecord(media)
@@ -91,7 +97,7 @@ export default defineEventHandler(async (event) => {
       if (!isRecord(person)) return [];
       const performerId = readProperty(person, "id");
       const performerName = readProperty(person, "name");
-      return typeof performerId === "number" && readProperty(person, "character") === name
+      return typeof performerId === "number" && matchesCharacter(person.character)
         ? [{ id: performerId, name: typeof performerName === "string" ? performerName : null }]
         : [];
     });
@@ -100,9 +106,9 @@ export default defineEventHandler(async (event) => {
       id: characterId,
       name,
       image:
-        typeof providerCharacter.image === "string" ? providerCharacter.image : character.image,
+        typeof providerCharacter?.image === "string" ? providerCharacter.image : character.image,
       description:
-        typeof providerCharacter.overview === "string" ? providerCharacter.overview : null,
+        typeof providerCharacter?.overview === "string" ? providerCharacter.overview : null,
       externalUrl: `https://thetvdb.com/characters/${characterId}`,
       gameId: null,
       igdbCharacterId: null,
@@ -239,21 +245,22 @@ export default defineEventHandler(async (event) => {
 
     // The credits are DubbingBase data; TMDB only adds the film title and the original performer,
     // so a TMDB outage cannot remove a credit.
-    const [projects, provider] = await Promise.all([
+    const [projects, provider, tvdbCharacter] = await Promise.all([
       getDubbingProjects(movieId, "movie"),
       loadMovieRoleProvider(
         movieId,
         role.tmdb_cast_id,
         tmdbLanguage(parseLocaleQuery(getQuery(event).locale)),
       ),
+      loadTvdbCharacter(role.tvdb_character_id, getHeader(event, "accept-language")),
     ]);
     return {
       source: "movie" as const,
       id: role.id,
       name: role.name,
-      image: null,
-      description: null,
-      externalUrl: null,
+      image: asString(tvdbCharacter?.image) ?? null,
+      description: asString(tvdbCharacter?.overview) ?? null,
+      externalUrl: tvdbCharacterUrl(role.tvdb_character_id),
       gameId: null,
       movieId,
       igdbCharacterId: null,
@@ -317,21 +324,22 @@ export default defineEventHandler(async (event) => {
 
     // The credits are DubbingBase data; TMDB only adds the show title and the original performer,
     // so a TMDB outage cannot remove a credit.
-    const [projects, provider] = await Promise.all([
+    const [projects, provider, tvdbCharacter] = await Promise.all([
       getDubbingProjects(showId, "tv"),
       loadShowRoleProvider(
         showId,
         role.tmdb_credit_id,
         tmdbLanguage(parseLocaleQuery(getQuery(event).locale)),
       ),
+      loadTvdbCharacter(role.tvdb_character_id, getHeader(event, "accept-language")),
     ]);
     return {
       source: "show" as const,
       id: role.id,
       name: role.name,
-      image: null,
-      description: null,
-      externalUrl: null,
+      image: asString(tvdbCharacter?.image) ?? null,
+      description: asString(tvdbCharacter?.overview) ?? null,
+      externalUrl: tvdbCharacterUrl(role.tvdb_character_id),
       gameId: null,
       showId,
       igdbCharacterId: null,

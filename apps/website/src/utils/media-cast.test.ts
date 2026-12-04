@@ -5,7 +5,44 @@ import {
   matchCastWorks,
   originalVersionCast,
   sameMediaId,
+  summarizeCastCompletion,
 } from "./media-cast";
+
+describe("cast completion", () => {
+  const cast = [
+    { id: 1, voiceActor: { id: 1 }, tvdbCharacterId: 11 },
+    { id: 2, voiceActor: { id: 2 }, tvdbCharacterId: null },
+    { id: 3, voiceActor: null, tvdbCharacterId: 13 },
+    { id: 4, voiceActor: null, tvdbCharacterId: null },
+  ];
+
+  it("counts entries with both a voice actor and a saved TVDB link for a dub", () => {
+    expect(summarizeCastCompletion(cast, (actor) => actor.tvdbCharacterId != null, true)).toEqual({
+      complete: 1,
+      total: 4,
+      percent: 25,
+      requiresVoiceActor: true,
+    });
+  });
+
+  it("counts saved links independently of voice actor assignments for original casts", () => {
+    expect(summarizeCastCompletion(cast, (actor) => actor.tvdbCharacterId != null, false)).toEqual({
+      complete: 2,
+      total: 4,
+      percent: 50,
+      requiresVoiceActor: false,
+    });
+  });
+
+  it("hides completion for empty casts and reserves 100% for fully complete casts", () => {
+    expect(summarizeCastCompletion([], () => true, true)).toBeNull();
+    const nearlyComplete = Array.from({ length: 201 }, (_, id) => ({ id }));
+    expect(summarizeCastCompletion(nearlyComplete, (actor) => actor.id !== 0, false)?.percent).toBe(
+      99,
+    );
+    expect(summarizeCastCompletion(nearlyComplete, () => true, false)?.percent).toBe(100);
+  });
+});
 
 describe("matchCastWorks", () => {
   it("keeps every work when multiple voice actors share an actor", () => {

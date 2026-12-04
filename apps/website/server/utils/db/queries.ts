@@ -7,6 +7,7 @@ import {
   eqMediaRef,
   mediaRefFromEmbed,
   type MediaDetailVoiceActor,
+  type MovieDetailResponse,
   type ToyDubbingProject,
 } from "@app/shared-logic";
 
@@ -165,8 +166,8 @@ const MEDIA_DETAIL_PAGE_DUBBING_PROJECTS_SELECT = `id,
     character_name,
     note,
     reviewed_status,
-    movie_character:movie_characters(id, character_id),
-    show_character:show_characters(id, character_id),
+    movie_character:movie_characters(id, character_id, tvdb_character_id),
+    show_character:show_characters(id, character_id, tvdb_character_id),
     voice_actor:voice_actors(id, firstname, lastname, profile_picture)
   ),
   ${PAGE_CREW_SELECT}`;
@@ -244,15 +245,19 @@ export async function getMediaPageDubbingProjectData(contentId: number, contentT
   if (!isMediaKind(contentType)) return { dubbingProjects: [], voiceActors: [] };
   const kind = contentType;
   if (!(await isKnownMedia(kind, contentId))) return { dubbingProjects: [], voiceActors: [] };
-  const { data, error } = await eqMediaRef(
+  const projectsQuery = eqMediaRef(
     supabase
       .from("dubbing_projects")
       .select(`${MEDIA_DETAIL_PAGE_DUBBING_PROJECTS_SELECT}, ${MEDIA_FILTER_EMBED}`),
     kind,
     contentId,
   );
+  const [{ data, error }, tvdbCastRoles] = await Promise.all([
+    projectsQuery,
+    loadMediaPageTvdbCastRoles(kind, contentId),
+  ]);
 
-  if (error) return { dubbingProjects: [], voiceActors: [] };
+  if (error) return { dubbingProjects: [], voiceActors: [], tvdbCastRoles };
 
   const voiceActorsById = new Map<number, MediaDetailVoiceActor>();
   const dubbingProjects = (data || []).map((project) => ({
@@ -284,11 +289,55 @@ export async function getMediaPageDubbingProjectData(contentId: number, contentT
         show_character_id: work.show_character?.id ?? null,
         character_id:
           work.movie_character?.character_id ?? work.show_character?.character_id ?? null,
+        tvdb_character_id:
+          work.movie_character?.tvdb_character_id ?? work.show_character?.tvdb_character_id ?? null,
       };
     }),
   }));
 
-  return { dubbingProjects, voiceActors: [...voiceActorsById.values()] };
+  return { dubbingProjects, voiceActors: [...voiceActorsById.values()], tvdbCastRoles };
+}
+
+async function loadMediaPageTvdbCastRoles(
+  kind: string,
+  contentId: number,
+): Promise<NonNullable<MovieDetailResponse["tvdbCastRoles"]>> {
+  const supabase = useSupabaseAdmin();
+  if (kind === "movie") {
+    const { data } = await eqMediaRef(
+      supabase
+        .from("movie_characters")
+        .select(`id, tmdb_cast_id, tvdb_character_id, ${MEDIA_FILTER_EMBED}`)
+        .not("tvdb_character_id", "is", null),
+      kind,
+      contentId,
+    );
+    return Object.fromEntries(
+      (data ?? []).flatMap(({ id, tmdb_cast_id, tvdb_character_id }) =>
+        tmdb_cast_id != null && tvdb_character_id != null
+          ? [[tmdb_cast_id, { roleId: id, tvdbCharacterId: tvdb_character_id }]]
+          : [],
+      ),
+    );
+  }
+  if (kind === "tv") {
+    const { data } = await eqMediaRef(
+      supabase
+        .from("show_characters")
+        .select(`id, tmdb_credit_id, tvdb_character_id, ${MEDIA_FILTER_EMBED}`)
+        .not("tvdb_character_id", "is", null),
+      kind,
+      contentId,
+    );
+    return Object.fromEntries(
+      (data ?? []).flatMap(({ id, tmdb_credit_id, tvdb_character_id }) =>
+        tmdb_credit_id != null && tvdb_character_id != null
+          ? [[tmdb_credit_id, { roleId: id, tvdbCharacterId: tvdb_character_id }]]
+          : [],
+      ),
+    );
+  }
+  return {};
 }
 
 export async function getMediaPageDubbingProjects(

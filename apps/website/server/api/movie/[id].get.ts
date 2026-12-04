@@ -54,6 +54,9 @@ export async function fetchMovieData(event: H3Event, movieId: number) {
     movie: movieWithImageUrls,
     dubbingProjects,
     collection,
+    ...(Array.isArray(dubbingProjectData) || !("tvdbCastRoles" in dubbingProjectData)
+      ? {}
+      : { tvdbCastRoles: dubbingProjectData.tvdbCastRoles }),
     ...(voiceActors === undefined ? {} : { voiceActors }),
   };
   return baseData;

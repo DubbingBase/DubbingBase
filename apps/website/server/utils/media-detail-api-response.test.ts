@@ -131,6 +131,7 @@ beforeEach(() => {
   apiMocks.getMediaPageDubbingProjectData.mockResolvedValue({
     dubbingProjects: [compactMovieProject],
     voiceActors: compactVoiceActors,
+    tvdbCastRoles: { "provider-credit": { roleId: "role-1", tvdbCharacterId: 12 } },
   });
   apiMocks.getDubbingProjectsForMediaEndpoint.mockImplementation(
     (contentId: number, contentType: string) => apiMocks.getDubbingProjects(contentId, contentType),
@@ -420,7 +421,7 @@ describe("movie and show detail API payload compatibility", () => {
             name: "Aggregate Actor",
             profile_path: "https://example.com/actor.png",
             character: "Character",
-            roles: [{ character: "Character", episode_count: 4 }],
+            roles: [{ character: "Character", episode_count: 4, credit_id: "provider-credit" }],
           },
         ],
       },
@@ -431,6 +432,8 @@ describe("movie and show detail API payload compatibility", () => {
     expect(response.aggregateCredits).not.toHaveProperty("crew");
     expect(response.aggregateCredits).not.toHaveProperty("cast.0.popularity");
     expect(response.aggregateCredits).not.toHaveProperty("cast.0.original_name");
-    expect(response.aggregateCredits).not.toHaveProperty("cast.0.roles.0.credit_id");
+    expect(response).toHaveProperty("tvdbCastRoles", {
+      "provider-credit": { roleId: "role-1", tvdbCharacterId: 12 },
+    });
   });
 });

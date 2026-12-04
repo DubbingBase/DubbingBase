@@ -124,11 +124,28 @@ describe("useCharacterImages", () => {
     expect(api.tvdbIds.value).toEqual({ "movie:671": 9 });
 
     // Paging or filtering inside the production needs no request at all.
-    requests.value = [{ mediaType: "movie", mediaId: 671, names: ["Hermione"] }];
+    requests.value = [{ mediaType: "movie", mediaId: 671, names: ["Hermione Granger (voice)"] }];
     await nextTick();
     await flushPromises();
     expect(rosterQueries).toHaveLength(1);
   });
+
+  it.each(["movie", "tv"] as const)(
+    "prefers saved TVDB IDs for %s portraits",
+    async (mediaType) => {
+      replyRoster({ tvdbId: 9, characters: [RON, HERMIONE] });
+      const request = { ...ron(671), mediaType, tvdbCharacterId: 56 };
+      const absent = { ...request, tvdbCharacterId: 99 };
+      const { api } = setup([request, absent]);
+
+      expect(api.characterIdFor(request)).toBe("56");
+      await flushPromises();
+      expect(api.imageFor(request)?.src).toBe(HERMIONE.image);
+      expect(api.characterIdFor(absent)).toBe("99");
+      expect(api.imageFor(absent)).toBeNull();
+      expect(rosterQueries).toHaveLength(1);
+    },
+  );
 
   it("uses the same cast request for cards that become visible while it is in flight", async () => {
     let resolveCast!: (value: unknown) => void;

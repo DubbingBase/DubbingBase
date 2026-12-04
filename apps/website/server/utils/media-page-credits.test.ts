@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { mediaPageAggregateCredits, mediaPageMovieCredits } from "./media-page-credits";
 
 describe("mediaPageAggregateCredits", () => {
+  it("keeps TMDB credit IDs for the show page", () => {
+    expect(
+      mediaPageAggregateCredits(
+        { cast: [{ id: 1, roles: [{ character: "Lead", credit_id: "role-1" }] }] },
+        true,
+      ),
+    ).toEqual({ cast: [{ id: 1, roles: [{ character: "Lead", credit_id: "role-1" }] }] });
+  });
+
   it("keeps page fields and roles without provider-only names or crew", () => {
     expect(
       mediaPageAggregateCredits({
@@ -45,6 +54,7 @@ describe("mediaPageMovieCredits", () => {
             name: "Second actor",
             profile_path: "/second.jpg",
             character: "Second role",
+            cast_id: 24,
             credit_id: "unused-credit",
             popularity: 12,
           },
@@ -65,6 +75,7 @@ describe("mediaPageMovieCredits", () => {
           name: "Second actor",
           profile_path: "/second.jpg",
           character: "Second role",
+          cast_id: 24,
         },
         {
           id: 1,

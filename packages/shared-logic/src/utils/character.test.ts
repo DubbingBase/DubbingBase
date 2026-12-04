@@ -94,8 +94,67 @@ describe("selectTvdbCharacter", () => {
     });
   });
 
-  it("tries candidate names in order", () => {
+  it("considers every supplied name", () => {
     expect(selectTvdbCharacter(["Unknown", "Harry Potter"], movie671)?.id).toBe("2");
+  });
+
+  it.each([
+    ["Rick O'Connell", 'Richard "Rick" O\'Connell'],
+    ["Rick O'Connell", "Richard ‘Rick’ O’Connell (voice)"],
+    ["Anne-Marie O'Neil", "ANNE‑MARIE O’NEIL (voice) (uncredited)"],
+    ["Spider-Man", "Peter Parker / Spider-Man"],
+  ])("matches %s to %s", (name, tvdbName) => {
+    expect(selectTvdbCharacter([name], [{ id: 5, name: tvdbName }])?.id).toBe("5");
+  });
+
+  it("prefers an exact name to an alias, regardless of the supplied name order", () => {
+    expect(
+      selectTvdbCharacter(
+        ["Rick O'Connell", "Richard O'Connell"],
+        [
+          { id: 1, name: 'Richard "Rick" O\'Connell' },
+          { id: 2, name: "Richard O'Connell" },
+        ],
+      )?.id,
+    ).toBe("2");
+  });
+
+  it("ignores word containment and preserves meaningful qualifiers", () => {
+    expect(selectTvdbCharacter(["Guard"], [{ id: 1, name: "Prison Guard" }])).toBeNull();
+    expect(selectTvdbCharacter(["John Smith"], [{ id: 1, name: "John Smith (young)" }])).toBeNull();
+    expect(
+      selectTvdbCharacter(
+        ["John Smith"],
+        [
+          { id: 1, name: "John Smith" },
+          { id: 2, name: "Young John Smith" },
+        ],
+      )?.id,
+    ).toBe("1");
+  });
+
+  it("leaves tied explicit aliases unresolved", () => {
+    expect(
+      selectTvdbCharacter(
+        ["Robin"],
+        [
+          { id: 1, name: "Dick Grayson / Robin" },
+          { id: 2, name: "Jason Todd / Robin" },
+        ],
+      ),
+    ).toBeNull();
+  });
+
+  it("prefers an exact standalone name to a name in a multi-role credit", () => {
+    expect(
+      selectTvdbCharacter(
+        ["Robin"],
+        [
+          { id: 1, name: "Dick Grayson / Robin" },
+          { id: 2, name: "Robin" },
+        ],
+      )?.id,
+    ).toBe("2");
   });
 
   it("rejects ambiguous, missing and non-http matches", () => {

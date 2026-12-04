@@ -6,7 +6,8 @@ export interface CastActorReference {
   name?: string;
   profile_path?: string | null;
   character?: string | null;
-  roles?: Array<{ character: string; episode_count?: number }>;
+  cast_id?: number;
+  roles?: Array<{ character: string; episode_count?: number; credit_id?: string }>;
 }
 
 export interface CharacterProfilePicture {
@@ -40,14 +41,37 @@ export interface DisplayCastActor {
   name?: string;
   character?: string | null;
   profile_path?: string | null;
-  roles?: Array<{ character: string; episode_count?: number }>;
+  cast_id?: number;
+  roles?: Array<{ character: string; episode_count?: number; credit_id?: string }>;
   voiceActor?: CastWorkReference["voice_actor"];
   characterImage?: string | null;
   workCharacterName?: string | null;
   /** The film or show role of the credit and its DubbingBase character, when the credit is linked. */
   movieCharacterId?: string | null;
   showCharacterId?: string | null;
+  tvdbCharacterId?: number | null;
   characterId?: string | null;
+}
+
+export interface CastCompletion {
+  complete: number;
+  total: number;
+  percent: number;
+  requiresVoiceActor: boolean;
+}
+
+export function summarizeCastCompletion(
+  cast: readonly DisplayCastActor[],
+  hasSavedTvdbLink: (actor: DisplayCastActor) => boolean,
+  requiresVoiceActor: boolean,
+): CastCompletion | null {
+  const total = cast.length;
+  if (total === 0) return null;
+
+  const complete = cast.filter(
+    (actor) => (!requiresVoiceActor || actor.voiceActor != null) && hasSavedTvdbLink(actor),
+  ).length;
+  return { complete, total, percent: Math.floor((complete * 100) / total), requiresVoiceActor };
 }
 
 export type MediaProjectView<Project> =

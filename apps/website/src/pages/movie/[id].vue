@@ -96,6 +96,7 @@
             <DetailsCastHeader
               v-model:search="searchInput"
               :title="$t('details.castAndCrew')"
+              :completion="castCompletion"
               :subtitle="
                 $t('media.rolesCount', {
                   shown: castItems.length,
@@ -388,6 +389,7 @@ import {
   matchCastWorks,
   MEDIA_CAST_PAGE_SIZE,
   originalVersionCast,
+  summarizeCastCompletion,
   type DisplayCastActor,
   type MediaProjectView,
 } from "../../utils/media-cast";
@@ -566,6 +568,7 @@ const formattedCast = computed<DisplayCastActor[]>(() => {
           : null,
         workCharacterName,
         movieCharacterId: work?.movie_character_id ?? null,
+        tvdbCharacterId: work?.tvdb_character_id ?? null,
         characterId: work?.character_id ?? null,
       };
     });
@@ -588,6 +591,7 @@ const formattedCast = computed<DisplayCastActor[]>(() => {
         : null,
       workCharacterName: work.character_name || null,
       movieCharacterId: work.movie_character_id ?? null,
+      tvdbCharacterId: work.tvdb_character_id ?? null,
       characterId: work.character_id ?? null,
     };
   });
@@ -640,11 +644,26 @@ const castItems = computed(() => {
   });
 });
 
-function characterRequest(actor: { character?: string | null; workCharacterName?: string | null }) {
+function savedTvdbRole(actor: Pick<DisplayCastActor, "cast_id">) {
+  return actor.cast_id == null ? undefined : data.value?.tvdbCastRoles?.[actor.cast_id];
+}
+function savedTvdbCharacterId(actor: DisplayCastActor): number | null | undefined {
+  return actor.movieCharacterId ? actor.tvdbCharacterId : savedTvdbRole(actor)?.tvdbCharacterId;
+}
+const castCompletion = computed(() =>
+  summarizeCastCompletion(
+    formattedCast.value,
+    (actor) => savedTvdbCharacterId(actor) != null,
+    activeDubProject.value != null,
+  ),
+);
+
+function characterRequest(actor: DisplayCastActor): CharacterImageRequest {
   return {
-    mediaType: "movie" as const,
+    mediaType: "movie",
     mediaId: String(route.params.id),
     names: [actor.character, actor.workCharacterName],
+    tvdbCharacterId: savedTvdbCharacterId(actor),
   };
 }
 const characterImageRequests = computed(() =>
@@ -654,16 +673,17 @@ const { activeRequests, observe: observeCharacterImages } =
   useCharacterImageViewport(characterImageRequests);
 const { imageFor, characterIdFor, reportImageError, tvdbIds } = useCharacterImages(activeRequests);
 const tvdbId = computed(() => tvdbIds.value[`movie:${route.params.id}`]);
-function characterDetailPath(actor: {
-  characterImageRequest: CharacterImageRequest;
-  characterId?: string | null;
-  movieCharacterId?: string | null;
-}): string | undefined {
-  // A linked role opens the character's page across titles, like a game role. Admins reach the link
-  // panel from a role that is not linked yet; visitors keep the TVDB character page.
+function characterDetailPath(
+  actor: DisplayCastActor & { characterImageRequest: CharacterImageRequest },
+): string | undefined {
+  // Prefer the character across titles, then the registered role or a TVDB cast match.
   if (actor.characterId) return localePath(`/characters/${actor.characterId}`);
   if (actor.movieCharacterId && isAdmin.value) {
     return localePath(`/character/movie/${actor.movieCharacterId}?manage=1`);
+  }
+  if (actor.characterImageRequest.tvdbCharacterId != null) {
+    const roleId = actor.movieCharacterId ?? savedTvdbRole(actor)?.roleId;
+    if (roleId) return localePath(`/character/movie/${roleId}`);
   }
   const characterId = characterIdFor(actor.characterImageRequest);
   return characterId

@@ -439,6 +439,8 @@
     "synopsis": "あらすじ",
     "noSynopsis": "あらすじはありません。",
     "castAndCrew": "キャスト＆スタッフ",
+    "dubCastCompletion": "完了率 {percent}% · {total} 件中 {complete} 件に吹き替え声優と TVDB リンクを登録済み",
+    "castTvdbCoverage": "TVDB リンク登録率 {percent}% · {total} 件中 {complete} 件",
     "tabCast": "キャスト",
     "tabCrew": "スタッフ",
     "tabsLabel": "キャストとスタッフ",

@@ -24,37 +24,44 @@ import {
   getToyPageDubbingProjects,
 } from "./queries";
 
-function createSupabaseMock(rows: unknown[], error: unknown = null) {
-  const result = { data: rows, error };
-  const builder = {
-    select(columns: string) {
-      queryMocks.selectedColumns.push(columns);
-      return builder;
-    },
-    eq(column: string, value: unknown) {
-      queryMocks.eqCalls.push([column, value]);
-      return builder;
-    },
-    in(column: string, values: unknown) {
-      queryMocks.inCalls.push([column, values]);
-      return builder;
-    },
-    then(resolve: (value: typeof result) => unknown, reject: (reason: unknown) => unknown) {
-      return Promise.resolve(result).then(resolve, reject);
-    },
-  };
-
-  return {
-    from: vi.fn(() => builder),
-  };
+function createSupabaseMock(
+  rows: unknown[],
+  error: unknown = null,
+  tableRows: Record<string, unknown[]> = {},
+) {
+  function from(table: string) {
+    const result = { data: tableRows[table] ?? rows, error };
+    const builder = {
+      select(columns: string) {
+        queryMocks.selectedColumns.push(columns);
+        return builder;
+      },
+      eq(column: string, value: unknown) {
+        queryMocks.eqCalls.push([column, value]);
+        return builder;
+      },
+      in(column: string, values: unknown) {
+        queryMocks.inCalls.push([column, values]);
+        return builder;
+      },
+      not() {
+        return builder;
+      },
+      then(resolve: (value: typeof result) => unknown, reject: (reason: unknown) => unknown) {
+        return Promise.resolve(result).then(resolve, reject);
+      },
+    };
+    return builder;
+  }
+  return { from: vi.fn(from) };
 }
 
 const MEDIA_FILTER_SELECT = "media:media_id!inner(id,kind,content_id)";
 
 /** The select joins `media` as an inner join (a left join would silently return every project). */
-function expectInnerMediaJoin() {
-  expect(queryMocks.selectedColumns).toHaveLength(1);
-  expect(queryMocks.selectedColumns[0]).toContain(MEDIA_FILTER_SELECT);
+function expectInnerMediaJoin(queryCount = 1) {
+  expect(queryMocks.selectedColumns).toHaveLength(queryCount);
+  for (const columns of queryMocks.selectedColumns) expect(columns).toContain(MEDIA_FILTER_SELECT);
 }
 
 /** The media filters are applied, in this order, on the embedded `media` columns. */
@@ -119,7 +126,7 @@ describe("dubbing project detail queries", () => {
             character_name: "Second Character",
             performance: "Unused role label",
             note: null,
-            show_character: { id: "role-1", character_id: "global-1" },
+            show_character: { id: "role-1", character_id: "global-1", tvdb_character_id: 15 },
             voice_actor: {
               id: 5,
               firstname: "Voice",
@@ -131,7 +138,11 @@ describe("dubbing project detail queries", () => {
         ],
       },
     ];
-    queryMocks.useSupabaseAdmin.mockReturnValue(createSupabaseMock(rows));
+    queryMocks.useSupabaseAdmin.mockReturnValue(
+      createSupabaseMock(rows, null, {
+        show_characters: [{ id: "role-1", tmdb_credit_id: "tmdb-1", tvdb_character_id: 15 }],
+      }),
+    );
 
     const result = await getMediaPageDubbingProjectData(1, "tv");
 
@@ -170,6 +181,7 @@ describe("dubbing project detail queries", () => {
               movie_character_id: null,
               show_character_id: null,
               character_id: null,
+              tvdb_character_id: null,
             },
             {
               id: 13,
@@ -181,6 +193,7 @@ describe("dubbing project detail queries", () => {
               movie_character_id: null,
               show_character_id: "role-1",
               character_id: "global-1",
+              tvdb_character_id: 15,
             },
           ],
         },
@@ -193,6 +206,7 @@ describe("dubbing project detail queries", () => {
           profile_picture: "https://example.com/voice-actor.png",
         },
       ],
+      tvdbCastRoles: { "tmdb-1": { roleId: "role-1", tvdbCharacterId: 15 } },
     });
     expect(queryMocks.selectedColumns[0]).not.toContain("*");
     expect(queryMocks.selectedColumns[0]).toContain("voice_actor:voice_actors");
@@ -200,8 +214,28 @@ describe("dubbing project detail queries", () => {
     expect(queryMocks.selectedColumns[0]).toContain("studio_data:studios");
     expect(queryMocks.selectedColumns[0]).not.toContain("performance");
     expect(queryMocks.selectedColumns[0]).not.toContain("voice_actor_name");
-    expectInnerMediaJoin();
+    expectInnerMediaJoin(2);
     expectMediaFilter("tv", 1);
+    expect(queryMocks.eqCalls.slice(2)).toEqual([
+      ["media.kind", "tv"],
+      ["media.content_id", 1],
+    ]);
+  });
+
+  it("finds a movie's saved TVDB references even without dubbing projects", async () => {
+    queryMocks.useSupabaseAdmin.mockReturnValue(
+      createSupabaseMock([], null, {
+        movie_characters: [{ id: "role-1", tmdb_cast_id: 24, tvdb_character_id: 15 }],
+      }),
+    );
+
+    expect(await getMediaPageDubbingProjectData(2, "movie")).toEqual({
+      dubbingProjects: [],
+      voiceActors: [],
+      tvdbCastRoles: { 24: { roleId: "role-1", tvdbCharacterId: 15 } },
+    });
+    expectInnerMediaJoin(2);
+    expectMediaFilter("movie", 2);
   });
 
   it("returns project summaries and selected episode works with unique voice actors", async () => {

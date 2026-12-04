@@ -260,17 +260,21 @@ describe("PATCH /shows/{id}/characters/{characterId}", () => {
     });
   });
 
-  it("sets the TVDB character", async () => {
-    routeMocks.rpc.mockResolvedValue({ data: role, error: null });
+  it.each([7777, null])("updates the TVDB character to %s", async (tvdbCharacterId) => {
+    routeMocks.rpc.mockResolvedValue({
+      data: { ...role, tvdb_character_id: tvdbCharacterId },
+      error: null,
+    });
 
     const response = await call("PATCH", `/shows/615/characters/${roleId}`, {
-      references: { tvdb_character_id: 7777 },
+      references: { tvdb_character_id: tvdbCharacterId },
     });
 
     expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ tvdb_character_id: tvdbCharacterId });
     expect(routeMocks.rpc).toHaveBeenCalledWith(
       "api_update_show_character_references",
-      expect.objectContaining({ p_references: { tvdb_character_id: 7777 } }),
+      expect.objectContaining({ p_references: { tvdb_character_id: tvdbCharacterId } }),
     );
   });
 

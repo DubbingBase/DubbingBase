@@ -8,6 +8,16 @@
       <div v-if="subtitle" class="theme-text-muted text-sm mt-1">
         {{ subtitle }}
       </div>
+      <p v-if="completion" class="theme-text text-sm font-medium mt-1">
+        {{
+          $t(
+            completion.requiresVoiceActor
+              ? "details.dubCastCompletion"
+              : "details.castTvdbCoverage",
+            { percent: completion.percent, complete: completion.complete, total: completion.total },
+          )
+        }}
+      </p>
     </div>
     <div v-if="searchable" class="relative w-full sm:w-64">
       <SearchIcon class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 theme-text-muted" />
@@ -24,11 +34,13 @@
 
 <script setup lang="ts">
 import { SearchIcon } from "lucide-vue-next";
+import type { CastCompletion } from "~/utils/media-cast";
 const search = defineModel<string>("search", { default: "" });
 withDefaults(
   defineProps<{
     title: string;
     subtitle?: string;
+    completion?: CastCompletion | null;
     searchable?: boolean;
     placeholder?: string;
   }>(),

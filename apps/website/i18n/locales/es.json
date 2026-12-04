@@ -439,6 +439,8 @@
     "synopsis": "Sinopsis",
     "noSynopsis": "Sin sinopsis disponible.",
     "castAndCrew": "Reparto y equipo",
+    "dubCastCompletion": "{percent} % completado · {complete}/{total} entradas del reparto con actor de doblaje y enlace a TVDB",
+    "castTvdbCoverage": "{percent} % vinculado a TVDB · {complete}/{total} entradas del reparto",
     "tabCast": "Reparto",
     "tabCrew": "Equipo",
     "tabsLabel": "Reparto y equipo",
