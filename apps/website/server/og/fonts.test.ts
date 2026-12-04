@@ -2,7 +2,8 @@
 import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadAdditionalFont, type BundledFont } from "./fonts";
+import { loadAdditionalFont, isCoveredBy, type BundledFont } from "./fonts";
+import { BUNDLED_JAPANESE_CHARACTERS } from "./japanese-charset";
 
 async function fontNames(code: string, segment: string, locale: string): Promise<string[]> {
   const result = await loadAdditionalFont(code, segment, locale);
@@ -96,5 +97,22 @@ describe("bundled font files", () => {
       file.replace(/\.[^.]+$/, ""),
     );
     expect(new Set(stems).size).toBe(stems.length);
+  });
+});
+
+describe("bundled Japanese character set", () => {
+  const bundled: BundledFont = {
+    font: { name: "Noto Sans JP", data: Buffer.from([0]), weight: 700, style: "normal" },
+    characters: new Set(Array.from(BUNDLED_JAPANESE_CHARACTERS)),
+  };
+
+  it.each([
+    ["a real title with a fullwidth hyphen-minus", "THE BATMAN－ザ・バットマン－"],
+    ["fullwidth colon and slash", "スパイダーマン：ノー・ウェイ・ホーム／ライオン・キング"],
+    ["tilde, wave dash and minus sign", "～〜−–—"],
+    ["quotes, ellipsis and stars", "“君の名は。”…★♥"],
+    ["kanji of both JIS levels", "千と千尋の神隠し 鬱 躊躇"],
+  ])("covers %s, so no network font is needed", (_label, text) => {
+    expect(isCoveredBy(bundled, text)).toBe(true);
   });
 });
