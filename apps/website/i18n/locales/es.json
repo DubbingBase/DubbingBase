@@ -768,6 +768,7 @@
       "confirmRevert": "¿Está seguro de que desea revertir esto?"
     },
     "reports": {
+      "allReports": "Todos los reportes",
       "title": "Reportes",
       "description": "Gestionar reportes enviados por usuarios",
       "fetchingReports": "Obteniendo reportes...",
@@ -855,6 +856,7 @@
       "voice": "Voz"
     },
     "users": {
+      "allUsers": "Todos los usuarios",
       "irreversibleAction": "? Esta acción es irreversible.",
       "roleAdmin": "Admin",
       "blocked": "Bloqueado",

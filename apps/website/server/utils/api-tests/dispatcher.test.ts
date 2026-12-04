@@ -6,6 +6,7 @@ vi.mock("../db/client", () => ({
   useSupabaseAdmin: () => ({ rpc: mocks.rpc }),
 }));
 
+import { readProperty } from "@app/shared-logic";
 import { getReadyMediaQueueNames } from "../media-queue-readiness";
 
 let runDispatcher: typeof import("../../tasks/dispatcher").default.run;
@@ -115,6 +116,24 @@ describe("dispatcher", () => {
     await runDispatcher({ context: {} });
 
     expect(mocks.localFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("shares one Discord digest through the Nitro context for every lane in a run", async () => {
+    mocks.rpc
+      .mockResolvedValueOnce({ data: ["wiki_scan", "wiki_extract"], error: null })
+      .mockResolvedValue({ data: [], error: null });
+
+    await runDispatcher({ context: {} });
+
+    const scopes = mocks.localFetch.mock.calls.map(([, options]) =>
+      readProperty(
+        readProperty(readProperty(options, "context"), "_platform"),
+        "discordDigestScope",
+      ),
+    );
+    expect(scopes).toHaveLength(2);
+    expect(scopes[0]).toEqual(expect.any(Object));
+    expect(scopes[1]).toBe(scopes[0]);
   });
 
   it("stops retrying a queue that reports ready but processes nothing", async () => {

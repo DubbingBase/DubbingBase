@@ -21,6 +21,8 @@ declare module "h3" {
     disablePublicPageCache?: boolean;
     /** User-scoped client, cached by `resolveUser`. */
     supabase?: SupabaseClient<Database>;
+    /** Groups notifications from the local queue requests in one dispatcher run. */
+    discordDigestScope?: object;
     /** Provided by the Cloudflare Workers runtime. */
     cloudflare?: {
       env?: Record<string, string | undefined>;

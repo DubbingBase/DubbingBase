@@ -2,7 +2,12 @@ import { requireDubbingLanguage } from "../utils/dubbing-language";
 import { isWikipediaLanguage, readProperty } from "@app/shared-logic";
 import { useSupabaseAdmin } from "../utils/db/client";
 import { requireUser } from "../utils/auth";
-import { sendDiscordAdminNotification } from "../utils/notifications/discord";
+import {
+  escapeDiscordMarkdown,
+  sendDiscordAdminNotification,
+  shortText,
+} from "../utils/notifications/discord";
+import { queueMediaPath } from "../utils/notifications/queue-links";
 import { scheduleBackgroundTask } from "../utils/background";
 
 // Reads an optional season/episode number. Non-numeric values are treated as absent.
@@ -137,40 +142,30 @@ export default defineEventHandler(async (event) => {
         };
       }
       const queue = wikipediaLanguage ? "wiki_check" : "wiki_discovery";
+      const mediaPath = queueMediaPath(mediaType, targetId, numSeason, numEpisode);
       await sendDiscordAdminNotification(
-        "Manual Media Enqueue Failed",
-        `Failed to enqueue **${mediaType}** (ID: ${targetId})${
-          numSeason ? ` Season ${numSeason}` : ""
-        }${numEpisode ? ` Episode ${numEpisode}` : ""} for ${
-          wikipediaLanguage
-            ? `Wikipedia source **${wikipediaLanguage}**`
-            : "all-languages discovery"
-        } on queue **${queue}**.\nError: ${error.message || "Failed to enqueue media"}`,
-        { event, queue, color: 0xed4245 },
+        "Could not queue a manual scan",
+        escapeDiscordMarkdown(shortText(error.message || "Failed to enqueue media", 300)),
+        {
+          event,
+          queue,
+          url: mediaPath ?? "/admin/queue?status=all",
+          subject: `Media #${targetId}`,
+          tag: [
+            mediaType,
+            dubbingLanguage,
+            wikipediaLanguage ? `WP ${wikipediaLanguage}` : "Discovery",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          color: 0xed4245,
+        },
       );
       throw createError({
         statusCode: 400,
         message: error.message || "Failed to enqueue media",
       });
     }
-
-    const langTag = wikipediaLanguage ? ` [${wikipediaLanguage.toUpperCase()}]` : "";
-    await sendDiscordAdminNotification(
-      `Media Enqueued (Manual)${langTag}`,
-      `Enqueued **${mediaType}** (ID: ${targetId})${
-        numSeason ? ` Season ${numSeason}` : ""
-      }${numEpisode ? ` Episode ${numEpisode}` : ""}${
-        wikipediaLanguage
-          ? ` for Wikipedia source **${wikipediaLanguage}**`
-          : " for all-languages discovery"
-      }.`,
-      {
-        queue: wikipediaLanguage ? "wiki_check" : "wiki_discovery",
-        color: 0x5865f2,
-        routine: true,
-        event,
-      },
-    );
 
     // Start draining now instead of waiting for the next minute tick. runTask shares an
     // already-running dispatcher in this isolate, so rapid manual adds do not stack up.

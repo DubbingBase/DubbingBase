@@ -83,7 +83,8 @@ export const route = defineApiRoute({
     if (created && !created.replayed) {
       notifyCreditChange(event, auth.userId, {
         entityId: `${params.type}/${created.content_id}`,
-        detail: `${isAd ? "advertisement" : "toy"} "${body.name}" created`,
+        subject: body.name,
+        detail: isAd ? "Advertisement added" : "Toy added",
         path: sitePath(params.type, created.content_id),
       });
     }

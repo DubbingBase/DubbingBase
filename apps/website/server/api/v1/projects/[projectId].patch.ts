@@ -89,8 +89,10 @@ export const route = defineApiRoute({
     if (result.changed && !result.replayed) {
       notifyCreditChange(event, auth.userId, {
         entityId: `${result.media.kind}/${result.media.content_id}`,
-        detail: `dubbing project #${result.id} updated`,
-        path: sitePath(project.media.type, result.media.content_id),
+        detail: `Dubbing project updated · ${result.language} · ${Object.keys(updates)
+          .map((field) => field.replace(/_/g, " "))
+          .join(", ")}`,
+        path: `${sitePath(project.media.type, result.media.content_id)}?dub=${result.id}`,
       });
     }
     return {

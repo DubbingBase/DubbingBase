@@ -8,7 +8,8 @@ const routeMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../auth", () => ({ resolveUser: routeMocks.resolveUser }));
-vi.mock("../notifications/discord", () => ({
+vi.mock("../notifications/discord", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../notifications/discord")>()),
   sendDiscordAdminNotification: routeMocks.sendDiscordAdminNotification,
 }));
 vi.mock("../db/client", () => ({
@@ -84,7 +85,14 @@ describe("POST /api/submit-user-report", () => {
       details: "Le doublage est attribué au mauvais acteur.",
       status: "pending",
     });
-    expect(routeMocks.sendDiscordAdminNotification).toHaveBeenCalledOnce();
+    expect(routeMocks.sendDiscordAdminNotification).toHaveBeenCalledExactlyOnceWith(
+      "New user report",
+      "Erreur manifeste dans les données",
+      expect.objectContaining({
+        url: "/admin/reports?report=report-1",
+        link: { label: "Reported page", url: "https://dubbingbase.com/movie/42" },
+      }),
+    );
   });
 
   it("rejects a non-object body before any database call", async () => {

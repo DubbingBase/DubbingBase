@@ -12,7 +12,10 @@
           {{ $t("admin.users.description") }}
         </p>
       </div>
-      <div class="w-full sm:w-80 relative">
+      <NuxtLink v-if="linkedUserId" :to="localePath('/admin/users')" class="theme-text underline">
+        {{ $t("admin.users.allUsers") }}
+      </NuxtLink>
+      <div v-else class="w-full sm:w-80 relative">
         <input
           v-model="searchQuery"
           type="text"
@@ -259,6 +262,12 @@ interface User {
   };
 }
 
+const route = useRoute();
+const localePath = useLocalePath();
+const linkedUserId = computed(() =>
+  typeof route.query.user === "string" ? route.query.user : undefined,
+);
+
 const users = ref<User[]>([]);
 const userRole = ref<Record<string, string>>({});
 const searchQuery = ref("");
@@ -293,21 +302,21 @@ const {
 } = await useAsyncData(
   "admin-users",
   async () => {
-    const data = await $fetch<{ users: User[] }>("/api/list_users?projection=admin-list");
+    const data = await $fetch<{ users: User[] }>("/api/list_users", {
+      query: { projection: "admin-list", user: linkedUserId.value },
+    });
     return data?.users || [];
   },
-  { getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp) },
+  { watch: [linkedUserId], getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp) },
 );
 
 watch(
   initialUsers,
   (newUsers) => {
-    if (newUsers) {
-      users.value = newUsers;
-      userRole.value = {};
-      for (const u of newUsers) {
-        userRole.value[u.id] = u.app_metadata?.role || "user";
-      }
+    users.value = newUsers ?? [];
+    userRole.value = {};
+    for (const u of users.value) {
+      userRole.value[u.id] = u.app_metadata?.role || "user";
     }
   },
   { immediate: true },
@@ -321,15 +330,19 @@ watch(
   { immediate: true },
 );
 
-if (fetchError.value) {
-  error.value = fetchError.value.message;
-}
+watch(
+  fetchError,
+  (err) => {
+    error.value = err?.message ?? null;
+  },
+  { immediate: true },
+);
 
 const debouncedSearchQuery = refDebounced(searchQuery, 150);
 const { page: requestedUsersPage, setPage: setUsersPage } = useUrlPagination("usersPage");
 watch(debouncedSearchQuery, () => void setUsersPage(1));
 const filteredUsers = computed(() => {
-  if (!debouncedSearchQuery.value.trim()) return users.value;
+  if (linkedUserId.value || !debouncedSearchQuery.value.trim()) return users.value;
   const q = debouncedSearchQuery.value.toLowerCase().trim();
   return users.value.filter((u) => u.email?.toLowerCase().includes(q));
 });

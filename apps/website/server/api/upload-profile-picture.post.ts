@@ -131,7 +131,7 @@ export default defineEventHandler(async (event) => {
     notifyContributionEdit(event, user, {
       entity: "voice actor",
       entityId: vaId,
-      detail: "profile_picture",
+      detail: "Profile photo uploaded",
       path: `/voice-actor/${vaId}`,
     });
 

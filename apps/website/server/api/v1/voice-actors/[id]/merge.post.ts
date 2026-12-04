@@ -36,7 +36,7 @@ export const route = defineApiRoute({
         entity: "voice actor",
         entityId: receipt.keepId,
         path: `/voice-actor/${receipt.keepId}`,
-        detail: `merged ${receipt.mergedCount} duplicate profile(s)`,
+        detail: `Merged ${receipt.mergedCount} duplicate profiles into this profile`,
       });
     }
     return receipt;

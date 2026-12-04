@@ -244,7 +244,10 @@ export default defineUserHandler(async (event, user) => {
     notifyContributionEdit(event, user, {
       entity: "voice actor",
       entityId: voiceActorId,
-      detail: Object.keys(payload).join(", "),
+      subject: `${data.record.firstname ?? ""} ${data.record.lastname ?? ""}`.trim() || undefined,
+      detail: `Profile updated · ${Object.keys(payload)
+        .map((field) => field.replace(/_/g, " "))
+        .join(", ")}`,
       path: `/voice-actor/${voiceActorId}`,
     });
   }

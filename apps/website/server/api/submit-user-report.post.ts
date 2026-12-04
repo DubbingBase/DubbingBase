@@ -1,6 +1,10 @@
 import { isRecord } from "@app/shared-logic";
 import { resolveUser } from "../utils/auth";
-import { sendDiscordAdminNotification } from "../utils/notifications/discord";
+import {
+  escapeDiscordMarkdown,
+  sendDiscordAdminNotification,
+  shortText,
+} from "../utils/notifications/discord";
 import { useSupabaseAdmin } from "../utils/db/client";
 
 const MAX_TARGET_URL_LENGTH = 2048;
@@ -88,9 +92,14 @@ export default defineEventHandler(async (event) => {
     }
 
     await sendDiscordAdminNotification(
-      "New User Report",
-      `Reason: ${validReason}\nTarget: ${validTargetUrl}`,
-      { url: "/admin/reports" },
+      "New user report",
+      escapeDiscordMarkdown(shortText(validReason, MAX_REASON_LENGTH)),
+      {
+        event,
+        url: `/admin/reports?report=${encodeURIComponent(data.id)}`,
+        link: { label: "Reported page", url: validTargetUrl },
+        color: 0xfee75c,
+      },
     );
 
     return { success: true, data };

@@ -224,7 +224,7 @@ describe("enqueueOnNavigate", () => {
     expect(notify).toHaveBeenCalledTimes(1);
   });
 
-  it("queues a game with its IGDB id and announces it with its cover", async () => {
+  it("queues a game with its IGDB id and links to the game", async () => {
     rpc.mockResolvedValue({ data: 42, error: null });
     await visit({
       mediaType: "video_game",
@@ -246,11 +246,11 @@ describe("enqueueOnNavigate", () => {
       p_poster_path: "/p.jpg",
     });
     expect(notify).toHaveBeenCalledWith(
-      "Media Enqueued (Auto)",
-      expect.stringContaining("video game **Hades II** (IGDB: 119133)"),
+      "Hades II",
+      "Queued for Wikipedia discovery after a page visit.",
       expect.objectContaining({
         url: "/game/119133",
-        imageUrl: "https://images.igdb.com/igdb/image/upload/t_cover_big/co9abc.jpg",
+        routine: true,
       }),
     );
   });

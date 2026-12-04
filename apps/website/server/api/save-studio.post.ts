@@ -157,7 +157,10 @@ export default defineUserHandler(async (event, user) => {
     notifyContributionEdit(event, user, {
       entity: "studio",
       entityId: result.studio_id,
-      detail: Object.keys(updates).join(", "),
+      subject: typeof updates.name === "string" ? updates.name : undefined,
+      detail: `Studio profile saved · ${Object.keys(updates)
+        .map((field) => field.replace(/_/g, " "))
+        .join(", ")}`,
       path: `/studio/${result.studio_id}`,
     });
   }

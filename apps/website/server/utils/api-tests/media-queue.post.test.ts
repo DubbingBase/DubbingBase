@@ -11,7 +11,8 @@ vi.mock("../auth", () => ({ requireUser: routeMocks.requireUser }));
 vi.mock("../db/client", () => ({
   useSupabaseAdmin: () => ({ rpc: routeMocks.rpc }),
 }));
-vi.mock("../notifications/discord", () => ({
+vi.mock("../notifications/discord", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../notifications/discord")>()),
   sendDiscordAdminNotification: routeMocks.sendDiscordAdminNotification,
 }));
 let handler: typeof import("../../api/media-queue.post").default;
@@ -117,9 +118,9 @@ describe("POST /api/media-queue", () => {
     expect(response.status).toBe(400);
     expect(routeMocks.sendDiscordAdminNotification).toHaveBeenCalledTimes(1);
     expect(routeMocks.sendDiscordAdminNotification).toHaveBeenCalledWith(
-      "Manual Media Enqueue Failed",
+      "Could not queue a manual scan",
       expect.stringContaining("database unavailable"),
-      expect.objectContaining({ queue: "wiki_check", color: 0xed4245 }),
+      expect.objectContaining({ queue: "wiki_check", color: 0xed4245, url: "/movie/42" }),
     );
   });
 });
