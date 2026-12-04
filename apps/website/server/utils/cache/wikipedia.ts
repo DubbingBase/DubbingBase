@@ -13,7 +13,7 @@ interface WikidataSitelinksResponse {
 }
 
 interface WikidataSearchResponse {
-  search: Array<{ id: string }>;
+  search: Array<{ id: string; label?: string; description?: string }>;
 }
 
 interface WikipediaPageInfoResponse {
@@ -66,7 +66,15 @@ function parseWikidataSearch(value: unknown): WikidataSearchResponse {
   const root = isJsonObject(value) ? value : {};
   const search = Array.isArray(root.search)
     ? root.search.flatMap((item) =>
-        isJsonObject(item) && typeof item.id === "string" ? [{ id: item.id }] : [],
+        isJsonObject(item) && typeof item.id === "string"
+          ? [
+              {
+                id: item.id,
+                ...(typeof item.label === "string" ? { label: item.label } : {}),
+                ...(typeof item.description === "string" ? { description: item.description } : {}),
+              },
+            ]
+          : [],
       )
     : [];
   return { search };
@@ -167,6 +175,10 @@ const parseDubberPageAsWikitext = (pageId: number, sectionId: string, lang: stri
 
 const searchEntities = (search: string, lang: string) =>
   `https://wikidata.org/w/api.php?action=wbsearchentities&format=json&search=${encodeURIComponent(search)}&language=${lang}`;
+
+/** Items that carry one statement, such as an external id (`haswbstatement:P5794=hades-ii`). */
+const searchByStatement = (property: string, value: string) =>
+  `https://www.wikidata.org/w/api.php?action=query&list=search&format=json&srsearch=${encodeURIComponent(`haswbstatement:${property}=${value}`)}`;
 
 const getAllSitelinks = (entityId: string) =>
   `https://www.wikidata.org/w/api.php?action=wbgetentities&props=sitelinks&format=json&ids=${entityId}`;
@@ -429,6 +441,20 @@ export class WikipediaCache {
     // Search is intentionally uncached; queue lookups are low-reuse.
     const url = searchEntities(search, lang);
     return parseWikidataSearch(await this.fetch(url));
+  }
+
+  /**
+   * The Wikidata item that carries `property=value`, or null when none or several do. An external
+   * id (IGDB, TMDB...) names one item, so unlike a name search it cannot land on a namesake.
+   */
+  async findWikidataIdByStatement(property: string, value: string): Promise<string | null> {
+    const data = await this.fetch(searchByStatement(property, value));
+    const search = isJsonObject(data) && isJsonObject(data.query) ? data.query.search : undefined;
+    if (!Array.isArray(search) || search.length !== 1) return null;
+    const hit: unknown = search[0];
+    return isJsonObject(hit) && typeof hit.title === "string" && /^Q\d+$/.test(hit.title)
+      ? hit.title
+      : null;
   }
 
   async getAllSitelinksEntity(entityId: string): Promise<WikidataSitelinksResponse> {

@@ -1,13 +1,13 @@
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
 BEGIN;
-SELECT plan(10);
+SELECT plan(12);
 
 SELECT ok(
-  NOT has_function_privilege('public', 'public.enqueue_media_fetch_on_navigate(bigint, text, interval)', 'EXECUTE')
-    AND NOT has_function_privilege('anon', 'public.enqueue_media_fetch_on_navigate(bigint, text, interval)', 'EXECUTE')
-    AND NOT has_function_privilege('authenticated', 'public.enqueue_media_fetch_on_navigate(bigint, text, interval)', 'EXECUTE')
-    AND has_function_privilege('service_role', 'public.enqueue_media_fetch_on_navigate(bigint, text, interval)', 'EXECUTE'),
+  NOT has_function_privilege('public', 'public.enqueue_media_fetch_on_navigate(bigint, text, interval, text, text, text)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.enqueue_media_fetch_on_navigate(bigint, text, interval, text, text, text)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.enqueue_media_fetch_on_navigate(bigint, text, interval, text, text, text)', 'EXECUTE')
+    AND has_function_privilege('service_role', 'public.enqueue_media_fetch_on_navigate(bigint, text, interval, text, text, text)', 'EXECUTE'),
   'navigation enqueue is service-role only'
 );
 
@@ -60,10 +60,25 @@ SELECT isnt(
   NULL::bigint,
   'a game scan does not block a movie with the same id'
 );
+SELECT isnt(
+  public.enqueue_media_fetch_on_navigate(
+    990000006, 'video_game', interval '30 days', 'Q115641620', 'Hades II', 'co9abc'
+  ),
+  NULL::bigint,
+  'a game is queued with its resolved Wikidata item'
+);
 SELECT throws_like(
   $$SELECT public.enqueue_media_fetch_on_navigate(1, 'season')$$,
   '%Invalid media type%',
   'seasons and episodes are not accepted'
+);
+
+RESET ROLE;
+SELECT is(
+  (SELECT message->>'wiki_id' || '|' || (message->>'title') || '|' || (message->>'poster_path')
+   FROM pgmq.q_wiki_scan WHERE (message->>'tmdb_id')::bigint = 990000006),
+  'Q115641620|Hades II|co9abc',
+  'the queued message carries the Wikidata item, title and poster'
 );
 
 SELECT * FROM finish();

@@ -1,12 +1,14 @@
 import type { H3Event } from "h3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpc, notify, pending } = vi.hoisted(() => {
+const { rpc, notify, resolveCandidate, pending } = vi.hoisted(() => {
   const pending: Promise<unknown>[] = [];
-  return { rpc: vi.fn(), notify: vi.fn(), pending };
+  return { rpc: vi.fn(), notify: vi.fn(), resolveCandidate: vi.fn(), pending };
 });
 
 vi.mock("./db/client", () => ({ useSupabaseAdmin: () => ({ rpc }) }));
+vi.mock("./index", () => ({ useWikipediaCache: () => ({}) }));
+vi.mock("./navigate-candidate", () => ({ resolveNavigateCandidate: resolveCandidate }));
 vi.mock("./notifications/discord", () => ({ sendDiscordAdminNotification: notify }));
 vi.mock("./background", () => ({
   scheduleBackgroundTask: (_event: unknown, task: () => Promise<void>) => {
@@ -25,6 +27,10 @@ const now = new Date("2026-12-04T12:00:00Z");
 const known = {
   vote_count: 3879,
   adult: false,
+  status: "Released",
+  video: false,
+  runtime: 97,
+  type: "Scripted",
   release_date: "2020-12-23",
   external_ids: { wikidata_id: "Q1" },
 };
@@ -76,6 +82,31 @@ describe("shouldEnqueueOnNavigate", () => {
     expect(shouldEnqueueOnNavigate(show, "movie", false, now)).toBe(false);
   });
 
+  it("skips shorts, extras and movies that are not released", () => {
+    expect(movie({ ...known, runtime: 39 })).toBe(false);
+    expect(movie({ ...known, runtime: 40 })).toBe(true);
+    expect(movie({ ...known, runtime: undefined })).toBe(false);
+    expect(movie({ ...known, video: true })).toBe(false);
+    expect(movie({ ...known, status: "Post Production" })).toBe(false);
+    expect(movie({ ...known, status: undefined })).toBe(false);
+  });
+
+  it("skips news, talk, reality and video shows but not scripted, mini or documentary ones", () => {
+    const show = (type: string | undefined) => ({
+      ...known,
+      release_date: undefined,
+      first_air_date: "2019-06-16",
+      vote_count: 500,
+      type,
+    });
+    for (const type of ["News", "Talk Show", "Reality", "Video", undefined]) {
+      expect(shouldEnqueueOnNavigate(show(type), "tv", false, now)).toBe(false);
+    }
+    for (const type of ["Scripted", "Miniseries", "Documentary"]) {
+      expect(shouldEnqueueOnNavigate(show(type), "tv", false, now)).toBe(true);
+    }
+  });
+
   it("skips titles that already have dubbing data, adult titles and titles without Wikidata", () => {
     expect(movie(known, true)).toBe(false);
     expect(movie({ ...known, adult: true })).toBe(false);
@@ -123,6 +154,11 @@ describe("video games", () => {
     expect(check({ ...game, first_release_date: undefined })).toBe(false);
   });
 
+  it("skips erotic games", () => {
+    expect(check({ ...game, themes: [{ id: 1 }, { id: 42 }] })).toBe(false);
+    expect(check({ ...game, themes: [{ id: 1 }, { id: 17 }] })).toBe(true);
+  });
+
   it("skips a game that already has dubbing data", () => {
     expect(check(game, true)).toBe(false);
   });
@@ -164,6 +200,12 @@ describe("enqueueOnNavigate", () => {
   beforeEach(() => {
     rpc.mockReset();
     notify.mockReset();
+    resolveCandidate.mockReset();
+    resolveCandidate.mockResolvedValue({
+      wikiId: "Q1",
+      title: "The Father",
+      posterPath: "/p.jpg",
+    });
     resetEnqueueOnNavigateMemory();
     delete process.env.DISABLE_SCHEDULED_TASKS;
   });
@@ -175,6 +217,9 @@ describe("enqueueOnNavigate", () => {
       p_media_type: "movie",
       p_tmdb_id: 600354,
       p_cooldown: "30 days",
+      p_wiki_id: "Q1",
+      p_title: "The Father",
+      p_poster_path: "/p.jpg",
     });
     expect(notify).toHaveBeenCalledTimes(1);
   });
@@ -196,6 +241,9 @@ describe("enqueueOnNavigate", () => {
       p_media_type: "video_game",
       p_tmdb_id: 119133,
       p_cooldown: "30 days",
+      p_wiki_id: "Q1",
+      p_title: "The Father",
+      p_poster_path: "/p.jpg",
     });
     expect(notify).toHaveBeenCalledWith(
       "Media Enqueued (Auto)",
@@ -244,13 +292,47 @@ describe("enqueueOnNavigate", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it("tries again on the next visit after an unexpected error", async () => {
+  it("pauses five minutes after an unexpected database error, then tries again", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+    vi.useFakeTimers();
+    try {
+      rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+      await visit();
+      await visit();
+      expect(rpc).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(6 * 60 * 1000);
+      await visit();
+      expect(rpc).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      log.mockRestore();
+    }
+  });
+
+  it("queues nothing, and stops checking, for a title with no Wikidata item or Wikipedia article", async () => {
+    resolveCandidate.mockResolvedValue(null);
     await visit();
     await visit();
-    expect(rpc).toHaveBeenCalledTimes(2);
-    log.mockRestore();
+    expect(resolveCandidate).toHaveBeenCalledTimes(1);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("pauses five minutes after Wikidata fails, then checks again", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.useFakeTimers();
+    try {
+      resolveCandidate.mockRejectedValue(new Error("Wikidata 429"));
+      await visit();
+      await visit();
+      expect(resolveCandidate).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(6 * 60 * 1000);
+      await visit();
+      expect(resolveCandidate).toHaveBeenCalledTimes(2);
+      expect(rpc).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      log.mockRestore();
+    }
   });
 
   it("never queues a title that already has data, or on a deployment without the crons", async () => {
