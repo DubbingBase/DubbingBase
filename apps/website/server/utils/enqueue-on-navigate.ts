@@ -17,21 +17,19 @@ import { scheduledTasksDisabled } from "./scheduled-tasks";
  *   spikes on new releases and has already decayed for old titles ("The Father" scores 8.0 but
  *   has 3,900 votes). It also reads 0 for a film that is not out yet, however hyped. Movies get
  *   many more votes than shows, so each type has its own bar (measured on TMDB in December 2026):
- *   2,000 votes is about the top 2,900 movies, 500 votes about the top 1,200 shows.
- * - Release. A title is released at least `MIN_AGE_DAYS` ago (default 30), because dubbing is
- *   documented after release. There is no upper age: old titles qualify on their votes alone.
+ *   500 votes is about the top 8,300 movies, 100 votes about the top 4,500 shows.
+ * - Release. A title is released at least `MIN_AGE_DAYS` ago, because dubbing is documented after
+ *   release. There is no upper age: old titles qualify on their votes alone.
  * - A cooldown. A title is queued at most once per `NAVIGATE_COOLDOWN` (enforced in the database
  *   from the archive of finished scans), so a title whose scan found nothing is not scanned again
  *   by every later visit.
  * - A short per-process memory, so repeat visits within the hour do not even call the database.
  *
- * Tune without a deploy in the server environment: `ENQUEUE_ON_NAVIGATE_MIN_VOTES_MOVIE`,
- * `ENQUEUE_ON_NAVIGATE_MIN_VOTES_TV` (a number, or `off` to stop queueing that type on navigation)
- * and `ENQUEUE_ON_NAVIGATE_MIN_AGE_DAYS`.
+ * The values are constants: change them here.
  */
-export const DEFAULT_ENQUEUE_MIN_VOTES = { movie: 2000, tv: 500 } as const;
-export const DEFAULT_ENQUEUE_MIN_AGE_DAYS = 30;
-type NavigateMediaType = keyof typeof DEFAULT_ENQUEUE_MIN_VOTES;
+const MIN_VOTES = { movie: 500, tv: 100 } as const;
+const MIN_AGE_DAYS = 7;
+type NavigateMediaType = keyof typeof MIN_VOTES;
 
 /** A scan archived within this window keeps a title from being queued again. */
 const NAVIGATE_COOLDOWN = "30 days";
@@ -63,34 +61,6 @@ function rememberHandled(key: string, now: number): void {
   handledAt.set(key, now);
 }
 
-type Env = Record<string, string | undefined>;
-
-/** A non-negative number from the environment, `null` for `off`, the fallback otherwise. */
-function readThreshold(name: string, fallback: number, env: Env): number | null {
-  const raw = (env[name] ?? env[`NUXT_${name}`])?.trim();
-  if (!raw) return fallback;
-  if (["off", "false", "disabled"].includes(raw.toLowerCase())) return null;
-  const value = Number(raw);
-  return Number.isFinite(value) && value >= 0 ? value : fallback;
-}
-
-/** The minimum TMDB vote count to queue a title of this type, or null when it is off. */
-export function enqueueOnNavigateMinVotes(
-  mediaType: NavigateMediaType,
-  env: Env = process.env,
-): number | null {
-  return readThreshold(
-    `ENQUEUE_ON_NAVIGATE_MIN_VOTES_${mediaType.toUpperCase()}`,
-    DEFAULT_ENQUEUE_MIN_VOTES[mediaType],
-    env,
-  );
-}
-
-/** How many days ago a title must have been released. `off` is read as 0 (just released). */
-export function enqueueOnNavigateMinAgeDays(env: Env = process.env): number {
-  return readThreshold("ENQUEUE_ON_NAVIGATE_MIN_AGE_DAYS", DEFAULT_ENQUEUE_MIN_AGE_DAYS, env) ?? 0;
-}
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -102,16 +72,14 @@ export function shouldEnqueueOnNavigate(
   media: unknown,
   mediaType: NavigateMediaType,
   hasDubbingProjects: boolean,
-  minVotes: number | null,
-  minAgeDays: number,
   now: Date = new Date(),
 ): boolean {
-  if (minVotes === null || hasDubbingProjects) return false;
+  if (hasDubbingProjects) return false;
   if (readProperty(media, "adult") === true) return false;
   if (!readPath(media, "external_ids", "wikidata_id")) return false;
 
   const voteCount = readProperty(media, "vote_count");
-  if (typeof voteCount !== "number" || voteCount < minVotes) return false;
+  if (typeof voteCount !== "number" || voteCount < MIN_VOTES[mediaType]) return false;
 
   const releaseDate = readProperty(
     media,
@@ -119,7 +87,7 @@ export function shouldEnqueueOnNavigate(
   );
   if (typeof releaseDate !== "string") return false;
   const released = Date.parse(releaseDate);
-  return Number.isFinite(released) && now.getTime() - released >= minAgeDays * DAY_MS;
+  return Number.isFinite(released) && now.getTime() - released >= MIN_AGE_DAYS * DAY_MS;
 }
 
 type EnqueueOnNavigateTarget = {
@@ -135,14 +103,7 @@ export function enqueueOnNavigate(event: H3Event, target: EnqueueOnNavigateTarge
   // A deployment that does not own the crons must not add work to the shared queue.
   if (scheduledTasksDisabled()) return;
   const { mediaType, mediaId, media } = target;
-  const qualifies = shouldEnqueueOnNavigate(
-    media,
-    mediaType,
-    target.hasDubbingProjects,
-    enqueueOnNavigateMinVotes(mediaType),
-    enqueueOnNavigateMinAgeDays(),
-  );
-  if (!qualifies) return;
+  if (!shouldEnqueueOnNavigate(media, mediaType, target.hasDubbingProjects)) return;
 
   const memoryKey = `${mediaType}:${mediaId}`;
   if (recentlyHandled(memoryKey, Date.now())) return;

@@ -15,11 +15,7 @@ vi.mock("./background", () => ({
 }));
 
 import {
-  DEFAULT_ENQUEUE_MIN_AGE_DAYS,
-  DEFAULT_ENQUEUE_MIN_VOTES,
   enqueueOnNavigate,
-  enqueueOnNavigateMinAgeDays,
-  enqueueOnNavigateMinVotes,
   resetEnqueueOnNavigateMemory,
   shouldEnqueueOnNavigate,
 } from "./enqueue-on-navigate";
@@ -32,97 +28,58 @@ const known = {
   external_ids: { wikidata_id: "Q1" },
 };
 
-describe("enqueueOnNavigateMinVotes", () => {
-  it("has a separate default for movies and TV shows", () => {
-    expect(enqueueOnNavigateMinVotes("movie", {})).toBe(DEFAULT_ENQUEUE_MIN_VOTES.movie);
-    expect(enqueueOnNavigateMinVotes("tv", {})).toBe(DEFAULT_ENQUEUE_MIN_VOTES.tv);
-  });
-
-  it("falls back to the default for an empty, negative or non-numeric value", () => {
-    for (const value of [" ", "lots", "-3"]) {
-      expect(enqueueOnNavigateMinVotes("tv", { ENQUEUE_ON_NAVIGATE_MIN_VOTES_TV: value })).toBe(
-        DEFAULT_ENQUEUE_MIN_VOTES.tv,
-      );
-    }
-  });
-
-  it("reads a number per type, with either prefix, and 0 lowers the bar to everything", () => {
-    const env = {
-      ENQUEUE_ON_NAVIGATE_MIN_VOTES_MOVIE: "3500",
-      NUXT_ENQUEUE_ON_NAVIGATE_MIN_VOTES_TV: "0",
-    };
-    expect(enqueueOnNavigateMinVotes("movie", env)).toBe(3500);
-    expect(enqueueOnNavigateMinVotes("tv", env)).toBe(0);
-  });
-
-  it("turns one type off without touching the other", () => {
-    const env = { ENQUEUE_ON_NAVIGATE_MIN_VOTES_TV: "OFF" };
-    expect(enqueueOnNavigateMinVotes("tv", env)).toBeNull();
-    expect(enqueueOnNavigateMinVotes("movie", env)).toBe(DEFAULT_ENQUEUE_MIN_VOTES.movie);
-  });
-});
-
-describe("enqueueOnNavigateMinAgeDays", () => {
-  it("defaults, and reads a number of days", () => {
-    expect(enqueueOnNavigateMinAgeDays({})).toBe(DEFAULT_ENQUEUE_MIN_AGE_DAYS);
-    expect(enqueueOnNavigateMinAgeDays({ ENQUEUE_ON_NAVIGATE_MIN_AGE_DAYS: "90" })).toBe(90);
-    expect(enqueueOnNavigateMinAgeDays({ ENQUEUE_ON_NAVIGATE_MIN_AGE_DAYS: "0" })).toBe(0);
-  });
-});
-
 describe("shouldEnqueueOnNavigate", () => {
-  const check = (
-    media: unknown,
-    overrides: { hasProjects?: boolean; minVotes?: number | null } = {},
-  ) =>
-    shouldEnqueueOnNavigate(
-      media,
-      "movie",
-      overrides.hasProjects ?? false,
-      overrides.minVotes === undefined ? 2000 : overrides.minVotes,
-      30,
-      now,
-    );
+  const movie = (media: unknown, hasProjects = false) =>
+    shouldEnqueueOnNavigate(media, "movie", hasProjects, now);
 
   it("queues a well-known title with no dubbing data, however old", () => {
-    expect(check(known)).toBe(true);
-    expect(check({ ...known, vote_count: 2000 })).toBe(true);
+    expect(movie(known)).toBe(true);
     // A classic with low rolling popularity still qualifies: only votes and release count.
-    expect(check({ ...known, release_date: "1943-01-15", popularity: 1 })).toBe(true);
+    expect(movie({ ...known, release_date: "1943-01-15", popularity: 1 })).toBe(true);
   });
 
-  it("skips a title below the vote threshold or without a vote count", () => {
-    expect(check({ ...known, vote_count: 1999 })).toBe(false);
-    expect(check({ ...known, vote_count: undefined })).toBe(false);
+  it("uses a lower vote bar for TV shows than for movies", () => {
+    expect(movie({ ...known, vote_count: 500 })).toBe(true);
+    expect(movie({ ...known, vote_count: 499 })).toBe(false);
+    const show = { ...known, release_date: undefined, first_air_date: "2019-06-16" };
+    expect(shouldEnqueueOnNavigate({ ...show, vote_count: 100 }, "tv", false, now)).toBe(true);
+    expect(shouldEnqueueOnNavigate({ ...show, vote_count: 99 }, "tv", false, now)).toBe(false);
+    // 100 votes is enough for a show but not for a movie.
+    expect(movie({ ...known, vote_count: 100 })).toBe(false);
   });
 
-  it("skips a title that is not out yet or came out too recently", () => {
-    expect(check({ ...known, vote_count: 9000, release_date: "2026-12-16" })).toBe(false);
-    expect(check({ ...known, release_date: "2026-11-20" })).toBe(false);
-    expect(check({ ...known, release_date: "2026-11-04" })).toBe(true);
+  it("skips a title without a vote count", () => {
+    expect(movie({ ...known, vote_count: undefined })).toBe(false);
+  });
+
+  it("skips a title that is not out yet or came out less than a week ago", () => {
+    expect(movie({ ...known, vote_count: 9000, release_date: "2026-12-16" })).toBe(false);
+    expect(movie({ ...known, release_date: "2026-11-30" })).toBe(false);
+    expect(movie({ ...known, release_date: "2026-11-27" })).toBe(true);
   });
 
   it("skips a title with no usable release date", () => {
-    expect(check({ ...known, release_date: "" })).toBe(false);
-    expect(check({ ...known, release_date: undefined })).toBe(false);
-    expect(check({ ...known, release_date: "someday" })).toBe(false);
+    expect(movie({ ...known, release_date: "" })).toBe(false);
+    expect(movie({ ...known, release_date: undefined })).toBe(false);
+    expect(movie({ ...known, release_date: "someday" })).toBe(false);
   });
 
-  it("reads the first air date for a TV show", () => {
-    const show = { ...known, release_date: undefined, first_air_date: "2019-06-16" };
-    expect(shouldEnqueueOnNavigate(show, "tv", false, 500, 30, now)).toBe(true);
-    expect(shouldEnqueueOnNavigate(show, "movie", false, 500, 30, now)).toBe(false);
+  it("reads the first air date for a TV show, not the release date", () => {
+    const show = {
+      ...known,
+      vote_count: 500,
+      release_date: undefined,
+      first_air_date: "2019-06-16",
+    };
+    expect(shouldEnqueueOnNavigate(show, "tv", false, now)).toBe(true);
+    expect(shouldEnqueueOnNavigate(show, "movie", false, now)).toBe(false);
   });
 
   it("skips titles that already have dubbing data, adult titles and titles without Wikidata", () => {
-    expect(check(known, { hasProjects: true })).toBe(false);
-    expect(check({ ...known, adult: true })).toBe(false);
-    expect(check({ ...known, external_ids: {} })).toBe(false);
-    expect(check(null)).toBe(false);
-  });
-
-  it("does nothing when queueing is off", () => {
-    expect(check(known, { minVotes: null })).toBe(false);
+    expect(movie(known, true)).toBe(false);
+    expect(movie({ ...known, adult: true })).toBe(false);
+    expect(movie({ ...known, external_ids: {} })).toBe(false);
+    expect(movie(null)).toBe(false);
   });
 });
 
