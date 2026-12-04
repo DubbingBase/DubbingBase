@@ -768,6 +768,7 @@
       "confirmRevert": "本当にこれを取り消しますか？"
     },
     "reports": {
+      "allReports": "すべての報告",
       "title": "報告",
       "description": "ユーザーから提出された報告を管理",
       "fetchingReports": "報告を取得中...",
@@ -855,6 +856,7 @@
       "voice": "ボイス"
     },
     "users": {
+      "allUsers": "すべてのユーザー",
       "irreversibleAction": "? この操作は元に戻せません。",
       "roleAdmin": "管理者",
       "blocked": "ブロック",

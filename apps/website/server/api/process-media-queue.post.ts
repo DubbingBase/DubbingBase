@@ -34,7 +34,8 @@ import {
 } from "../utils/queue-payload";
 import { wikiCheckDisposition } from "../utils/wiki-check-disposition";
 import type { Database, Json } from "@app/supabase/types";
-import { readProperty } from "@app/shared-logic";
+import { eqMediaRef, MEDIA_FILTER_EMBED, readProperty } from "@app/shared-logic";
+import { queueMediaPath } from "../utils/notifications/queue-links";
 import { resolveInternalSecret } from "../utils/internal-secret";
 
 // Keep provider fan-out small enough to finish inside one cron cycle.
@@ -153,8 +154,9 @@ function parseQueuePayload(value: Json): QueuePayload | null {
   };
 }
 
-// Notifications from one queue batch are grouped into a single Discord message per destination.
+// Dispatcher requests share a digest. A manual run owns its own digest.
 export default defineEventHandler(async (event) => {
+  if (event.context.discordDigestScope) return handleQueueRequest(event);
   beginDiscordDigest(event);
   try {
     return await handleQueueRequest(event);
@@ -179,21 +181,7 @@ async function handleQueueRequest(event: H3Event) {
       (Boolean(apiKeyHeader) && apiKeyHeader === secretKey));
 
   if (!isInternalTrigger) {
-    try {
-      await requireAdmin(event);
-    } catch (authErr) {
-      if (internalSecret || bearerToken || apiKeyHeader) {
-        console.error(
-          `[QUEUE] Internal secret authentication failed. Provided: ${(internalSecret || bearerToken || apiKeyHeader || "").slice(0, 10)}..., Configured: ${Boolean(secretKey)}`,
-        );
-        await sendDiscordAdminNotification(
-          "Queue Authentication Failed",
-          `A request with secret credentials failed authentication in process-media-queue.\n• Provided Key: \`${(internalSecret || bearerToken || apiKeyHeader || "").slice(0, 10)}...\`\n• Expected Key Configured: ${Boolean(secretKey)}`,
-          { event },
-        );
-      }
-      throw authErr;
-    }
+    await requireAdmin(event);
   }
 
   try {
@@ -344,7 +332,8 @@ async function handleQueueRequest(event: H3Event) {
             `TMDB ID: unavailable\nWikipedia language: unknown\nQueue: wiki_scan\nOperation: validate queue payload\nError: ${errorMessage}${archiveError ? `\nArchive error: ${archiveError.message}` : ""}\nAction: ${archiveState}.`,
             {
               event,
-              summary: `Invalid payload: ${errorMessage}`,
+              summary: `Invalid payload for item #${msgId} · ${shortText(archiveState, 90)}`,
+              url: `/admin/queue?queue=${targetQueue}&status=all`,
               fields: errorFields("validate queue payload", errorMessage, [
                 {
                   name: "Archive",
@@ -374,7 +363,36 @@ async function handleQueueRequest(event: H3Event) {
       }
 
       const results: QueueItemResult[] = [];
-      let mediaTitle = payload.title || `Media ${payload.tmdb_id}`;
+      let mediaTitle = payload.title || `Media #${payload.tmdb_id}`;
+      const mediaPath = queueMediaPath(
+        payload.media_type,
+        payload.tmdb_id,
+        payload.season_number,
+        payload.episode_number,
+      );
+      const adminQueuePath = `/admin/queue?queue=${targetQueue}&status=all`;
+      const notificationUrl = mediaPath ?? adminQueuePath;
+      const mediaScope = [
+        { movie: "Film", tv: "Show", season: "Show", episode: "Show", video_game: "Game" }[
+          payload.media_type
+        ],
+        ...(payload.season_number === undefined ? [] : [`S${payload.season_number}`]),
+        ...(payload.episode_number === undefined ? [] : [`E${payload.episode_number}`]),
+      ].join(" ");
+      const wikipediaSource = payload.wikipedia_language || payload.language;
+      const queueStage =
+        targetQueue === "wiki_extract"
+          ? "wiki_extract"
+          : wikipediaSource
+            ? "wiki_scan"
+            : "wiki_discovery";
+      const scanTag = [
+        mediaScope,
+        payload.dubbing_language,
+        wikipediaSource ? `WP ${wikipediaSource}` : "Discovery",
+      ]
+        .filter(Boolean)
+        .join(" · ");
       const deferForRetry = async (
         errorMsg: string,
         delaySeconds = 60,
@@ -396,10 +414,12 @@ async function handleQueueRequest(event: H3Event) {
             {
               event,
               subject: mediaTitle,
-              tag: `${payload.media_type} · ${String(wikipediaLanguage).toUpperCase()}`,
-              summary: `${context?.operation ?? "process Wikipedia scan"} failed: ${errorMsg}`,
+              url: notificationUrl,
+              tag: scanTag,
+              summary: `${context?.operation ?? "Wikipedia request"} failed: ${shortText(errorMsg, 110)} · ${error ? "could not schedule retry" : `retry in ${delaySeconds}s`}`,
+              routine: !error && readCt > 1,
               fields: errorFields(context?.operation ?? "process Wikipedia scan", errorMsg),
-              queue: "wiki_scan",
+              queue: queueStage,
               color: 0xed4245,
             },
           );
@@ -432,10 +452,11 @@ async function handleQueueRequest(event: H3Event) {
             {
               event,
               subject: mediaTitle,
-              tag: `${payload.media_type} · discovery`,
+              url: notificationUrl,
+              tag: scanTag,
               summary: `Discovery failed: ${errMsg}`,
               fields: errorFields("discovery", errMsg),
-              queue: "wiki_scan",
+              queue: queueStage,
             },
           );
           return { ok: true, processed: 1, results, queue: targetQueue };
@@ -496,9 +517,10 @@ async function handleQueueRequest(event: H3Event) {
                   {
                     event,
                     subject: mediaTitle,
-                    tag: `${payload.media_type} · discovery`,
+                    url: notificationUrl,
+                    tag: scanTag,
                     summary: "18+ content excluded",
-                    queue: "wiki_scan",
+                    queue: queueStage,
                     routine: true,
                   },
                 );
@@ -526,9 +548,10 @@ async function handleQueueRequest(event: H3Event) {
               {
                 event,
                 subject: mediaTitle,
-                tag: `${payload.media_type} · discovery`,
+                url: notificationUrl,
+                tag: scanTag,
                 summary: "No Wikidata ID found; discovery archived",
-                queue: "wiki_scan",
+                queue: queueStage,
                 routine: true,
               },
             );
@@ -568,11 +591,12 @@ async function handleQueueRequest(event: H3Event) {
               {
                 event,
                 subject: mediaTitle,
-                tag: `${payload.media_type} · discovery`,
+                url: notificationUrl,
+                tag: scanTag,
                 summary: "No Wikipedia pages found",
-                queue: "wiki_scan",
+                queue: queueStage,
                 routine: true,
-                url: wikidataUrl,
+                link: { label: "Wikidata", url: wikidataUrl },
               },
             );
 
@@ -636,9 +660,10 @@ async function handleQueueRequest(event: H3Event) {
             {
               event,
               subject: mediaTitle,
-              tag: `${payload.media_type} · discovery`,
+              url: notificationUrl,
+              tag: scanTag,
               summary: `${allLanguages.length} language(s) found · ${enqueuedCount} queued · ${alreadyEnqueuedCount} already queued`,
-              queue: "wiki_scan",
+              queue: queueStage,
               routine: true,
             },
           );
@@ -664,10 +689,11 @@ async function handleQueueRequest(event: H3Event) {
             {
               event,
               subject: mediaTitle,
-              tag: `${payload.media_type} · discovery`,
+              url: notificationUrl,
+              tag: scanTag,
               summary: `Discovery failed: ${errMsg}`,
               fields: errorFields("discovery", errMsg),
-              queue: "wiki_scan",
+              queue: queueStage,
             },
           );
         }
@@ -710,10 +736,11 @@ async function handleQueueRequest(event: H3Event) {
             {
               event,
               subject: mediaTitle,
-              tag: payload.media_type,
+              url: notificationUrl,
+              tag: scanTag,
               summary: `Invalid payload: ${errMsg}`,
               fields: errorFields("validate queue payload", errMsg),
-              queue: "wiki_scan",
+              queue: queueStage,
               color: 0xed4245,
             },
           );
@@ -792,9 +819,11 @@ async function handleQueueRequest(event: H3Event) {
               {
                 event,
                 subject: mediaTitle,
-                tag: `${payload.media_type} · ${String(wikipediaLanguage).toUpperCase()}`,
-                summary: "18+ content excluded; archived",
-                queue: "wiki_scan",
+                url: notificationUrl,
+                tag: scanTag,
+                summary: "18+ content excluded",
+                routine: true,
+                queue: queueStage,
                 color: 0xfee75c,
               },
             );
@@ -845,10 +874,11 @@ async function handleQueueRequest(event: H3Event) {
               {
                 event,
                 subject: mediaTitle,
-                tag: `${payload.media_type} · ${String(wikipediaLanguage).toUpperCase()}`,
-                summary: `Could not resolve Wikipedia page: ${errorMsg}`,
+                url: notificationUrl,
+                tag: scanTag,
+                summary: `Wikipedia page unavailable · ${shortText(errorMsg, 100)} · ${archived === true && !archiveError ? "archived" : "archive unconfirmed"}`,
                 fields: errorFields("resolve Wikipedia page and candidate sections", errorMsg),
-                queue: "wiki_scan",
+                queue: queueStage,
                 color: 0xed4245,
               },
             );
@@ -903,10 +933,12 @@ async function handleQueueRequest(event: H3Event) {
               {
                 event,
                 subject: mediaTitle,
-                tag: `${payload.media_type} · ${String(wikipediaLanguage).toUpperCase()}`,
-                summary: "No candidate sections on the page; archived",
-                queue: "wiki_scan",
-                ...(wikiUrl ? { url: wikiUrl } : {}),
+                url: notificationUrl,
+                tag: scanTag,
+                summary: "No candidate sections",
+                routine: true,
+                queue: queueStage,
+                ...(wikiUrl ? { link: { label: "Wikipedia", url: wikiUrl } } : {}),
               },
             );
             return { ok: true, processed: 1, results, queue: targetQueue };
@@ -1066,11 +1098,24 @@ async function handleQueueRequest(event: H3Event) {
             await sendDiscordAdminNotification(titleByReason[disposition.reason], archiveMessage, {
               event,
               subject: mediaTitle,
-              tag: `${payload.media_type} · ${String(wikipediaLanguage).toUpperCase()}`,
-              summary: `${disposition.reason}${disposition.details ? `: ${disposition.details}` : ""}`,
-              queue: "wiki_scan",
+              url: notificationUrl,
+              tag: scanTag,
+              summary: `${
+                {
+                  no_candidate_sections: "No candidate sections",
+                  adult_content_excluded: "18+ content excluded",
+                  no_dubbing_evidence: "No dubbing evidence",
+                  ambiguous_region: "Dubbing region needs review",
+                  unsupported_region: "Unsupported dubbing region",
+                  target_conflict: "Requested and detected regions differ",
+                }[disposition.reason]
+              }${disposition.details ? ` · ${disposition.details}` : ""}`,
+              routine:
+                disposition.reason !== "ambiguous_region" &&
+                disposition.reason !== "target_conflict",
+              queue: queueStage,
               color: 0xfee75c,
-              ...(wikiUrl ? { url: wikiUrl } : {}),
+              ...(wikiUrl ? { link: { label: "Wikipedia", url: wikiUrl } } : {}),
             });
             return { ok: true, processed: 1, results, queue: targetQueue };
           }
@@ -1248,11 +1293,15 @@ async function handleQueueRequest(event: H3Event) {
           await sendDiscordAdminNotification(title, message, {
             event,
             subject: mediaTitle,
-            tag: `${payload.media_type} · ${String(wikipediaLanguage).toUpperCase()}`,
-            summary: `${targetSummary} → ${actionParts.join("; ")}`,
-            queue: "wiki_scan",
-            color: 0x57f287,
-            ...(wikiUrl ? { url: wikiUrl } : {}),
+            url: notificationUrl,
+            tag: scanTag,
+            summary: partial
+              ? `${targetSummary} · ${disposition.skipped.length} unresolved section group(s)`
+              : `${targetSummary} · ${enqueuedCount} queued for extraction`,
+            routine: !partial,
+            queue: queueStage,
+            color: partial ? 0xfee75c : 0x57f287,
+            ...(wikiUrl ? { link: { label: "Wikipedia", url: wikiUrl } } : {}),
           });
 
           return { ok: true, processed: 1, results, queue: targetQueue };
@@ -1273,10 +1322,11 @@ async function handleQueueRequest(event: H3Event) {
               {
                 event,
                 subject: mediaTitle,
-                tag: `${payload.media_type} · ${String(wikipediaLanguage).toUpperCase()}`,
+                url: notificationUrl,
+                tag: scanTag,
                 summary: `Outcome unconfirmed: ${errMsg}`,
                 fields: errorFields("archive terminal outcome", errMsg),
-                queue: "wiki_scan",
+                queue: queueStage,
                 color: 0xfee75c,
               },
             );
@@ -1322,10 +1372,11 @@ async function handleQueueRequest(event: H3Event) {
             {
               event,
               subject: mediaTitle,
-              tag: `${payload.media_type} · ${String(wikipediaLanguage).toUpperCase()}`,
-              summary: `${operation} failed: ${errMsg}`,
+              url: notificationUrl,
+              tag: scanTag,
+              summary: `${operation} failed · ${shortText(errMsg, 110)} · ${archived === true && !archiveError ? "archived" : "archive unconfirmed"}`,
               fields: errorFields(operation, errMsg),
-              queue: "wiki_scan",
+              queue: queueStage,
               color: 0xed4245,
             },
           );
@@ -1356,7 +1407,8 @@ async function handleQueueRequest(event: H3Event) {
             {
               event,
               subject: mediaTitle,
-              tag: `${payload.media_type} · ${String(wikipediaLanguage).toUpperCase()}`,
+              url: notificationUrl,
+              tag: scanTag,
               summary: errMsg,
               fields: errorFields("validate extract payload", errMsg),
               queue: "wiki_extract",
@@ -1366,6 +1418,7 @@ async function handleQueueRequest(event: H3Event) {
           return { ok: true, processed: 1, results, queue: targetQueue };
         }
         const wikipediaLanguage = valid.value.wikipediaLanguage;
+        const source = `https://${wikipediaLanguage}.wikipedia.org/?curid=${valid.value.pageId}`;
         try {
           const pageId = valid.value.pageId;
           const sectionIndexes = valid.value.sectionIndexes;
@@ -1436,24 +1489,37 @@ async function handleQueueRequest(event: H3Event) {
             note: extractResult.note,
           });
 
-          let targetUrl: string | undefined = undefined;
-          if (payload.media_type === "movie") {
-            targetUrl = `/movie/${payload.tmdb_id}`;
-          } else if (payload.media_type === "tv") {
-            if (payload.season_number && payload.episode_number) {
-              targetUrl = `/show/${payload.tmdb_id}/season/${payload.season_number}/episode/${payload.episode_number}`;
-            } else if (payload.season_number) {
-              targetUrl = `/show/${payload.tmdb_id}/season/${payload.season_number}`;
-            } else {
-              targetUrl = `/show/${payload.tmdb_id}`;
-            }
-          } else if (payload.media_type === "video_game") {
-            targetUrl = `/game/${payload.tmdb_id}`;
-          }
-
           // Label with the regional dubbing language (fr-FR vs fr-CA), not the
           // bare Wikipedia language, so same-language regions stay distinguishable.
           const dubbingLanguage = valid.value.dubbingLanguage;
+          const credits = extractResult.creditsAdded ?? 0;
+          const actors = extractResult.changes ?? 0;
+          const mismatches = extractResult.creditsMismatched ?? 0;
+          const changed = credits > 0 || actors > 0 || mismatches > 0;
+          let castUrl = notificationUrl;
+          if (changed && mediaPath) {
+            // Extraction persists film/game projects and show-level projects, even for an
+            // episode source. A failed look-up must not turn a completed import into a retry.
+            const projectKind =
+              payload.media_type === "season" || payload.media_type === "episode"
+                ? "tv"
+                : payload.media_type;
+            const projectPath = queueMediaPath(projectKind, payload.tmdb_id) ?? mediaPath;
+            try {
+              const { data: project, error } = await eqMediaRef(
+                supabaseAdmin.from("dubbing_projects").select(`id, ${MEDIA_FILTER_EMBED}`),
+                projectKind,
+                payload.tmdb_id,
+              )
+                .eq("language", dubbingLanguage)
+                .maybeSingle();
+              if (error)
+                console.warn("[QUEUE] Could not resolve Discord cast link:", error.message);
+              if (project) castUrl = `${projectPath}?dub=${project.id}`;
+            } catch (error) {
+              console.warn("[QUEUE] Could not resolve Discord cast link:", getErrorMessage(error));
+            }
+          }
           await sendDiscordAdminNotification(
             `Queue Item Processed [${dubbingLanguage}]`,
             `Successfully processed **${mediaTitle}**${
@@ -1464,11 +1530,19 @@ async function handleQueueRequest(event: H3Event) {
             {
               event,
               subject: mediaTitle,
-              tag: `${payload.media_type} · ${dubbingLanguage}`,
-              summary: `+${extractResult.creditsAdded ?? 0} roles · +${extractResult.changes ?? 0} actors${extractResult.creditsMismatched ? ` · ${extractResult.creditsMismatched} mismatched` : ""} · ${extractResult.llmModel ?? "unknown model"}`,
+              url: castUrl,
+              tag: `${mediaScope} · ${dubbingLanguage}`,
+              summary:
+                [
+                  ...(credits ? [`${credits} credits added`] : []),
+                  ...(actors ? [`${actors} new voice actors`] : []),
+                  ...(mismatches ? [`${mismatches} mismatches · existing credits kept`] : []),
+                ].join(" · ") || "No credit changes",
+              routine: !changed,
+              color: mismatches ? 0xfee75c : 0x57f287,
               queue: "wiki_extract",
               ...(extractResult.imageUrl ? { imageUrl: extractResult.imageUrl } : {}),
-              ...(targetUrl ? { url: targetUrl } : {}),
+              link: { label: "Wikipedia", url: source },
             },
           );
         } catch (err) {
@@ -1511,15 +1585,20 @@ async function handleQueueRequest(event: H3Event) {
               rate_limited: true,
             });
             // ponytail: notify once when first delayed, not on every cron tick
-            if (readCt === MAX_RETRIES) {
+            if (readCt === MAX_RETRIES || delayError) {
               await sendDiscordAdminNotification(
                 `Queue Extraction Rate-Limited [${wikipediaLanguage.toUpperCase()}]`,
                 `Quota exhausted for **${mediaTitle}** (${payload.media_type} ${payload.tmdb_id} [${wikipediaLanguage.toUpperCase()}]): delayed 1h (readCt ${readCt}).\n\`\`\`\n${errMsg}\n\`\`\``,
                 {
                   event,
                   subject: mediaTitle,
-                  tag: `${payload.media_type} · ${String(wikipediaLanguage).toUpperCase()}`,
-                  summary: "Quota exhausted; retry in 1h",
+                  url: notificationUrl,
+                  tag: scanTag,
+                  summary: delayError
+                    ? "Quota exhausted · could not schedule retry"
+                    : "Quota exhausted · retry in 1h",
+                  routine: !delayError,
+                  link: { label: "Wikipedia", url: source },
                   fields: errorFields("extract credits", errMsg),
                   queue: "wiki_extract",
                   color: 0xed4245,
@@ -1544,8 +1623,10 @@ async function handleQueueRequest(event: H3Event) {
               {
                 event,
                 subject: mediaTitle,
-                tag: `${payload.media_type} · ${String(wikipediaLanguage).toUpperCase()}`,
+                url: notificationUrl,
+                tag: scanTag,
                 summary: `Extraction failed: ${errMsg}`,
+                link: { label: "Wikipedia", url: source },
                 fields: errorFields("extract credits", errMsg),
                 queue: "wiki_extract",
                 color: 0xed4245,
@@ -1609,13 +1690,19 @@ async function handleQueueRequest(event: H3Event) {
       queue: targetQueue,
     };
   } catch (error) {
+    if (readProperty(error, "statusCode") === 400) throw error;
     const errorMsg = getErrorMessage(error);
     console.error("[QUEUE] Uncaught error in process-media-queue:", errorMsg);
 
     await sendDiscordAdminNotification(
       "Queue Processor FAILED",
       `Critical failure in process-media-queue: ${errorMsg}`,
-      { event, summary: errorMsg, fields: errorFields("process queue", errorMsg) },
+      {
+        event,
+        url: "/admin/queue?status=all",
+        summary: errorMsg,
+        fields: errorFields("process queue", errorMsg),
+      },
     );
 
     throw createError({

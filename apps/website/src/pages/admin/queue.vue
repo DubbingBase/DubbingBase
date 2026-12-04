@@ -664,12 +664,29 @@ const error = ref("");
 const isDev = import.meta.env.DEV;
 const pendingCount = ref<number | null>(null);
 
+const route = useRoute();
 const filterQueue = ref("all");
 const filterStatus = ref<"all" | "pending" | "processing" | "completed" | "failed">("all");
 const filterType = ref("all");
 const filterSearch = ref("");
 const debouncedFilterSearch = refDebounced(filterSearch, 150);
 const archiveFilter = ref<"active" | "archived" | "all">("active");
+
+watch(
+  () => [route.query.queue, route.query.status],
+  ([queue, status]) => {
+    filterQueue.value =
+      queue === "wiki_scan" ||
+      queue === "wiki_extract" ||
+      queue === "wiki_check" ||
+      queue === "wiki_discovery"
+        ? queue
+        : "all";
+    filterStatus.value = "all";
+    archiveFilter.value = status === "all" || status === "archived" ? status : "active";
+  },
+  { immediate: true },
+);
 
 const activeCount = ref(0);
 const archivedCount = ref(0);

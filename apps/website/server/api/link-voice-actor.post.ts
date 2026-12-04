@@ -6,6 +6,7 @@ import { useSupabaseAdmin } from "../utils/db/client";
 import { invalidateKnownContentIds } from "../utils/db/known-content-ids";
 import { notifyContributionEdit } from "../utils/notifications/contribution";
 import { useIgdbClient, useOpenLibraryClient, usePodcastClient, useTmdbClient } from "../utils";
+import { segmentOf, sitePath } from "../utils/api-v1/media";
 import { requireDubbingLanguage } from "../utils/dubbing-language";
 import {
   DUBBING_PROJECT_MEDIA_TYPES,
@@ -460,11 +461,16 @@ export default defineUserHandler(async (event, user) => {
   }
 
   if (!mutation.replayed) {
+    const segment = segmentOf(body.media_type);
+    const mediaPath = segment
+      ? `${sitePath(segment, body.media_id)}?dub=${work.dubbing_project_id}`
+      : undefined;
     notifyContributionEdit(event, user, {
       entity: "voice actor",
       entityId: body.voice_actor_id,
-      detail: `cast credit #${work.id} (${work.reviewed_status})`,
-      path: `/voice-actor/${body.voice_actor_id}`,
+      subject: `${voiceActor.firstname} ${voiceActor.lastname}`.trim(),
+      detail: `Cast credit added · ${body.character_name} · ${dubbingLanguage} · ${work.reviewed_status?.replace(/_/g, " ") ?? "review pending"}`,
+      path: mediaPath ?? `/voice-actor/${body.voice_actor_id}`,
     });
   }
 

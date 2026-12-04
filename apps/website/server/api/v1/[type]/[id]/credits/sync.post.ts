@@ -24,7 +24,7 @@ import {
   type CastPlacement,
 } from "../../../../../utils/cast-order";
 import { useSupabaseAdmin } from "../../../../../utils/db/client";
-import { shortText } from "../../../../../utils/notifications/discord";
+import { escapeDiscordMarkdown, shortText } from "../../../../../utils/notifications/discord";
 
 const MAX_ITEMS = 50;
 
@@ -576,32 +576,52 @@ export const route = defineApiRoute({
         would_create: null,
       };
     });
-    const created = written.filter((credit) => credit.created).length;
-    if (created > 0) {
+    const changed = results.flatMap((result, index) => {
+      const item = body.credits[index];
+      const actor = actors[index];
+      if (!item || !actor || result.action === "unchanged") return [];
+      return [{ item, actor, action: result.action }];
+    });
+    if (changed.length > 0) {
+      const added = changed.filter((credit) => credit.action === "create").length;
+      const updated = changed.length - added;
+      const mediaPath = sitePath(key.segment, key.contentId);
+      const projectIds = new Set(
+        written.flatMap((credit) => {
+          const id = credit.after?.dubbing_project_id;
+          return typeof id === "number" ? [id] : [];
+        }),
+      );
+      const [projectId] = projectIds;
+      const languages = new Set(changed.map(({ item }) => item.language));
+      const fields = [...languages].map((language) => {
+        const credits = changed.filter(({ item }) => item.language === language);
+        const lines = credits
+          .slice(0, 5)
+          .map(({ item, actor, action }) =>
+            escapeDiscordMarkdown(
+              shortText(
+                `${actor.firstname} ${actor.lastname} → ${item.character_name}${action === "update" ? " (updated)" : ""}`,
+                95,
+              ),
+            ),
+          );
+        if (credits.length > lines.length)
+          lines.push(`… and ${credits.length - lines.length} more`);
+        return { name: language, value: lines.join("\n") };
+      });
       notifyCreditChange(event, auth.userId, {
         entityId: `${key.contentType}/${key.contentId}`,
-        detail: `${created} cast credit${created === 1 ? "" : "s"} added`,
-        path: sitePath(key.segment, key.contentId),
-        subject: `${key.contentType} #${key.contentId}`,
-        tag: "API · credits added",
-        // One line per new credit: who voices whom, so the admin can judge it without opening the page.
-        fields: written
-          .flatMap((credit, position) => {
-            const entry = toSend[position];
-            const item = entry ? body.credits[entry.index] : undefined;
-            const actor = entry ? actors[entry.index] : undefined;
-            if (!credit.created || !item || !actor) return [];
-            return [
-              {
-                name: shortText(`${actor.firstname} ${actor.lastname}`.trim(), 80),
-                value: shortText(
-                  `${item.character_name} · ${item.language}${item.performance ? ` · ${item.performance}` : ""}`,
-                  200,
-                ),
-              },
-            ];
-          })
-          .slice(0, 10),
+        detail: [
+          ...(added ? [`${added} cast credits added`] : []),
+          ...(updated ? [`${updated} cast credits updated`] : []),
+        ].join(" · "),
+        path:
+          languages.size === 1 && projectIds.size === 1
+            ? `${mediaPath}?dub=${projectId}`
+            : mediaPath,
+        subject: `${key.segment} #${key.contentId}`,
+        fields,
       });
     }
     const writtenOrder = written.find((credit) => credit.cast_order)?.cast_order;

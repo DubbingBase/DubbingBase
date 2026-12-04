@@ -767,6 +767,7 @@
       "confirmRevert": "Êtes-vous sûr de vouloir annuler ceci ?"
     },
     "reports": {
+      "allReports": "Tous les signalements",
       "title": "Signalements",
       "description": "Gérer les signalements des utilisateurs",
       "fetchingReports": "Récupération des signalements...",
@@ -854,6 +855,7 @@
       "voice": "Voix"
     },
     "users": {
+      "allUsers": "Tous les utilisateurs",
       "irreversibleAction": "? Cette action est irréversible.",
       "roleAdmin": "Admin",
       "blocked": "Bloqué",

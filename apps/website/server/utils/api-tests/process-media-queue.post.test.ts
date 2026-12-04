@@ -65,7 +65,16 @@ vi.mock("../retryable-request", () => ({
   isRetryableMediaRequestError: vi.fn(() => false),
 }));
 vi.mock("../db/client", () => ({
-  useSupabaseAdmin: () => ({ rpc: routeMocks.rpc }),
+  useSupabaseAdmin: () => ({
+    rpc: routeMocks.rpc,
+    from: () => {
+      const query = {
+        eq: () => query,
+        maybeSingle: async () => ({ data: { id: 900 }, error: null }),
+      };
+      return { select: () => query };
+    },
+  }),
 }));
 vi.mock("../auth", () => ({ requireAdmin: vi.fn() }));
 vi.mock("..", () => ({
@@ -529,7 +538,34 @@ describe("POST /api/process-media-queue requester propagation", () => {
     expect(routeMocks.sendDiscordAdminNotification).toHaveBeenCalledWith(
       "Queue Item Processed [en-US]",
       expect.stringContaining("Existing overlaps: **2**; mismatched: **1** (existing values kept)"),
-      expect.objectContaining({ queue: "wiki_extract" }),
+      expect.objectContaining({
+        queue: "wiki_extract",
+        color: 0xfee75c,
+        routine: false,
+        url: "/movie/42?dub=900",
+        link: { label: "Wikipedia", url: "https://en.wikipedia.org/?curid=55" },
+      }),
+    );
+  });
+
+  it("keeps unchanged extractions quiet and links season zero and episode zero", async () => {
+    routeMocks.extractMediaDubbingCredits.mockResolvedValue({
+      ok: true,
+      changes: 0,
+      creditsAdded: 0,
+      creditsOverlapped: 3,
+      creditsMismatched: 0,
+    });
+    await processQueue("extract", { media_type: "episode", season_number: 0, episode_number: 0 });
+
+    expect(routeMocks.sendDiscordAdminNotification).toHaveBeenCalledExactlyOnceWith(
+      "Queue Item Processed [en-US]",
+      expect.any(String),
+      expect.objectContaining({
+        routine: true,
+        url: "/show/42/season/0/episode/0",
+        tag: "Show S0 E0 · en-US",
+      }),
     );
   });
 

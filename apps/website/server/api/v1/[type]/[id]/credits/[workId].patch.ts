@@ -127,10 +127,15 @@ export const route = defineApiRoute({
       ],
       () => "The credit",
     );
+    const mediaPath = sitePath(key.segment, key.contentId);
+    const projectId = written?.after?.dubbing_project_id;
     notifyCreditChange(event, auth.userId, {
       entityId: `${key.contentType}/${key.contentId}`,
-      detail: `credit #${params.workId} ${Object.keys(body).join(", ")} changed`,
-      path: sitePath(key.segment, key.contentId),
+      subject: row.character_name ?? `Credit #${params.workId}`,
+      detail: `Credit updated · ${Object.keys(body)
+        .map((field) => field.replace(/_/g, " "))
+        .join(", ")}`,
+      path: typeof projectId === "number" ? `${mediaPath}?dub=${projectId}` : mediaPath,
     });
     // Answer from the row the transaction wrote, not a second read another request may have changed.
     const after = v.parse(

@@ -52,7 +52,7 @@ export default defineUserHandler(async (event, user) => {
   notifyContributionEdit(event, user, {
     entity: "voice actor",
     entityId: voiceActorId,
-    detail: "picture_credit",
+    detail: "Photo attribution updated",
     path: `/voice-actor/${voiceActorId}`,
   });
   return { ok: true, credit: credit.credit };

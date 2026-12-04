@@ -1,3 +1,4 @@
+import { beginDiscordDigest, flushDiscordDigest } from "../utils/notifications/discord";
 import { useSupabaseAdmin } from "../utils/db/client";
 import { drainMediaQueues, type QueueLaneResult } from "../utils/media-queue-drain";
 import { internalRequestHeaders, resolveInternalSecret } from "../utils/internal-secret";
@@ -29,6 +30,7 @@ export default defineTask({
       resolveInternalSecret(config.supabaseSecretKey, readProperty(cf, "env")),
     );
     const startedAt = performance.now();
+    const discordDigestScope = {};
 
     const getReady = async (): Promise<{ queues: MediaQueueName[]; failed: boolean }> => {
       try {
@@ -53,7 +55,11 @@ export default defineTask({
           method: "POST",
           headers,
           body: { queue: queueName },
-          context: event?.context,
+          context: {
+            ...event?.context,
+            // Nitro copies localFetch's platform context onto the H3 event.
+            _platform: { ...event?.context, discordDigestScope },
+          },
         });
         const durationMs = Math.round(performance.now() - laneStartedAt);
         if (!res.ok) {
@@ -75,22 +81,27 @@ export default defineTask({
       }
     };
 
-    const summary = await drainMediaQueues({
-      getReady,
-      runLane,
-      now: () => performance.now(),
-      budgetMs: DRAIN_BUDGET_MS,
-      pollMs: READINESS_POLL_MS,
-    });
+    beginDiscordDigest(discordDigestScope);
+    try {
+      const summary = await drainMediaQueues({
+        getReady,
+        runLane,
+        now: () => performance.now(),
+        budgetMs: DRAIN_BUDGET_MS,
+        pollMs: READINESS_POLL_MS,
+      });
 
-    const durationMs = Math.round(performance.now() - startedAt);
-    const message = `lanes=${summary.lanesStarted} processed=${summary.processed} readiness_checks=${summary.readinessChecks} duration_ms=${durationMs}`;
-    if (summary.lanesStarted === 0) {
-      console.debug(`[Dispatcher] Empty queue tick ${message}.`);
-    } else {
-      console.info(`[Dispatcher] Queue tick ${message}.`);
+      const durationMs = Math.round(performance.now() - startedAt);
+      const message = `lanes=${summary.lanesStarted} processed=${summary.processed} readiness_checks=${summary.readinessChecks} duration_ms=${durationMs}`;
+      if (summary.lanesStarted === 0) {
+        console.debug(`[Dispatcher] Empty queue tick ${message}.`);
+      } else {
+        console.info(`[Dispatcher] Queue tick ${message}.`);
+      }
+
+      return { result: "success", ...summary };
+    } finally {
+      await flushDiscordDigest(discordDigestScope);
     }
-
-    return { result: "success", ...summary };
   },
 });

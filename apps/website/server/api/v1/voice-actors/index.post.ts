@@ -101,8 +101,9 @@ export const route = defineApiRoute({
       notifyCreditChange(event, auth.userId, {
         entity: "voice actor",
         entityId: result.voice_actor_id,
-        detail: `voice actor "${body.firstname} ${body.lastname}" created`,
-        path: `/actor/${result.voice_actor_id}`,
+        subject: `${body.firstname} ${body.lastname}`,
+        detail: "Voice actor profile created",
+        path: `/voice-actor/${result.voice_actor_id}`,
       });
     }
     return {

@@ -6,7 +6,7 @@ import { Socket } from "node:net";
 import { readProperty } from "@app/shared-logic";
 import {
   beginDiscordDigest,
-  buildDigestMessages,
+  buildDigestEmbed,
   embedChars,
   errorFields,
   buildDiscordEmbed,
@@ -15,6 +15,8 @@ import {
   normalizeDiscordUrl,
   sendDiscordAdminNotification,
 } from "./discord";
+
+import { notifyContributionEdit } from "./contribution";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -42,6 +44,10 @@ describe("Discord admin notifications", () => {
   it("normalizes internal URLs once and preserves external URLs", () => {
     expect(normalizeDiscordUrl("/movie/42")).toBe("https://dubbingbase.com/fr/movie/42");
     expect(normalizeDiscordUrl("/fr/show/42")).toBe("https://dubbingbase.com/fr/show/42");
+    expect(normalizeDiscordUrl("/es/show/42?dub=9")).toBe(
+      "https://dubbingbase.com/es/show/42?dub=9",
+    );
+    expect(normalizeDiscordUrl("/en/show/42?dub=9")).toBe("https://dubbingbase.com/show/42?dub=9");
     expect(normalizeDiscordUrl("https://en.wikipedia.org/wiki/Example")).toBe(
       "https://en.wikipedia.org/wiki/Example",
     );
@@ -71,7 +77,7 @@ describe("Discord admin notifications", () => {
     ["/poster.jpg", "https://image.tmdb.org/t/p/w500/poster.jpg"],
     ["igdb:co42", "https://images.igdb.com/igdb/image/upload/t_cover_big/co42.jpg"],
   ])("resolves %s for external embeds", (imageUrl, url) => {
-    expect(buildDiscordEmbed("Event", "Details", { imageUrl }).image).toEqual({ url });
+    expect(buildDiscordEmbed("Event", "Details", { imageUrl }).thumbnail).toEqual({ url });
   });
 
   it("sends wiki_check outcomes to only the first valid configured webhook", async () => {
@@ -83,7 +89,7 @@ describe("Discord admin notifications", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await sendDiscordAdminNotification("Outcome", "Details", {
-      queue: "wiki_check",
+      queue: "wiki_scan",
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -210,66 +216,127 @@ describe("Discord digest grouping", () => {
     const body: unknown = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
     const embeds = readProperty(body, "embeds");
     if (!Array.isArray(embeds)) throw new Error("expected an embeds array");
-    expect(readProperty(embeds[0], "title")).toBe("2 events — 1 error, 1 success");
+    expect(readProperty(embeds[0], "title")).toBe("Media queue · 2 outcomes");
     expect(readProperty(embeds[0], "color")).toBe(0xed4245);
-    // Only the problem gets a detail embed.
-    expect(embeds).toHaveLength(2);
+    expect(embeds).toHaveLength(1);
+    expect(readProperty(readProperty(body, "allowed_mentions"), "parse")).toEqual([]);
   });
 
   it("sends a lone buffered notification in the regular single-embed format", () => {
-    const [[embed, ...rest] = []] = buildDigestMessages([
+    const embed = buildDigestEmbed([
       { title: "Queue event", message: "Details", options: { queue: "wiki_check" } },
     ]);
-    expect(rest).toHaveLength(0);
     expect(embed?.title).toBe("Queue event");
   });
 
   it("collapses identical notifications into one counted row", () => {
     const entry = { title: "Wikipedia Queue Error", message: "Same", options: { color: 0xed4245 } };
-    const [[summary] = []] = buildDigestMessages([entry, entry, entry]);
+    const summary = buildDigestEmbed([entry, entry, entry]);
     expect(String(summary?.description)).toContain("×3");
     // One row = a subject line plus its "↳" outcome line.
     expect(String(summary?.description).split("\n")).toHaveLength(2);
   });
 
-  it("splits overflow into follow-up messages that each respect Discord limits", () => {
-    const entries = Array.from({ length: 40 }, (_, i) => ({
-      title: `Error ${i}`,
-      message: `${"x".repeat(900)} ${i}`,
-      options: { color: 0xed4245 },
-    }));
-    const messages = buildDigestMessages(entries);
-    expect(messages.length).toBeGreaterThan(1);
-    expect(messages.length).toBeLessThanOrEqual(4);
-    for (const embeds of messages) {
-      expect(embeds.length).toBeLessThanOrEqual(10);
-      expect(embeds.reduce((sum, e) => sum + embedChars(e), 0)).toBeLessThanOrEqual(6000);
-      expect(String(embeds[0]?.description).length).toBeLessThanOrEqual(4096);
-    }
-    expect(String(messages[0]?.[0]?.title)).toContain("(1/");
-  });
-
-  it("fills a message close to the character limit before splitting", () => {
-    const entries = Array.from({ length: 12 }, (_, i) => ({
-      title: `Error ${i}`,
-      message: "y".repeat(1000) + i,
-      options: { color: 0xed4245 },
-    }));
-    const [first] = buildDigestMessages(entries);
-    const used = (first ?? []).reduce((sum, e) => sum + embedChars(e), 0);
-    expect(used).toBeGreaterThan(5000);
-    expect(used).toBeLessThanOrEqual(6000);
-  });
-
-  it("never drops events silently when the message cap is hit", () => {
+  it("keeps a busy run to one valid Discord message with an overflow count", () => {
     const entries = Array.from({ length: 200 }, (_, i) => ({
       title: `Error ${i}`,
-      message: "z".repeat(1400) + i,
+      message: `Problem ${i} ${"x".repeat(900)}`,
       options: { color: 0xed4245 },
     }));
-    const messages = buildDigestMessages(entries);
-    expect(messages).toHaveLength(4);
-    expect(String(messages[3]?.[0]?.description)).toMatch(/and \d+ more event\(s\)/);
+    const embed = buildDigestEmbed(entries);
+    expect(String(embed?.description).length).toBeLessThanOrEqual(4096);
+    expect(embed && embedChars(embed)).toBeLessThanOrEqual(6000);
+    expect(String(embed?.description)).toMatch(/\d+ more outcomes in the admin queue/);
+    expect(embed?.url).toBe("https://dubbingbase.com/fr/admin/queue?status=all");
+  });
+
+  it("groups shared destinations across separate dispatcher requests and skips routine work", async () => {
+    const shared = "https://discord.example/shared";
+    const general = "https://discord.example/general";
+    vi.stubEnv("NUXT_DISCORD_WEBHOOK_DISCOVERY_URL", `${shared},${general}`);
+    vi.stubEnv("NUXT_DISCORD_WEBHOOK_CHECK_URL", shared);
+    vi.stubEnv("NUXT_DISCORD_WEBHOOK_EXTRACT_URL", shared);
+    vi.stubEnv("DISCORD_NOTIFY_ROUTINE", "false");
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const scope = {};
+    const eventA = fakeEvent();
+    const eventB = fakeEvent();
+    eventA.context.discordDigestScope = scope;
+    eventB.context.discordDigestScope = scope;
+    beginDiscordDigest(scope);
+
+    await sendDiscordAdminNotification("Archived", "No dubbing evidence", {
+      event: eventA,
+      queue: "wiki_scan",
+      routine: true,
+    });
+    await sendDiscordAdminNotification("Discovery failed", "Discovery failed to fetch Wikidata", {
+      event: eventA,
+      queue: "wiki_discovery",
+      subject: "Alien",
+      url: "/movie/348",
+    });
+    await sendDiscordAdminNotification("Imported", "Credits added", {
+      event: eventB,
+      queue: "wiki_extract",
+      subject: "Alien",
+      url: "/movie/348?dub=41",
+      tag: "fr-CA",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await flushDiscordDigest(scope);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const sharedPayload = String(fetchMock.mock.calls.find(([url]) => url === shared)?.[1]?.body);
+    expect(sharedPayload).toContain("Credits added");
+    expect(sharedPayload).toContain("Discovery failed to fetch Wikidata");
+    expect(sharedPayload).not.toContain("No dubbing evidence");
+    expect(sharedPayload.match(/\[Alien\]/g)).toHaveLength(1);
+    expect(sharedPayload).toContain("[Cast](https://dubbingbase.com/fr/movie/348?dub=41)");
+  });
+
+  it("links a community edit to both the edited page and the contributor's admin record", async () => {
+    vi.stubEnv("DISCORD_WEBHOOK_URL", "https://discord.example/general");
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const event = fakeEvent();
+    const tasks: Promise<unknown>[] = [];
+    event.context.cloudflare = {
+      ctx: {
+        waitUntil: (task) => {
+          tasks.push(task);
+        },
+      },
+    };
+    const id = "8947df06-8d81-47a2-8591-0e484fd6ede9";
+
+    notifyContributionEdit(
+      event,
+      { id, app_metadata: {} },
+      {
+        entity: "voice actor",
+        entityId: 42,
+        detail: "Profile updated",
+        path: "/voice-actor/42",
+      },
+    );
+    await Promise.all(tasks);
+
+    const body: unknown = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    const embeds = readProperty(body, "embeds");
+    expect(embeds).toMatchObject([
+      {
+        url: "https://dubbingbase.com/fr/voice-actor/42",
+        fields: [
+          {
+            name: "Community contributor",
+            value: `[${id}](https://dubbingbase.com/fr/admin/users?user=${id})`,
+          },
+        ],
+      },
+    ]);
   });
 
   it("sends immediately when no digest is open for the event", async () => {
@@ -287,8 +354,8 @@ describe("Discord digest grouping", () => {
     expect(condenseMessage("a".repeat(50), 10)).toHaveLength(10);
   });
 
-  it("renders a scannable row per event and labelled fields for failures", () => {
-    const [[summary, detail] = []] = buildDigestMessages([
+  it("groups readable rows by media and puts failures first", () => {
+    const summary = buildDigestEmbed([
       {
         title: "Wikipedia Queue Error",
         message: "Media: **Alien** (movie, TMDB 348)\nQueue: wiki_scan\nError: 503",
@@ -308,18 +375,13 @@ describe("Discord digest grouping", () => {
       },
     ]);
     expect(String(summary?.description)).toBe(
-      "❌ [Alien](https://fr.wikipedia.org/wiki/Alien) · movie · FR\n  ↳ resolve page failed: 503\n" +
-        "✅ **Dune** · movie · EN\n  ↳ +42 roles · +9 actors",
+      "[Alien](https://fr.wikipedia.org/wiki/Alien)\n❌ movie · FR · resolve page failed: 503\n\n" +
+        "**Dune**\n✅ movie · EN · +42 roles · +9 actors",
     );
-    expect(detail?.fields).toEqual([
-      { name: "Step", value: "resolve page", inline: true },
-      { name: "Error", value: "```503```" },
-    ]);
-    expect(detail?.description).toBeUndefined();
   });
 
   it("does not repeat the raw text for a warning that already has a summary", () => {
-    const [embeds = []] = buildDigestMessages([
+    const embed = buildDigestEmbed([
       {
         title: "Archived",
         message: "x".repeat(600),
@@ -327,11 +389,11 @@ describe("Discord digest grouping", () => {
       },
       { title: "Other", message: "ok", options: { subject: "Dune", summary: "fine" } },
     ]);
-    expect(embeds).toHaveLength(1);
+    expect(String(embed?.description)).not.toContain("x".repeat(10));
   });
 
   it("escapes markdown in digest rows and keeps parenthesized wiki URLs inside the link", () => {
-    const [[summary]] = buildDigestMessages([
+    const summary = buildDigestEmbed([
       {
         title: "Wikipedia Check Archived — No Dubbing",
         message: "x",

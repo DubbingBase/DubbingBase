@@ -95,11 +95,10 @@ export const route = defineApiRoute({
         notifyCreditChange(event, auth.userId, {
           entity: "show",
           entityId: `${key.contentType}/${key.contentId}`,
-          detail: `show character "${result.name}" registered`,
+          detail: `Character added to show #${key.contentId}`,
           path: sitePath(key.segment, key.contentId),
-          subject: `${key.contentType} #${key.contentId}`,
-          tag: "API · character registered",
-          fields: [{ name: "Character", value: result.name }],
+          subject: result.name,
+          routine: true,
         });
       }
       return result;
@@ -124,11 +123,10 @@ export const route = defineApiRoute({
         notifyCreditChange(event, auth.userId, {
           entity: "movie",
           entityId: `${key.contentType}/${key.contentId}`,
-          detail: `movie character "${result.name}" registered`,
+          detail: `Character added to film #${key.contentId}`,
           path: sitePath(key.segment, key.contentId),
-          subject: `${key.contentType} #${key.contentId}`,
-          tag: "API · character registered",
-          fields: [{ name: "Character", value: result.name }],
+          subject: result.name,
+          routine: true,
         });
       }
       return result;
@@ -149,11 +147,10 @@ export const route = defineApiRoute({
       notifyCreditChange(event, auth.userId, {
         entity: "game",
         entityId: `${key.contentType}/${key.contentId}`,
-        detail: `game character "${result.name}" registered`,
+        detail: `Character added to game #${key.contentId}`,
         path: sitePath(key.segment, key.contentId),
-        subject: `${key.contentType} #${key.contentId}`,
-        tag: "API · character registered",
-        fields: [{ name: "Character", value: result.name }],
+        subject: result.name,
+        routine: true,
       });
     }
     return result;

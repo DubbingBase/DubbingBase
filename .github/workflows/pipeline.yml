@@ -772,17 +772,6 @@ jobs:
           SSH="ssh -i $HOME/.ssh/id_deploy"
           rsync -az --delete -e "$SSH" release/ "$TARGET:$DEPLOY_DIR/releases/$GITHUB_SHA/"
 
-      # Deploy notifications go to the admin Discord webhook. They never fail the deploy.
-      - name: Notify before the restart
-        continue-on-error: true
-        env:
-          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL || secrets.NUXT_DISCORD_WEBHOOK_URL || secrets.DISCORD_ADMIN_WEBHOOK_LOG_URL }}
-          MESSAGE: "🚀 VPS deploy of `${{ github.sha }}` starting: the website restarts now and is briefly unavailable. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-        run: |
-          [ -n "$WEBHOOK" ] || exit 0
-          jq -n --arg content "${MESSAGE:0:1900}" '{content: $content}' |
-            curl -fsS --max-time 15 -H 'Content-Type: application/json' -d @- "$WEBHOOK"
-
       - name: Switch release and restart the service
         env:
           TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
@@ -809,7 +798,7 @@ jobs:
           echo "::error::/api/health did not report ok within 60 seconds."
           exit 1
 
-      - name: Notify after the restart
+      - name: Notify Discord of the deployment result
         if: always() && !cancelled()
         continue-on-error: true
         env:
@@ -819,9 +808,15 @@ jobs:
         run: |
           [ -n "$WEBHOOK" ] || exit 0
           if [ "$RESULT" = "success" ]; then
-            MESSAGE="✅ VPS deploy of \`$GITHUB_SHA\` finished: the website is back and healthy. $RUN_URL"
+            TITLE="VPS deployment complete"
+            DETAIL="The website passed its health check."
+            COLOR=5763719
           else
-            MESSAGE="❌ VPS deploy of \`$GITHUB_SHA\` did not complete (job $RESULT). The site may be down: check the service log. Earlier releases are kept in $DEPLOY_DIR/releases. $RUN_URL"
+            TITLE="VPS deployment failed"
+            DETAIL="Open the workflow run for the failing step."
+            COLOR=15548997
           fi
-          jq -n --arg content "${MESSAGE:0:1900}" '{content: $content}' |
+          jq -n --arg title "$TITLE" --arg detail "$DETAIL" --arg url "$RUN_URL" \
+            --arg commit "${GITHUB_SHA:0:7}" --argjson color "$COLOR" \
+            '{embeds: [{title: $title, description: $detail, url: $url, color: $color, footer: {text: ("Commit " + $commit)}}], allowed_mentions: {parse: []}}' |
             curl -fsS --max-time 15 -H 'Content-Type: application/json' -d @- "$WEBHOOK"

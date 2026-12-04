@@ -77,8 +77,9 @@ export const route = defineApiRoute({
     if (!created.replayed && created.audit_log_id !== null) {
       notifyCreditChange(event, auth.userId, {
         entityId: `${key.contentType}/${key.contentId}`,
-        detail: `dubbing project for ${created.language} created`,
-        path: sitePath(key.segment, key.contentId),
+        detail: `Dubbing project created · ${created.language}`,
+        path: `${sitePath(key.segment, key.contentId)}?dub=${created.project_id}`,
+        routine: true,
       });
     }
     return {

@@ -1,12 +1,16 @@
 import { mediaRefFromEmbed } from "@app/shared-logic";
 import { useSupabaseAdmin } from "../utils/db/client";
-import { sendDiscordAdminNotification } from "../utils/notifications/discord";
+import {
+  discordLink,
+  errorFields,
+  sendDiscordAdminNotification,
+} from "../utils/notifications/discord";
+import { queueMediaPath } from "../utils/notifications/queue-links";
 import { requireAdmin } from "../utils/auth";
 
 interface TrendingItem {
   id: number;
   popularity: number;
-  poster_path: string | null;
   type: "movie" | "tv";
 }
 
@@ -27,11 +31,9 @@ function parseTrendingResults(payload: unknown, type: TrendingItem["type"]): Tre
     if (typeof id !== "number" || Reflect.get(item, "adult") === true) continue;
 
     const popularity: unknown = Reflect.get(item, "popularity");
-    const posterPath: unknown = Reflect.get(item, "poster_path");
     items.push({
       id,
       popularity: typeof popularity === "number" ? popularity : 0,
-      poster_path: typeof posterPath === "string" ? posterPath : null,
       type,
     });
   }
@@ -124,7 +126,7 @@ export default defineEventHandler(async (event) => {
 
     let enqueuedCount = 0;
     let alreadyInQueueCount = 0;
-    let failedCount = 0;
+    const failures: string[] = [];
     let skippedCount = 0;
 
     for (const media of itemsToProcess) {
@@ -143,21 +145,27 @@ export default defineEventHandler(async (event) => {
           alreadyInQueueCount++;
         } else {
           console.error(`Error enqueueing ${media.type} ${media.id}:`, error);
-          failedCount++;
+          const path = queueMediaPath(media.type, media.id);
+          const label = `${media.type === "tv" ? "Show" : "Film"} #${media.id}`;
+          failures.push(path ? discordLink(label, path) : label);
         }
       } else {
         enqueuedCount++;
       }
     }
 
-    const summaryMessage = `Enqueued **${enqueuedCount}** items.\nSkipped **${alreadyInQueueCount}** already in queue.\nSkipped **${skippedCount}** already have voice actors.\nFailed to enqueue **${failedCount}** items.`;
-    const imageUrl = itemsToProcess[0]?.poster_path;
-
-    await sendDiscordAdminNotification("DubbingBase Trending Media Report", summaryMessage, {
-      event,
-      queue: "wiki_discovery",
-      ...(imageUrl ? { imageUrl } : {}),
-    });
+    if (failures.length > 0) {
+      await sendDiscordAdminNotification(
+        "Trending scans could not be queued",
+        `${failures.length} failed · ${enqueuedCount} queued.\n${failures.join(" · ")}`,
+        {
+          event,
+          queue: "wiki_discovery",
+          url: "/admin/queue?queue=wiki_scan&status=all",
+          color: 0xfee75c,
+        },
+      );
+    }
 
     return {
       ok: true,
@@ -166,7 +174,7 @@ export default defineEventHandler(async (event) => {
         enqueued: enqueuedCount,
         alreadyInQueue: alreadyInQueueCount,
         alreadyHaveVoiceActors: skippedCount,
-        failed: failedCount,
+        failed: failures.length,
       },
     };
   } catch (error) {
@@ -174,9 +182,15 @@ export default defineEventHandler(async (event) => {
     console.error("Trending media queuing failed:", errorMessage);
 
     await sendDiscordAdminNotification(
-      "Trending Media Job FAILED",
-      `Critical failure in prepare-trending-media: ${errorMessage}`,
-      { event },
+      "Trending scan setup failed",
+      "The scheduled job could not prepare the trending titles.",
+      {
+        event,
+        queue: "wiki_discovery",
+        url: "/admin/queue?queue=wiki_scan&status=all",
+        color: 0xed4245,
+        fields: errorFields("Prepare trending scans", errorMessage),
+      },
     );
 
     throw createError({ statusCode: 500, message: errorMessage });

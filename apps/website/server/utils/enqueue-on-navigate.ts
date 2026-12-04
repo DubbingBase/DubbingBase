@@ -222,26 +222,13 @@ export function enqueueOnNavigate(event: H3Event, target: EnqueueOnNavigateTarge
       // No message id: a scan of this title finished within the cooldown, so nothing was queued.
       if (data === null) return;
 
-      const isGame = mediaType === "video_game";
       const rawTitle = readProperty(media, mediaType === "movie" ? "title" : "name");
-      const title = typeof rawTitle === "string" && rawTitle ? rawTitle : String(mediaId);
-      const kind = { movie: "movie", tv: "TV show", video_game: "video game" }[mediaType];
-      const provider = isGame ? "IGDB" : "TMDB";
-      const coverId = readPath(media, "cover", "image_id");
-      const posterPath = readProperty(media, "poster_path");
-      const imageUrl = isGame
-        ? typeof coverId === "string" && coverId
-          ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${coverId}.jpg`
-          : undefined
-        : typeof posterPath === "string" && posterPath
-          ? `https://image.tmdb.org/t/p/w500${posterPath}`
-          : undefined;
+      const title = typeof rawTitle === "string" && rawTitle ? rawTitle : `Media #${mediaId}`;
       await sendDiscordAdminNotification(
-        "Media Enqueued (Auto)",
-        `Automatically enqueued ${kind} **${title}** (${provider}: ${mediaId}) for all-languages dubbing discovery.`,
+        title,
+        "Queued for Wikipedia discovery after a page visit.",
         {
           queue: "wiki_discovery",
-          ...(imageUrl ? { imageUrl } : {}),
           url: `/${{ movie: "movie", tv: "show", video_game: "game" }[mediaType]}/${mediaId}`,
           color: 0x5865f2,
           routine: true,

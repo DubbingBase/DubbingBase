@@ -13,6 +13,9 @@
         </p>
       </div>
       <div class="flex items-center space-x-3">
+        <NuxtLink v-if="reportId" :to="localePath('/admin/reports')" class="theme-text underline">
+          {{ $t("admin.reports.allReports") }}
+        </NuxtLink>
         <button
           @click="() => fetchReports()"
           :disabled="loading"
@@ -184,7 +187,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import {
   ADMIN_REPORTS_PAGE_SIZE,
   useAdminReports,
@@ -197,6 +200,13 @@ definePageMeta({
 });
 
 const localePath = useLocalePath();
+const route = useRoute();
+const reportId = computed(() => {
+  const value = route.query.report;
+  return typeof value === "string" && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value)
+    ? value
+    : undefined;
+});
 const { t } = useI18n();
 const { fetchReports: fetchReportPage, updateReportStatus } = useAdminReports();
 
@@ -229,8 +239,8 @@ const {
   pending,
   error: fetchError,
   refresh: fetchReports,
-} = await useAsyncData("admin-reports", () => fetchReportPage(page.value), {
-  watch: [page],
+} = await useAsyncData("admin-reports", () => fetchReportPage(page.value, reportId.value), {
+  watch: [page, reportId],
   getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
 });
 
