@@ -16,6 +16,7 @@ vi.mock("./background", () => ({
 
 import {
   enqueueOnNavigate,
+  navigateCooldown,
   resetEnqueueOnNavigateMemory,
   shouldEnqueueOnNavigate,
 } from "./enqueue-on-navigate";
@@ -83,6 +84,17 @@ describe("shouldEnqueueOnNavigate", () => {
   });
 });
 
+describe("navigateCooldown", () => {
+  it("retries a fresh release every few days and an older title monthly", () => {
+    expect(navigateCooldown({ release_date: "2026-11-20" }, "movie", now)).toBe("3 days");
+    expect(navigateCooldown({ release_date: "2026-10-06" }, "movie", now)).toBe("3 days");
+    expect(navigateCooldown({ release_date: "2026-10-04" }, "movie", now)).toBe("30 days");
+    expect(navigateCooldown({ release_date: "1943-01-15" }, "movie", now)).toBe("30 days");
+    expect(navigateCooldown({ first_air_date: "2026-11-20" }, "tv", now)).toBe("3 days");
+    expect(navigateCooldown({}, "movie", now)).toBe("30 days");
+  });
+});
+
 describe("enqueueOnNavigate", () => {
   // The helper only hands the event to the (mocked) background scheduler and Discord client.
   const event: H3Event = Object.create(null);
@@ -114,6 +126,16 @@ describe("enqueueOnNavigate", () => {
       p_cooldown: "30 days",
     });
     expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes the short cooldown for a fresh release", async () => {
+    rpc.mockResolvedValue({ data: 42, error: null });
+    const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    await visit({ media: { ...target.media, release_date: tenDaysAgo } });
+    expect(rpc).toHaveBeenCalledWith(
+      "enqueue_media_fetch_on_navigate",
+      expect.objectContaining({ p_cooldown: "3 days" }),
+    );
   });
 
   it("asks the database once per hour however often the page is opened", async () => {

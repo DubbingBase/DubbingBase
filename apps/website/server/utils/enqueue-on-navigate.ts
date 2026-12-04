@@ -20,9 +20,9 @@ import { scheduledTasksDisabled } from "./scheduled-tasks";
  *   500 votes is about the top 8,300 movies, 100 votes about the top 4,500 shows.
  * - Release. A title is released at least `MIN_AGE_DAYS` ago, because dubbing is documented after
  *   release. There is no upper age: old titles qualify on their votes alone.
- * - A cooldown. A title is queued at most once per `NAVIGATE_COOLDOWN` (enforced in the database
- *   from the archive of finished scans), so a title whose scan found nothing is not scanned again
- *   by every later visit.
+ * - A cooldown (enforced in the database from the archive of finished scans), so a title whose
+ *   scan found nothing is not scanned again by every later visit. A fresh release retries often,
+ *   because its credits arrive over the first weeks; an older title waits a month.
  * - A short per-process memory, so repeat visits within the hour do not even call the database.
  *
  * The values are constants: change them here.
@@ -32,7 +32,10 @@ const MIN_AGE_DAYS = 7;
 type NavigateMediaType = keyof typeof MIN_VOTES;
 
 /** A scan archived within this window keeps a title from being queued again. */
-const NAVIGATE_COOLDOWN = "30 days";
+const COOLDOWN = "30 days";
+/** A title released less than `FRESH_RELEASE_DAYS` ago keeps the shorter cooldown. */
+const FRESH_RELEASE_DAYS = 60;
+const FRESH_COOLDOWN = "3 days";
 /** How long this process remembers having handled a title, so it asks the database once. */
 const HANDLED_MEMORY_MS = 60 * 60 * 1000;
 const MAX_HANDLED = 5000;
@@ -81,13 +84,30 @@ export function shouldEnqueueOnNavigate(
   const voteCount = readProperty(media, "vote_count");
   if (typeof voteCount !== "number" || voteCount < MIN_VOTES[mediaType]) return false;
 
+  const released = releaseTime(media, mediaType);
+  return released !== null && now.getTime() - released >= MIN_AGE_DAYS * DAY_MS;
+}
+
+/** The release time of a title in milliseconds, or null without a usable release date. */
+function releaseTime(media: unknown, mediaType: NavigateMediaType): number | null {
   const releaseDate = readProperty(
     media,
     mediaType === "movie" ? "release_date" : "first_air_date",
   );
-  if (typeof releaseDate !== "string") return false;
+  if (typeof releaseDate !== "string") return null;
   const released = Date.parse(releaseDate);
-  return Number.isFinite(released) && now.getTime() - released >= MIN_AGE_DAYS * DAY_MS;
+  return Number.isFinite(released) ? released : null;
+}
+
+/** How long a finished scan keeps the title from being queued again. */
+export function navigateCooldown(
+  media: unknown,
+  mediaType: NavigateMediaType,
+  now: Date = new Date(),
+): string {
+  const released = releaseTime(media, mediaType);
+  const isFresh = released !== null && now.getTime() - released < FRESH_RELEASE_DAYS * DAY_MS;
+  return isFresh ? FRESH_COOLDOWN : COOLDOWN;
 }
 
 type EnqueueOnNavigateTarget = {
@@ -114,7 +134,7 @@ export function enqueueOnNavigate(event: H3Event, target: EnqueueOnNavigateTarge
       const { data, error } = await useSupabaseAdmin(event).rpc("enqueue_media_fetch_on_navigate", {
         p_media_type: mediaType,
         p_tmdb_id: mediaId,
-        p_cooldown: NAVIGATE_COOLDOWN,
+        p_cooldown: navigateCooldown(media, mediaType),
       });
       if (error) {
         if (error.message?.includes("already in the")) {
