@@ -70,5 +70,33 @@
 </template>
 
 <script setup lang="ts">
-const { t } = useI18n();
+import {
+  absoluteUrl,
+  breadcrumbList,
+  jsonLdLanguage,
+  jsonLdScript,
+  schemaOrg,
+} from "../utils/structured-data";
+const { t, locale } = useI18n();
+const localePath = useLocalePath();
+const siteUrl = useSiteConfig().url;
+
+useHead({
+  script: computed(() => {
+    const url = absoluteUrl(siteUrl, localePath("/about"));
+    return [
+      jsonLdScript([
+        schemaOrg("AboutPage", {
+          url,
+          name: t("about.title"),
+          inLanguage: jsonLdLanguage(locale.value),
+        }),
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          { name: t("about.title"), url },
+        ]),
+      ]),
+    ];
+  }),
+});
 </script>

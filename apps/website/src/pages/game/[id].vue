@@ -471,6 +471,13 @@ import {
 import ReportModal from "../../components/ReportModal.vue";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
+import {
+  absoluteUrl,
+  breadcrumbList,
+  jsonLdScript,
+  schemaOrg,
+  validHttpUrl,
+} from "../../utils/structured-data";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -501,6 +508,7 @@ const canPrepareGame = computed(
 
 const { locale, t } = useI18n();
 const localePath = useLocalePath();
+const pageUrl = computed(() => absoluteUrl(siteUrl, localePath(`/game/${gameId}`)));
 
 const cacheKey = `game-${gameId}-${locale.value}`;
 const { data, pending, refresh, error } = await useAsyncData(
@@ -676,7 +684,7 @@ useHead({
     const year = game.value?.first_release_date
       ? ` (${formatReleaseYear(game.value.first_release_date)})`
       : "";
-    let base = game.value ? game.value.name + year : t("search.videoGame");
+    let base = game.value ? game.value.name + year : t("seo.gameTitleFallback");
     if (activeDubProject.value) {
       base +=
         " - " +
@@ -711,6 +719,36 @@ useHead({
     { rel: "preconnect", href: "https://images.igdb.com" },
     { rel: "dns-prefetch", href: "https://images.igdb.com" },
   ],
+  script: computed(() => {
+    const current = game.value;
+    if (!current) return [];
+    const companies = (role: "developer" | "publisher") =>
+      (current.involved_companies ?? [])
+        .filter((company) => company[role])
+        .map((company) => ({ "@type": "Organization", name: company.company.name }));
+    return [
+      jsonLdScript([
+        schemaOrg("VideoGame", {
+          url: pageUrl.value,
+          name: current.name,
+          image: validHttpUrl(coverUrl.value),
+          description: current.summary,
+          datePublished: current.first_release_date
+            ? new Date(current.first_release_date * 1000).toISOString().slice(0, 10)
+            : undefined,
+          genre: (current.genres ?? []).map((genre) => genre.name),
+          gamePlatform: (current.platforms ?? []).map((platform) => platform.name),
+          author: companies("developer"),
+          publisher: companies("publisher"),
+        }),
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          { name: t("search.videoGame"), url: absoluteUrl(siteUrl, localePath("/games")) },
+          { name: current.name, url: pageUrl.value },
+        ]),
+      ]),
+    ];
+  }),
 });
 
 const { activeTab, tabs, hasCrew, crewMembers } = useCastCrewTabs(

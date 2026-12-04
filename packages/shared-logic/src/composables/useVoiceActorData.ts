@@ -64,6 +64,8 @@ export type VoiceActorResponse = {
     | "years_active"
     | "profile_picture"
     | "voice_actor_name"
+    | "tmdb_id"
+    | "wikidata_id"
   > & {
     // Narrowed from the database `Json` column; the route returns string maps only.
     social_media_links: Record<string, string> | null;

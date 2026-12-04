@@ -447,6 +447,16 @@ import {
 } from "../../utils/media-cast";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
+import {
+  absoluteUrl,
+  breadcrumbList,
+  jsonLdScript,
+  personNodes,
+  schemaOrg,
+  STRUCTURED_DATA_CAST_LIMIT,
+  truncateMetaText,
+  validHttpUrl,
+} from "../../utils/structured-data";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -821,11 +831,11 @@ useHead({
     const year = serie.value?.first_air_date
       ? ` (${new Date(serie.value.first_air_date).getFullYear()})`
       : "";
-    let base = serie.value ? `${serie.value.name}${year}` : t("search.tv");
+    let base = serie.value ? `${serie.value.name}${year}` : t("seo.showTitleFallback");
     if (activeDubProject.value) {
       base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
     }
-    return base.length > 55 ? base.substring(0, 52) + "..." : base;
+    return truncateMetaText(base, 55);
   }),
   meta: computed(() =>
     isShowRoute.value
@@ -846,7 +856,7 @@ useHead({
                   " " +
                   desc;
               }
-              return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+              return truncateMetaText(desc);
             }),
           },
           {
@@ -863,11 +873,11 @@ useHead({
               const year = serie.value?.first_air_date
                 ? ` (${new Date(serie.value.first_air_date).getFullYear()})`
                 : "";
-              let base = serie.value ? `${serie.value.name}${year}` : t("search.tv");
+              let base = serie.value ? `${serie.value.name}${year}` : t("seo.showTitleFallback");
               if (activeDubProject.value) {
                 base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
               }
-              return base.length > 55 ? base.substring(0, 52) + "..." : base;
+              return truncateMetaText(base, 55);
             }),
           },
           {
@@ -886,7 +896,7 @@ useHead({
                   " " +
                   desc;
               }
-              return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+              return truncateMetaText(desc);
             }),
           },
           {
@@ -899,11 +909,11 @@ useHead({
               const year = serie.value?.first_air_date
                 ? ` (${new Date(serie.value.first_air_date).getFullYear()})`
                 : "";
-              let base = serie.value ? `${serie.value.name}${year}` : t("search.tv");
+              let base = serie.value ? `${serie.value.name}${year}` : t("seo.showTitleFallback");
               if (activeDubProject.value) {
                 base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
               }
-              return base.length > 55 ? base.substring(0, 52) + "..." : base;
+              return truncateMetaText(base, 55);
             }),
           },
           {
@@ -922,7 +932,7 @@ useHead({
                   " " +
                   desc;
               }
-              return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+              return truncateMetaText(desc);
             }),
           },
         ]
@@ -936,41 +946,37 @@ useHead({
         ]
       : [],
   ),
-  script: computed(() =>
-    isShowRoute.value
-      ? [
-          {
-            type: "application/ld+json",
-            innerHTML: computed(() => {
-              const title = serie.value?.name || "";
-              const json = JSON.stringify({
-                "@context": "https://schema.org",
-                "@type": "TVSeries",
-                url: pageUrl.value,
-                name: title || t("search.tv"),
-                image: posterUrl.value || backdropUrl.value || "",
-                description:
-                  serie.value?.overview ||
-                  (title ? t("seo.showDescription", { title }) : t("seo.showDescriptionFallback")),
-                startDate: serie.value?.first_air_date || undefined,
-                actor: formattedCast.value.map((actor) => ({
-                  "@type": "PerformanceRole",
-                  actor: {
-                    "@type": "Person",
-                    name: actor.name,
-                  },
-                  characterName: actor.character,
-                })),
-              });
-              return json
-                .replace(/</g, "\\u003c")
-                .replace(/>/g, "\\u003e")
-                .replace(/&/g, "\\u0026");
-            }),
-          },
-        ]
-      : [],
-  ),
+  script: computed(() => {
+    if (!isShowRoute.value) return [];
+    const title = serie.value?.name || "";
+    // Nothing while the show is loading or failed to load.
+    if (!title) return [];
+    return [
+      jsonLdScript([
+        schemaOrg("TVSeries", {
+          url: pageUrl.value,
+          name: title,
+          image: validHttpUrl(posterUrl.value || backdropUrl.value),
+          description: serie.value?.overview || t("seo.showDescription", { title }),
+          startDate: serie.value?.first_air_date,
+          // Bounded: structured data needs a representative cast, not hundreds of entries. The
+          // credited actors do not depend on the selected dub, so the page stays one document per URL.
+          actor: personNodes(
+            (aggregateCredits.value.cast ?? []).map((actor) => ({
+              name: actor.name,
+              url: absoluteUrl(siteUrl, localePrefix(`/actor/${actor.id}`)),
+            })),
+            STRUCTURED_DATA_CAST_LIMIT,
+          ),
+        }),
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          { name: t("footer.series"), url: absoluteUrl(siteUrl, localePath("/series")) },
+          { name: title, url: pageUrl.value },
+        ]),
+      ]),
+    ];
+  }),
 });
 
 const { activeTab, tabs, hasCrew, crewMembers } = useCastCrewTabs(

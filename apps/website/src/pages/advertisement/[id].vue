@@ -148,6 +148,15 @@
 </template>
 
 <script setup lang="ts">
+import {
+  absoluteUrl,
+  breadcrumbList,
+  isoDate,
+  jsonLdScript,
+  schemaOrg,
+  truncateMetaText,
+  validHttpUrl,
+} from "../../utils/structured-data";
 import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -176,6 +185,7 @@ const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
+const siteUrl = useSiteConfig().url;
 const user = useSupabaseUser();
 const isAdmin = computed(() => {
   return user.value?.app_metadata?.role === "admin";
@@ -247,12 +257,40 @@ useHead({
       ? advertisement.value.title + " - " + t("advertisement.title")
       : t("advertisement.title"),
   ),
+  script: computed(() => {
+    const current = advertisement.value;
+    if (!current) return [];
+    const pageUrl = absoluteUrl(siteUrl, localePath(`/advertisement/${adId.value}`));
+    return [
+      jsonLdScript([
+        // A commercial is a creative work; `Product` would promise offers and reviews the page lacks.
+        schemaOrg("CreativeWork", {
+          url: pageUrl,
+          name: current.title,
+          description: current.description,
+          image: validHttpUrl(posterUrl.value),
+          dateCreated: isoDate(current.year === undefined ? undefined : String(current.year)),
+          // `brand` is not a CreativeWork property: the advertised brand is what the work is about.
+          about: current.brand ? { "@type": "Brand", name: current.brand } : undefined,
+          producer: current.agency ? { "@type": "Organization", name: current.agency } : undefined,
+        }),
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          {
+            name: t("search.advertisement"),
+            url: absoluteUrl(siteUrl, localePath("/advertisements")),
+          },
+          { name: current.title, url: pageUrl },
+        ]),
+      ]),
+    ];
+  }),
   meta: [
     {
       name: "description",
       content: computed(
         () =>
-          advertisement.value?.description?.substring(0, 160) ||
+          truncateMetaText(advertisement.value?.description ?? "") ||
           (advertisement.value?.title
             ? t("seo.advertisementDescription", {
                 title: advertisement.value.title,

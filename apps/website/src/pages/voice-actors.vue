@@ -118,6 +118,7 @@
 </template>
 
 <script setup lang="ts">
+import { absoluteUrl, collectionPageNodes, jsonLdScript } from "../utils/structured-data";
 import { ref, computed, watch } from "vue";
 import { refDebounced } from "@vueuse/core";
 import { useMediaImage } from "~/composables/useMediaImage";
@@ -126,8 +127,9 @@ import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const localePath = useLocalePath();
+const siteUrl = useSiteConfig().url;
 
 const searchInput = ref("");
 const debouncedSearch = refDebounced(searchInput, 150);
@@ -193,4 +195,37 @@ const filteredActors = computed(() => {
 });
 
 const totalActors = computed(() => data.value?.total ?? 0);
+
+useHead({
+  script: computed(() => {
+    // Only the unfiltered first page is what the server renders and what crawlers get.
+    const isFirstPage = debouncedSearch.value.trim() === "" && page.value === 1;
+    return [
+      jsonLdScript(
+        collectionPageNodes({
+          name: t("seo.voiceActorsPageTitle"),
+          description: t("seo.voiceActorsPageDescription"),
+          url: absoluteUrl(siteUrl, localePath("/voice-actors")),
+          locale: locale.value,
+          breadcrumb: [
+            { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+            {
+              name: t("footer.voiceActors"),
+              url: absoluteUrl(siteUrl, localePath("/voice-actors")),
+            },
+          ],
+          items: isFirstPage
+            ? filteredActors.value.map((actor) => ({
+                name: [actor.firstname, actor.lastname].filter(Boolean).join(" "),
+                url: absoluteUrl(siteUrl, localePath(`/voice-actor/${actor.id}`)),
+                image: mediaImage(actor.profile_picture_url, {
+                  storageBucket: "voice_actor_profile_pictures",
+                }),
+              }))
+            : undefined,
+        }),
+      ),
+    ];
+  }),
+});
 </script>

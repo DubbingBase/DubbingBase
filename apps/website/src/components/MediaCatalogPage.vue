@@ -81,6 +81,7 @@
 import { computed, ref } from "vue";
 import type { PaginatedResponse } from "@app/shared-logic";
 import { useMediaImage } from "~/composables/useMediaImage";
+import { absoluteUrl, collectionPageNodes, jsonLdScript } from "../utils/structured-data";
 
 const mediaImage = useMediaImage();
 
@@ -93,9 +94,17 @@ type CatalogItem = {
 };
 
 const props = defineProps<{ type: CatalogType }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const localePath = useLocalePathPrefix();
+const siteUrl = useSiteConfig().url;
 const page = ref(1);
+const listingPaths: Record<CatalogType, string> = {
+  game: "/games",
+  audiobook: "/audiobooks",
+  podcast: "/podcasts",
+  advertisement: "/advertisements",
+  toy: "/toys",
+};
 const typeLabelKeys: Record<CatalogType, string> = {
   game: "search.videoGame",
   audiobook: "search.audiobook",
@@ -135,6 +144,39 @@ useHead({
     { rel: "preconnect", href: "https://images.igdb.com" },
     { rel: "dns-prefetch", href: "https://images.igdb.com" },
   ],
+});
+
+useHead({
+  script: computed(() => {
+    const url = absoluteUrl(siteUrl, localePath(listingPaths[props.type]));
+    const typeLabel = t(typeLabelKeys[props.type]);
+    return [
+      jsonLdScript(
+        collectionPageNodes({
+          name: t("browse.title", { type: typeLabel }),
+          description: t("browse.description", { type: typeLabel }),
+          url,
+          locale: locale.value,
+          breadcrumb: [
+            { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+            { name: typeLabel, url },
+          ],
+          // Only the first page is what the server renders and what crawlers get.
+          items:
+            page.value === 1
+              ? items.value.map((item) => ({
+                  name: item.title,
+                  url: absoluteUrl(siteUrl, localePath(item.href)),
+                  image: mediaImage(
+                    item.coverUrl,
+                    props.type === "game" ? { igdbSize: "cover_big" } : undefined,
+                  ),
+                }))
+              : undefined,
+        }),
+      ),
+    ];
+  }),
 });
 
 useSeoMeta({

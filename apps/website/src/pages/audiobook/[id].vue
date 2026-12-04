@@ -204,6 +204,16 @@ import type { Audiobook, DetailCollectionProject, MediaWorkCastCard } from "@app
 import { ExternalLink as ExternalLinkIcon, Search as SearchIcon } from "lucide-vue-next";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
+import {
+  absoluteUrl,
+  breadcrumbList,
+  isoDate,
+  jsonLdScript,
+  personNodes,
+  schemaOrg,
+  truncateMetaText,
+  validHttpUrl,
+} from "../../utils/structured-data";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -225,6 +235,8 @@ const audiobookId = computed(() => {
 
 const isReportModalOpen = ref(false);
 const currentUrl = computed(() => route.fullPath);
+const siteUrl = useSiteConfig().url;
+const pageUrl = computed(() => absoluteUrl(siteUrl, localePath(`/audiobook/${audiobookId.value}`)));
 const { page: castPage, setPage: setCastPage } = useUrlPagination("castPage");
 
 // Instant Hydration Data Fetching
@@ -319,9 +331,38 @@ useHead({
           (title
             ? t("seo.audiobookDescription", { title })
             : t("seo.audiobookDescriptionFallback"));
-        return description.length > 160 ? description.substring(0, 157) + "..." : description;
+        return truncateMetaText(description);
       }),
     },
   ],
+  script: computed(() => {
+    const current = audiobook.value;
+    if (!current) return [];
+    const authorNames = current.authors?.length
+      ? current.authors.map((author) => author.name)
+      : [current.author_name];
+    return [
+      jsonLdScript([
+        schemaOrg("Audiobook", {
+          url: pageUrl.value,
+          name: current.title,
+          image: validHttpUrl(coverUrl.value),
+          description: current.description,
+          author: personNodes(authorNames.map((name) => ({ name }))),
+          datePublished:
+            isoDate(current.release_date) ??
+            isoDate(current.publish_date) ??
+            isoDate(current.first_publish_date) ??
+            (current.first_publish_year ? String(current.first_publish_year) : undefined),
+          isbn: current.isbn,
+        }),
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          { name: t("search.audiobook"), url: absoluteUrl(siteUrl, localePath("/audiobooks")) },
+          { name: current.title, url: pageUrl.value },
+        ]),
+      ]),
+    ];
+  }),
 });
 </script>
