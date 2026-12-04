@@ -733,7 +733,7 @@
                   "
                   class="h-full w-full object-cover"
                 />
-                <span v-else class="text-[8px]">?</span>
+                <PortraitPlaceholder v-else compact :name="castMember.name" />
               </div>
               <div class="min-w-0 flex-1">
                 <p class="text-xs font-semibold theme-text truncate">
