@@ -15,7 +15,7 @@ import { applyExtractedCredits, type ExtractedCredit } from "./voice-actor";
 import { useWikipediaCache, useIgdbClient } from "../index";
 import type { SimpleCache } from "../cache";
 import { llmGenerateObject } from "../llm";
-import { isExploitableVoiceActorName, normalizeString } from "../normalize";
+import { normalizeString, sanitizeExtractedCredit } from "../normalize";
 import {
   selectDubbingCandidateSections,
   sitelinkKey,
@@ -144,7 +144,11 @@ Each row in a dubbing table = one credit. Output fields:
 - voiceActorFirstname: the localized/new voice actor's given name (e.g. "寿明" for 唐沢寿明)
 - performance: the character name (or null if not found)
 
-Skip any row where the voice actor name is not an exploitable person name (e.g. "N/A", "?", unknown or placeholder/dash-only) — omit it from items. Keep original spelling exactly, preserving accents/diacritics and hyphens/dashes.
+Only report what the page states. Never guess, translate or invent a value.
+- voiceActorName / voiceActorFirstname must be the real name of a person, taken from the voice actor column. Never put a character, a role, a note such as "voix" or "(uncredited)", the original actor, or a cell split in the wrong place there.
+- Omit the whole row when the voice actor is not named: a placeholder such as "N/A", "?", "null", "unknown", "inconnu", "不明", a dash, an empty cell, or "uncredited".
+- For performance, return the character exactly as written. When the page gives no character or a placeholder such as "unknown", "inconnu" or "uncredited", return null instead; never write "Unknown" or similar.
+- Names must be plain text: write é, not &eacute; or &#233;. Keep original spelling exactly, preserving accents/diacritics and hyphens/dashes.
 
 The input may contain multiple explicitly labeled Wikipedia sections. Treat each label as a source boundary: preserve each section's character/actor relationships, do not merge similar rows from different sections, and extract only the requested target dubbing region.
 
@@ -551,15 +555,10 @@ export async function extractMediaDubbingCredits(options: {
       dubbingLanguage,
     });
     for (const entry of llmResult.items) {
-      let { actor, voiceActorFirstname, voiceActorName } = entry;
+      const { actor } = entry;
+      const credit = sanitizeExtractedCredit(entry);
 
-      if (actor && voiceActorFirstname && voiceActorName) {
-        if (
-          !isExploitableVoiceActorName(voiceActorFirstname) ||
-          !isExploitableVoiceActorName(voiceActorName)
-        ) {
-          continue;
-        }
+      if (actor && credit) {
         const langCast = await getLangCast(wikipediaLanguage);
         const castPool = langCast.length ? langCast : [];
 
@@ -591,10 +590,10 @@ export async function extractMediaDubbingCredits(options: {
         const { id: actorId } = foundActor;
 
         extractedCredits.push({
-          firstname: voiceActorFirstname,
-          lastname: voiceActorName,
+          firstname: credit.firstname,
+          lastname: credit.lastname,
           actorId,
-          performance: entry.performance || undefined,
+          performance: credit.performance,
         });
       }
     }
@@ -722,16 +721,10 @@ export async function extractGameDubbingCredits(options: {
       dubbingLanguage,
     });
     for (const entry of llmResult.items) {
-      let { actor, voiceActorFirstname, voiceActorName } = entry;
+      const { actor } = entry;
+      const credit = sanitizeExtractedCredit(entry);
 
-      if (!actor || !voiceActorFirstname || !voiceActorName) {
-        continue;
-      }
-
-      if (
-        !isExploitableVoiceActorName(voiceActorFirstname) ||
-        !isExploitableVoiceActorName(voiceActorName)
-      ) {
+      if (!actor || !credit) {
         continue;
       }
 
@@ -745,10 +738,10 @@ export async function extractGameDubbingCredits(options: {
           ) + 8_000_000_000;
 
       extractedCredits.push({
-        firstname: voiceActorFirstname,
-        lastname: voiceActorName,
+        firstname: credit.firstname,
+        lastname: credit.lastname,
         actorId,
-        performance: entry.performance || undefined,
+        performance: credit.performance,
       });
     }
 
