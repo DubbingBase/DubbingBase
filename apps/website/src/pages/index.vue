@@ -317,6 +317,13 @@ const ogLocale = computed(() => {
 
 const supabase = useSupabaseClient();
 
+useOgImage(() => ({ type: "home" }), {
+  url: () => siteAssetUrl("/android-chrome-512x512.png"),
+  width: 512,
+  height: 512,
+  twitterCard: "summary",
+});
+
 useHead({
   titleTemplate: null, // Override global titleTemplate to avoid duplicated DubbingBase
   title: computed(() => {
@@ -345,13 +352,8 @@ useHead({
       }),
     },
     { property: "og:type", content: "website" },
-    {
-      property: "og:image",
-      content: computed(() => siteAssetUrl("/android-chrome-512x512.png")),
-    },
     { property: "og:site_name", content: "DubbingBase" },
     { property: "og:locale", content: ogLocale },
-    { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: computed(() => t("home.meta.ogTitle")) },
     {
       name: "twitter:description",
@@ -359,10 +361,6 @@ useHead({
         const desc = t("home.meta.ogDescription");
         return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
       }),
-    },
-    {
-      name: "twitter:image",
-      content: computed(() => siteAssetUrl("/android-chrome-512x512.png")),
     },
   ],
   link: [

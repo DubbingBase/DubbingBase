@@ -33,4 +33,23 @@ describe("SqliteCache", () => {
     vi.advanceTimersByTime(31_000);
     expect(await cache.http.match(request)).toBeUndefined();
   });
+
+  it("stores binary values until they expire", () => {
+    vi.useFakeTimers();
+    const cache = createCache();
+    const bytes = new Uint8Array([0, 137, 80, 78, 71, 255]);
+    cache.blob.put("image", bytes, 60);
+    expect(cache.blob.get("image")?.value).toEqual(bytes);
+    expect(cache.blob.get("other")).toBeNull();
+
+    vi.advanceTimersByTime(61_000);
+    expect(cache.blob.get("image")).toBeNull();
+  });
+
+  it("keeps only the newest binary values", () => {
+    const cache = createCache();
+    for (let i = 0; i < 2005; i++) cache.blob.put(`image-${i}`, new Uint8Array([i % 256]), 60 + i);
+    expect(cache.blob.get("image-0")).toBeNull();
+    expect(cache.blob.get("image-2004")).not.toBeNull();
+  });
 });

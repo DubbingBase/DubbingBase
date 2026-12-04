@@ -7,8 +7,14 @@ const IGDB_IMAGE_URL =
 
 export const VOICE_ACTOR_IMAGE_BUCKET = "voice_actor_profile_pictures";
 
-type TmdbImageSize = "original" | "w92" | "w185" | "w342" | "w500" | "w780" | "w1280";
-type IgdbImageSize = "thumb" | "cover_small" | "cover_big" | "screenshot_huge" | "1080p";
+type TmdbImageSize = "original" | "w92" | "w185" | "w300" | "w342" | "w500" | "w780" | "w1280";
+type IgdbImageSize =
+  | "thumb"
+  | "cover_small"
+  | "cover_big"
+  | "screenshot_med"
+  | "screenshot_huge"
+  | "1080p";
 type PublicImageBucket = typeof VOICE_ACTOR_IMAGE_BUCKET | "studio_logos";
 
 export type MediaImageOptions = {

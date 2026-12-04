@@ -26,6 +26,16 @@ Layers fall through: a KV miss refetches from the provider, which usually hits t
 
 Key design: cache at the unit that costs one write. The voice-actor page keeps one KV blob per voice actor (`voice-actor-page-media`); when its key changes (a work was added) the rebuild re-reads each production from the edge cache instead of writing per-production KV entries. Cache only complete values, so a partial failure is retried instead of pinned.
 
+## Generated preview images (Node build)
+
+`/og/<type>/<id>.png` (`server/handlers/og-image.ts`, only registered for non-Cloudflare presets) renders share-preview cards with satori and `@resvg/resvg-js`. Its caching is the one exception to "no Redis, no in-memory value caches", because the value is a rendered PNG that is expensive to rebuild and has no KV entry on the VPS:
+
+- `server/og/cache.ts` keeps images in a size-bounded LRU in memory, in the `blob_cache` table of the SQLite cache (survives restarts and deploys, capped at 2000 rows), and coalesces concurrent renders of one key. Unknown records are remembered for 5 minutes; failures are never cached.
+- The lifetime is per card, from `server/og/subjects.ts` and `policy.ts`: productions 6 h, people 1 h (their rows are editable), home 7 d, and 60 s for a card flagged `complete: false` because an image or provider lookup failed, so a partial card is never pinned.
+- HTTP: `Cache-Control: public, max-age=min(300, left), s-maxage=left` and `Cloudflare-CDN-Cache-Control: max-age=left`, where `left` is the time remaining in our cache. No layer may outlive the server copy. An `ETag` gives `304`s; a failed render redirects to the static icon with `max-age=300`.
+- The key holds the template version, so bump `OG_TEMPLATE_VERSION` (`shared/og-image.ts`) with a design change; pages append the same version to the URL so social platforms refetch.
+- Rendering is limited to two at a time with a bounded queue (503 `Retry-After` beyond it). PNGs are palette-quantized with `sharp` because some crawlers drop previews over a few hundred KB. Provider calls reuse the TMDB/IGDB clients and their edge caches; do not add per-request KV writes for images.
+
 ## Outbound provider requests
 
 - Stale-while-error: on a cache miss `TMDBClient` stores the last good payload for 7 days with `rememberStale` (Workers Cache API, no KV) and serves it through `recallStale` when TMDB answers 408/425/429/5xx or times out after the retry. Never mask a 404.

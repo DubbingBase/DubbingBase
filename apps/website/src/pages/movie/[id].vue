@@ -702,6 +702,12 @@ const castCards = computed(() =>
   })),
 );
 
+useOgImage(
+  () => ({ type: "movie", id: Number(movieId) }),
+  { url: () => backdropUrl.value || posterUrl.value || "" },
+  () => movie.value?.title ?? "",
+);
+
 useHead({
   title: computed(() => {
     const year = movie.value?.release_date
@@ -778,14 +784,6 @@ useHead({
       content: "video.movie",
     },
     {
-      property: "og:image",
-      content: computed(() => backdropUrl.value || posterUrl.value || ""),
-    },
-    {
-      name: "twitter:card",
-      content: "summary_large_image",
-    },
-    {
       name: "twitter:title",
       content: computed(() => {
         const year = movie.value?.release_date
@@ -816,10 +814,6 @@ useHead({
         }
         return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
       }),
-    },
-    {
-      name: "twitter:image",
-      content: computed(() => backdropUrl.value || posterUrl.value || ""),
     },
   ],
   link: [

@@ -19,6 +19,27 @@ tasks (the Worker has no cron triggers); the Worker keeps production web traffic
 - A Cloudflare Tunnel (`cloudflared`) sends the test hostname to Node on `127.0.0.1:3000`.
   TLS ends at Cloudflare, so the server needs no public web port and no reverse proxy.
 
+## Preview images (Open Graph)
+
+The Node build renders the share-preview cards itself (`GET /og/<type>/<id>.png`, see
+`apps/website/server/og`). Nothing needs configuring: they are on by default for the
+`node-server` preset and off for the Worker build. Notes for the server:
+
+- Rendering uses `@resvg/resvg-js` and `sharp`, native modules. CI builds on `linux-x64` (glibc), so the VPS
+  must be the same platform; on another CPU the route would fail and answer with a redirect to the
+  site icon. Bundled Inter fonts cover Latin, Cyrillic and Greek. Japanese, Korean, Chinese, Arabic
+  and other scripts fetch a small Noto subset from `fonts.googleapis.com` on the first render that
+  needs it, so the server needs outbound HTTPS to Google Fonts, TMDB, IGDB and Supabase storage.
+- Rendered images are cached in memory and in the SQLite cache (`CACHE_SQLITE_PATH`, at most 2000
+  images), so they survive restarts and deploys: 6 hours for productions, 1 hour for people, 7 days
+  for the home card, 60 seconds for a card built while an image failed to download. After a design change, bump
+  `OG_TEMPLATE_VERSION` in `apps/website/shared/og-image.ts`.
+- `NUXT_PUBLIC_OG_IMAGES_ENABLED=false` in `/etc/dubbingbase.env` switches the cards off and makes
+  pages advertise their own poster again.
+- `Cache-Control` is `public, max-age=<at most 300>, s-maxage=<time left in our cache>`, so a
+  Cloudflare Cache Rule ("respect origin headers") serves the images from the edge without ever
+  holding one longer than the server does.
+
 ## GitHub settings
 
 | Kind     | Name                                                         | Value                                  |
@@ -139,3 +160,5 @@ finishes. That is safe for the queue (messages are popped with a visibility time
 - Within a minute of the start, `journalctl -u dubbingbase` shows `[Dispatcher]` lines when the queue has work (empty ticks log at debug level only), and no `scheduled_tasks_disabled` results.
 - `/about` and `/_i18n/<hash>/en/messages.json` carry the cache headers from `public/_headers`.
 - `/_ipx/...` answers 404.
+- `/og/home.png` returns a 1200×630 PNG, a second request is answered from the cache with the same
+  `ETag`, and the service log shows no `[OG]` errors.

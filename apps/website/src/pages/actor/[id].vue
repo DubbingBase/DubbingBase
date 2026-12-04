@@ -569,6 +569,16 @@ function navigateActorCard(event: MouseEvent): void {
   void router.push(`${destination.pathname}${destination.search}${destination.hash}`);
 }
 
+useOgImage(
+  () => ({ type: "actor", id: Number(id) }),
+  {
+    url: () =>
+      (actor.value?.profile_path ? resolveImageUrl(actor.value.profile_path) : undefined) ??
+      new URL("/android-chrome-512x512.png", siteUrl).href,
+  },
+  () => actor.value?.name ?? "",
+);
+
 useHead({
   titleTemplate: null,
   title: computed(() => (actor.value?.name ? actor.value.name : t("search.actor", "Acteur"))),
@@ -613,18 +623,6 @@ useHead({
       content: "profile",
     },
     {
-      property: "og:image",
-      content: computed(() =>
-        actor.value?.profile_path
-          ? resolveImageUrl(actor.value.profile_path)
-          : new URL("/default-og.jpg", siteUrl).href,
-      ),
-    },
-    {
-      name: "twitter:card",
-      content: "summary_large_image",
-    },
-    {
       name: "twitter:title",
       content: computed(() => (actor.value?.name ? actor.value.name : t("search.actor", "Acteur"))),
     },
@@ -639,14 +637,6 @@ useHead({
             : t("seo.actorDescriptionFallback", "Discover filmography and voice actors."));
         return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
       }),
-    },
-    {
-      name: "twitter:image",
-      content: computed(() =>
-        actor.value?.profile_path
-          ? resolveImageUrl(actor.value.profile_path)
-          : new URL("/default-og.jpg", siteUrl).href,
-      ),
     },
   ],
   link: [

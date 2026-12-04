@@ -914,8 +914,17 @@ const actorName = computed(() => {
 
 const pageUrl = computed(() => new URL(localePath(`/voice-actor/${voiceActorId}`), siteUrl).href);
 
-// Shared square preview; there is no per-actor generated image.
-const ogImageUrl = computed(() => new URL("/android-chrome-512x512.png", siteUrl).href);
+// The generated card when the server renders them, the shared square icon otherwise.
+const ogImage = useOgImage(
+  () => ({ type: "voice-actor", id: Number(voiceActorId) }),
+  {
+    url: () => new URL("/android-chrome-512x512.png", siteUrl).href,
+    width: 512,
+    height: 512,
+    twitterCard: "summary",
+  },
+  () => actorName.value,
+);
 const voiceActorPageTitle = computed(() =>
   actorName.value
     ? t("seo.voiceActorTitle", { name: actorName.value })
@@ -968,18 +977,13 @@ useHead({
       }),
     },
     { property: "og:logo", content: computed(() => new URL("/logo.png", siteUrl).href) },
-    { property: "og:image", content: ogImageUrl },
-    { property: "og:image:width", content: "512" },
-    { property: "og:image:height", content: "512" },
     { property: "og:site_name", content: "DubbingBase" },
     // Twitter Card
-    { name: "twitter:card", content: "summary" },
     {
       name: "twitter:title",
       content: voiceActorPageTitle,
     },
     { name: "twitter:description", content: actorDescription },
-    { name: "twitter:image", content: ogImageUrl },
   ],
   link: [
     { rel: "preconnect", href: "https://image.tmdb.org" },
@@ -1000,7 +1004,7 @@ useHead({
             jobTitle: t("seo.voiceActorTitleFallback"),
             image:
               mediaImage(profilePicture.value, { storageBucket: "voice_actor_profile_pictures" }) ||
-              ogImageUrl.value,
+              ogImage.value.url,
             url: pageUrl.value,
           },
         });

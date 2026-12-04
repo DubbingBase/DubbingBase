@@ -16,6 +16,10 @@ const isE2E = process.env.E2E_TEST === "true";
 // Scripts/route-cpu-ssr.mjs rewrites this exact line to also disable tasks while profiling.
 const disableScheduledTasks = isE2E;
 const isProduction = process.env.NODE_ENV === "production";
+// Preview images are drawn with satori and a native rasterizer, which the Cloudflare Worker cannot
+// run (and whose bundle limit led to removing the previous renderer). Only Node builds get them.
+const ogImagesSupported = !/cloudflare/i.test(process.env.NITRO_PRESET ?? "");
+const ogImagesEnabled = ogImagesSupported && (env("OG_IMAGES_ENABLED") ?? "true") !== "false";
 let entryStylesheet = "";
 // One prerendered About page per locale; the default locale has no prefix.
 const ABOUT_PRERENDER_ROUTES = APP_LOCALES.map((locale) =>
@@ -118,7 +122,19 @@ export default defineNuxtConfig({
         method: "get",
         handler: "./server/handlers/api-catalog.ts",
       },
+      // Left out of Worker builds so satori and the rasterizer never enter that bundle.
+      ...(ogImagesSupported
+        ? (["get", "head"] as const).map((method) => ({
+            route: "/og/**",
+            method,
+            handler: "./server/handlers/og-image.ts",
+          }))
+        : []),
     ],
+    // The Inter files for preview images; read through `useStorage("assets:og-fonts")`.
+    serverAssets: ogImagesSupported
+      ? [{ baseName: "og-fonts", dir: resolve(import.meta.dirname, "server/og-fonts") }]
+      : [],
     prerender: {
       routes: [...ABOUT_PRERENDER_ROUTES, "/robots.txt"],
     },
@@ -155,6 +171,8 @@ export default defineNuxtConfig({
     discordNotifyRoutine: env("DISCORD_NOTIFY_ROUTINE"),
     public: {
       siteUrl,
+      // Pages advertise generated /og/... cards only when this server can render them.
+      ogImagesEnabled,
       supabaseUrl,
       // True when nitro.devProxy forwards /supabase to a real Supabase (dev only).
       devSupabaseProxy: Boolean(supabaseUrl),
