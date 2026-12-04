@@ -41,7 +41,11 @@ function release(): void {
  * that heavy. An adaptive 256-colour palette with dithering keeps them visually identical at a
  * fifth of the size. The original is kept if quantizing fails or does not help.
  */
+const SHRINK_ABOVE_BYTES = 200_000;
+
 async function shrinkPng(png: Uint8Array): Promise<Uint8Array> {
+  // Cards without photos are already small, and the palette would band their smooth gradients.
+  if (png.byteLength <= SHRINK_ABOVE_BYTES) return png;
   try {
     const smaller = await sharp(png).png({ palette: true, quality: 85, effort: 6 }).toBuffer();
     return smaller.byteLength < png.byteLength ? smaller : png;

@@ -133,5 +133,7 @@ export async function loadAdditionalFont(
     fontCache.delete(key);
     return [];
   }
-  return [{ name: family, data, weight: 700, style: "normal" }];
+  // Satori keeps one font per name and weight, so a second subset of the same family (kana first,
+  // then kanji) would be ignored and its glyphs drawn as boxes. Each subset gets its own name.
+  return [{ name: key, data, weight: 700, style: "normal" }];
 }

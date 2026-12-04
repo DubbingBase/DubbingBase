@@ -14,17 +14,22 @@ const COLOR = {
   textSecondary: "#d0d5dd",
   textMuted: "#aab4c2",
   primary: "#67e8f9",
+  accent: "#a78bfa",
+  hairline: "rgba(255, 255, 255, 0.1)",
   chipBorder: "rgba(255, 255, 255, 0.16)",
   chipBackground: "rgba(255, 255, 255, 0.08)",
 } as const;
 
 const FONT = "Inter";
 const PAD_X = 64;
+const CONTENT_WIDTH = OG_WIDTH - 2 * PAD_X;
 const GAP = 56;
-const COLUMN_HEIGHT = 520;
-const IMAGE_WIDTH = { poster: 330, cover: 372, portrait: 330 } as const;
+/** The area above the footer, in which the text group and the visual are centred together. */
+const STAGE_HEIGHT = 556;
+const VISUAL_HEIGHT = 468;
+const IMAGE_WIDTH = { poster: 312, cover: 352, portrait: 372 } as const;
 export const MAX_LANGUAGE_CHIPS = 3;
-const STRIP_POSTER = { width: 64, height: 96 } as const;
+const STRIP_POSTER = { width: 56, height: 84 } as const;
 
 /** The microphone-on-a-database mark, redrawn in the theme's accent so it reads on a dark card. */
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="${COLOR.primary}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="21" y="6" width="22" height="34" rx="11"/><path d="M21 17h22M21 28h22"/><path d="M12 30c0 11 9 18 20 18s20-7 20-18"/><path d="M32 48v9M24 57h16"/></svg>`;
@@ -47,12 +52,12 @@ function chip(label: string, style: Record<string, string | number> = {}): OgEle
   return text(
     {
       alignItems: "center",
-      padding: "8px 20px",
+      padding: "8px 22px",
       borderRadius: 999,
       border: `2px solid ${COLOR.chipBorder}`,
       backgroundColor: COLOR.chipBackground,
       color: COLOR.textSecondary,
-      fontSize: 24,
+      fontSize: 26,
       fontWeight: 600,
       ...style,
     },
@@ -60,6 +65,7 @@ function chip(label: string, style: Record<string, string | number> = {}): OgEle
   );
 }
 
+/** The kind of page, as a pill tinted with the kind's colour. */
 function kindChip(label: string, color: string): OgElement {
   return text(
     {
@@ -67,8 +73,9 @@ function kindChip(label: string, color: string): OgElement {
       padding: "6px 18px",
       borderRadius: 999,
       border: `2px solid ${color}`,
+      backgroundColor: `${color}26`,
       color,
-      fontSize: 22,
+      fontSize: 21,
       fontWeight: 700,
       letterSpacing: 3,
       textTransform: "uppercase",
@@ -77,23 +84,53 @@ function kindChip(label: string, color: string): OgElement {
   );
 }
 
-function brandRow(): OgElement {
-  return box({ alignItems: "center", gap: 14 }, [
-    logo(40),
-    text({ fontSize: 28, fontWeight: 700, color: COLOR.text }, "DubbingBase"),
-    text({ fontSize: 24, color: COLOR.textMuted, marginLeft: 8 }, "dubbingbase.com"),
-  ]);
+/** Small caps label that names the block under it. */
+function sectionLabel(label: string): OgElement {
+  return text(
+    {
+      fontSize: 19,
+      fontWeight: 700,
+      letterSpacing: 3,
+      textTransform: "uppercase",
+      color: COLOR.textMuted,
+    },
+    label,
+  );
 }
 
-/** Full-bleed frame: an optional dimmed backdrop, a scrim for legibility and an accent bar. */
+/** Brand on the left and the address on the right, above a hairline. */
+function footer(): OgElement {
+  return box(
+    {
+      position: "absolute",
+      left: PAD_X,
+      top: STAGE_HEIGHT,
+      width: CONTENT_WIDTH,
+      height: OG_HEIGHT - STAGE_HEIGHT - 8,
+      alignItems: "center",
+      justifyContent: "space-between",
+      borderTop: `2px solid ${COLOR.hairline}`,
+    },
+    [
+      box({ alignItems: "center", gap: 14 }, [
+        logo(36),
+        text({ fontSize: 28, fontWeight: 700, color: COLOR.text }, "DubbingBase"),
+      ]),
+      text({ fontSize: 24, color: COLOR.textMuted, fontWeight: 600 }, "dubbingbase.com"),
+    ],
+  );
+}
+
+const FILL = {
+  position: "absolute",
+  top: 0,
+  left: 0,
+  width: OG_WIDTH,
+  height: OG_HEIGHT,
+} as const;
+
+/** Full-bleed frame: an optional backdrop, scrims for legibility and the accent bar. */
 function frame(backdrop: string | null, content: OgChild): OgElement {
-  const fill = {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: OG_WIDTH,
-    height: OG_HEIGHT,
-  } as const;
   return box(
     {
       position: "relative",
@@ -101,20 +138,27 @@ function frame(backdrop: string | null, content: OgChild): OgElement {
       height: OG_HEIGHT,
       backgroundColor: COLOR.background,
       backgroundImage:
-        "radial-gradient(circle at 12% 0%, rgba(103, 232, 249, 0.16), rgba(16, 19, 26, 0) 55%)",
+        "radial-gradient(circle at 12% 0%, rgba(103, 232, 249, 0.14), rgba(16, 19, 26, 0) 55%)",
       color: COLOR.text,
       fontFamily: FONT,
       overflow: "hidden",
     },
     [
       backdrop
-        ? image(backdrop, OG_WIDTH, OG_HEIGHT, { ...fill, objectFit: "cover", opacity: 0.55 })
+        ? image(backdrop, OG_WIDTH, OG_HEIGHT, { ...FILL, objectFit: "cover", opacity: 0.85 })
         : null,
       backdrop
         ? box({
-            ...fill,
+            ...FILL,
             backgroundImage:
-              "linear-gradient(90deg, rgba(16, 19, 26, 0.97) 0%, rgba(16, 19, 26, 0.84) 55%, rgba(16, 19, 26, 0.6) 100%)",
+              "linear-gradient(90deg, rgba(16, 19, 26, 0.98) 0%, rgba(16, 19, 26, 0.9) 42%, rgba(16, 19, 26, 0.4) 100%)",
+          })
+        : null,
+      backdrop
+        ? box({
+            ...FILL,
+            backgroundImage:
+              "linear-gradient(180deg, rgba(16, 19, 26, 0) 70%, rgba(16, 19, 26, 0.95) 100%)",
           })
         : null,
       content,
@@ -124,7 +168,7 @@ function frame(backdrop: string | null, content: OgChild): OgElement {
         bottom: 0,
         width: OG_WIDTH,
         height: 8,
-        backgroundImage: "linear-gradient(90deg, #67e8f9 0%, #a78bfa 100%)",
+        backgroundImage: `linear-gradient(90deg, ${COLOR.primary} 0%, ${COLOR.accent} 100%)`,
       }),
     ],
   );
@@ -132,53 +176,84 @@ function frame(backdrop: string | null, content: OgChild): OgElement {
 
 function homeTemplate(card: OgHomeCard): OgElement {
   const strings = getOgStrings(card.locale);
-  return frame(
-    null,
-    box(
-      {
+  return box(
+    {
+      position: "relative",
+      width: OG_WIDTH,
+      height: OG_HEIGHT,
+      backgroundColor: COLOR.background,
+      backgroundImage:
+        "radial-gradient(circle at 15% 0%, rgba(103, 232, 249, 0.2), rgba(16, 19, 26, 0) 50%)",
+      color: COLOR.text,
+      fontFamily: FONT,
+      overflow: "hidden",
+    },
+    [
+      // A second, violet glow in the opposite corner echoes the accent bar.
+      box({
+        ...FILL,
+        backgroundImage:
+          "radial-gradient(circle at 88% 100%, rgba(167, 139, 250, 0.2), rgba(16, 19, 26, 0) 50%)",
+      }),
+      // No padding on a sized box: satori adds it outside the width and the content drifts.
+      box(
+        {
+          ...FILL,
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+        },
+        [
+          box(
+            {
+              width: 132,
+              height: 132,
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: 36,
+              border: `2px solid ${COLOR.chipBorder}`,
+              backgroundColor: COLOR.chipBackground,
+            },
+            logo(84),
+          ),
+          text({ fontSize: 112, fontWeight: 700, marginTop: 36, letterSpacing: -3 }, "DubbingBase"),
+          text(
+            { fontSize: 44, color: COLOR.primary, fontWeight: 600, marginTop: 10 },
+            strings.tagline,
+          ),
+          text(
+            { fontSize: 30, color: COLOR.textMuted, marginTop: 28, justifyContent: "center" },
+            strings.homeSubtitle,
+          ),
+        ],
+      ),
+      box({
         position: "absolute",
-        top: 0,
         left: 0,
+        bottom: 0,
         width: OG_WIDTH,
-        height: OG_HEIGHT,
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        textAlign: "center",
-        padding: "0 96px",
-      },
-      [
-        logo(150),
-        text({ fontSize: 108, fontWeight: 700, marginTop: 20, letterSpacing: -2 }, "DubbingBase"),
-        text(
-          { fontSize: 44, color: COLOR.primary, fontWeight: 600, marginTop: 8 },
-          strings.tagline,
-        ),
-        text(
-          { fontSize: 30, color: COLOR.textMuted, marginTop: 24, justifyContent: "center" },
-          strings.homeSubtitle,
-        ),
-      ],
-    ),
+        height: 8,
+        backgroundImage: `linear-gradient(90deg, ${COLOR.primary} 0%, ${COLOR.accent} 100%)`,
+      }),
+    ],
   );
 }
 
-/** The image on the left: a tall rounded poster or cover, or a circular portrait. */
+/** The image on the right: a tall rounded poster or cover, or a circular portrait. */
 function visual(card: OgEntityCard): OgElement {
   const { color, shape } = OG_SUBJECT_STYLES[card.subject];
   const width = IMAGE_WIDTH[shape];
   const portrait = shape === "portrait";
-  const size = portrait ? width : COLUMN_HEIGHT;
+  const size = portrait ? width : VISUAL_HEIGHT;
   const frameStyle = {
-    borderRadius: portrait ? width / 2 : 20,
-    border: portrait ? `6px solid ${color}` : "2px solid rgba(255, 255, 255, 0.14)",
+    borderRadius: portrait ? width / 2 : 22,
+    border: portrait ? `6px solid ${color}` : "2px solid rgba(255, 255, 255, 0.18)",
+    boxShadow: portrait
+      ? `0 0 0 14px ${color}1f, 0 28px 60px rgba(0, 0, 0, 0.55)`
+      : "0 30px 64px rgba(0, 0, 0, 0.65)",
   };
   if (card.image) {
-    return image(card.image, width, size, {
-      ...frameStyle,
-      objectFit: "cover",
-      boxShadow: "0 24px 48px rgba(0, 0, 0, 0.6)",
-    });
+    return image(card.image, width, size, { ...frameStyle, objectFit: "cover" });
   }
   const initial = Array.from(card.title)[0]?.toUpperCase() ?? "?";
   return box(
@@ -194,108 +269,122 @@ function visual(card: OgEntityCard): OgElement {
   );
 }
 
-/** One line: the role count, then a caption and the dubbing languages. */
-function statsRow(card: OgEntityCard): OgElement | null {
+/** Kind pill, plus how many roles for the kinds that count them. */
+function badgeRow(card: OgEntityCard): OgElement {
   const strings = getOgStrings(card.locale);
   const subject = OG_SUBJECT_STYLES[card.subject];
-  const children: OgElement[] = [];
-  if (card.roleCount !== null && card.roleCount > 0) {
-    children.push(
-      chip(strings.role(card.roleCount), {
-        color: subject.color,
-        border: `2px solid ${subject.color}`,
-        backgroundColor: "rgba(255, 255, 255, 0.04)",
-      }),
-    );
+  return box({ alignItems: "center", gap: 12 }, [
+    kindChip(subjectStrings(strings, card.subject).label, subject.color),
+    card.roleCount !== null && card.roleCount > 0
+      ? text(
+          {
+            alignItems: "center",
+            padding: "6px 18px",
+            borderRadius: 999,
+            backgroundColor: COLOR.chipBackground,
+            color: COLOR.textSecondary,
+            fontSize: 21,
+            fontWeight: 700,
+          },
+          strings.role(card.roleCount),
+        )
+      : null,
+  ]);
+}
+
+/** The dubbing languages, under a small caption that names them. */
+function languagesBlock(card: OgEntityCard): OgElement | null {
+  const strings = getOgStrings(card.locale);
+  const subject = OG_SUBJECT_STYLES[card.subject];
+  if (card.languages.length === 0) {
+    return subject.noteWhenUndubbed
+      ? text({ fontSize: 28, color: COLOR.textMuted, fontWeight: 600 }, strings.noDubbing)
+      : null;
   }
-  if (card.languages.length > 0) {
-    children.push(
-      text(
-        { alignItems: "center", fontSize: 22, color: COLOR.textMuted, fontWeight: 600 },
-        subjectStrings(strings, card.subject).languages,
-      ),
-      ...card.languages.slice(0, MAX_LANGUAGE_CHIPS).map((language) => chip(language)),
-    );
-    const hidden = card.languages.length - MAX_LANGUAGE_CHIPS;
-    if (hidden > 0) children.push(chip(strings.more(hidden), { color: COLOR.textMuted }));
-  } else if (subject.noteWhenUndubbed) {
-    children.push(text({ fontSize: 26, color: COLOR.textMuted }, strings.noDubbing));
-  }
-  return children.length > 0
-    ? box({ flexWrap: "wrap", alignItems: "center", gap: 12 }, children)
-    : null;
+  // At most MAX_LANGUAGE_CHIPS chips, so the row never wraps: the last slot says how many more.
+  const overflowing = card.languages.length > MAX_LANGUAGE_CHIPS;
+  const shown = card.languages.slice(0, overflowing ? MAX_LANGUAGE_CHIPS - 1 : undefined);
+  const hidden = card.languages.length - shown.length;
+  return box({ flexDirection: "column", gap: 14 }, [
+    sectionLabel(subjectStrings(strings, card.subject).languages),
+    box({ gap: 12 }, [
+      ...shown.map((language) => chip(language)),
+      hidden > 0 ? chip(strings.more(hidden), { color: COLOR.textMuted }) : null,
+    ]),
+  ]);
 }
 
 function stripRow(card: OgEntityCard): OgElement | null {
   if (card.strip.length === 0) return null;
   return box(
     { gap: 12 },
-    card.strip.slice(0, 4).map((poster) =>
+    card.strip.slice(0, 5).map((poster) =>
       image(poster, STRIP_POSTER.width, STRIP_POSTER.height, {
         borderRadius: 8,
         objectFit: "cover",
-        border: "2px solid rgba(255, 255, 255, 0.16)",
+        border: "2px solid rgba(255, 255, 255, 0.18)",
       }),
     ),
   );
 }
 
 /**
- * The one card every page kind except the home page uses: an image on the left, and on the right
- * the kind, title and subtitle, the dubbing facts, and the brand. Kind-specific values come from
- * `OG_SUBJECT_STYLES` and the localised strings; nothing here branches on the subject.
+ * The one card every page kind except the home page uses: on the left a single group (kind, title,
+ * subtitle, then the dubbing facts), centred against the image on the right, with the brand in a
+ * footer. Kind-specific values come from `OG_SUBJECT_STYLES` and the localised strings; nothing
+ * here branches on the subject.
  */
 function entityTemplate(card: OgEntityCard): OgElement {
-  const strings = getOgStrings(card.locale);
   const subject = OG_SUBJECT_STYLES[card.subject];
-  const columnWidth = OG_WIDTH - 2 * PAD_X - IMAGE_WIDTH[subject.shape] - GAP;
+  const columnWidth = CONTENT_WIDTH - IMAGE_WIDTH[subject.shape] - GAP;
 
   return frame(
     card.backdrop,
-    box(
-      {
-        position: "absolute",
-        top: 0,
-        left: 0,
-        width: OG_WIDTH,
-        height: OG_HEIGHT,
-        alignItems: "center",
-        padding: `0 ${PAD_X}px`,
-        gap: GAP,
-      },
-      [
-        visual(card),
-        box(
-          {
-            flexDirection: "column",
-            // Satori sizes a flex child to its content, so the text column states its width.
-            width: columnWidth,
-            height: COLUMN_HEIGHT,
-            justifyContent: "space-between",
-          },
-          [
-            box({ flexDirection: "column", gap: 20 }, [
-              box({}, kindChip(subjectStrings(strings, card.subject).label, subject.color)),
-              text(
-                {
-                  fontSize: titleFontSize(card.title, 76),
-                  fontWeight: 700,
-                  lineHeight: 1.1,
-                  lineClamp: 2,
-                  letterSpacing: -1,
-                },
-                card.title,
-              ),
-              card.subtitle
-                ? text({ fontSize: 32, color: COLOR.textMuted, fontWeight: 600 }, card.subtitle)
-                : null,
-            ]),
-            box({ flexDirection: "column", gap: 18 }, [statsRow(card), stripRow(card)]),
-            brandRow(),
-          ],
-        ),
-      ],
-    ),
+    box({ ...FILL, flexDirection: "column" }, [
+      box(
+        {
+          position: "absolute",
+          left: PAD_X,
+          top: 0,
+          width: CONTENT_WIDTH,
+          height: STAGE_HEIGHT,
+          alignItems: "center",
+          justifyContent: "space-between",
+        },
+        [
+          box(
+            {
+              flexDirection: "column",
+              // Satori sizes a flex child to its content, so the text column states its width.
+              width: columnWidth,
+              gap: 28,
+            },
+            [
+              box({ flexDirection: "column", gap: 18 }, [
+                badgeRow(card),
+                text(
+                  {
+                    fontSize: titleFontSize(card.title, 80),
+                    fontWeight: 700,
+                    lineHeight: 1.08,
+                    lineClamp: 2,
+                    letterSpacing: -1.5,
+                  },
+                  card.title,
+                ),
+                card.subtitle
+                  ? text({ fontSize: 32, color: COLOR.textMuted, fontWeight: 600 }, card.subtitle)
+                  : null,
+              ]),
+              languagesBlock(card),
+              stripRow(card),
+            ],
+          ),
+          visual(card),
+        ],
+      ),
+      footer(),
+    ]),
   );
 }
 

@@ -146,8 +146,9 @@ describe("OG image rendering", () => {
         labels.languages,
         card.title,
         card.subtitle,
-        ...LANGUAGES.slice(0, MAX_LANGUAGE_CHIPS),
-        strings.more(LANGUAGES.length - MAX_LANGUAGE_CHIPS),
+        // One chip slot goes to the "+N more" chip, so the row stays on a single line.
+        ...LANGUAGES.slice(0, MAX_LANGUAGE_CHIPS - 1),
+        strings.more(LANGUAGES.length - (MAX_LANGUAGE_CHIPS - 1)),
         "DubbingBase",
         "dubbingbase.com",
         ...(card.roleCount === null ? [] : [strings.role(card.roleCount)]),
