@@ -148,6 +148,7 @@
                         class="w-full h-full object-cover transition-transform duration-300"
                         alt="Actor"
                       />
+                      <PortraitPlaceholder v-else :name="actor.name" />
                     </component>
                     <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
                       <div
@@ -178,7 +179,9 @@
                         :image="imageFor(actor.characterImageRequest)"
                         :alt="actor.character || actor.workCharacterName || ''"
                         @error="reportImageError(actor.characterImageRequest)"
-                      />
+                      >
+                        <PortraitPlaceholder :name="actor.roleLabel || actor.workCharacterName" />
+                      </CharacterPhoto>
                     </div>
                     <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
                       <div
@@ -221,12 +224,10 @@
                           class="w-full h-full object-cover transition-transform duration-300"
                           alt="Voice Actor"
                         />
-                        <div
+                        <PortraitPlaceholder
                           v-else
-                          class="w-full h-full flex items-center justify-center text-2xl font-bold theme-text-muted"
-                        >
-                          {{ actor.voiceActor.firstname?.[0] }}{{ actor.voiceActor.lastname?.[0] }}
-                        </div>
+                          :name="`${actor.voiceActor.firstname ?? ''} ${actor.voiceActor.lastname ?? ''}`"
+                        />
                       </NuxtLink>
                       <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
                         <div
@@ -264,6 +265,7 @@
                           class="w-full h-full object-cover transition-transform duration-300"
                           alt="Actor"
                         />
+                        <PortraitPlaceholder v-else :name="actor.name" />
                       </component>
                       <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
                         <div
@@ -284,11 +286,9 @@
                     </template>
                     <template v-else>
                       <div
-                        class="w-16 sm:w-full relative block overflow-hidden rounded-xl aspect-[2/3] theme-surface-raised theme-input sm:mb-3 flex items-center justify-center border border-dashed theme-border-subtle theme-border flex-shrink-0"
+                        class="w-16 sm:w-full relative block overflow-hidden rounded-xl aspect-[2/3] theme-surface-muted sm:mb-3 flex-shrink-0"
                       >
-                        <span class="theme-text-muted theme-text-secondary text-xs text-center px-2"
-                          >?</span
-                        >
+                        <PortraitPlaceholder />
                       </div>
                       <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
                         <div

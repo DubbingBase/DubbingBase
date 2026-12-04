@@ -27,7 +27,7 @@
             loading="lazy"
             decoding="async"
           />
-          <span v-else class="theme-text-muted text-sm font-bold">{{ member.initials }}</span>
+          <PortraitPlaceholder v-else compact :name="member.name" />
         </component>
         <div class="min-w-0 flex-1">
           <NuxtLink
@@ -70,7 +70,6 @@ const members = computed(() => {
       key: number;
       id: number;
       name: string;
-      initials: string;
       picture: string | null;
       hasCredits: boolean;
       jobs: string[];
@@ -90,10 +89,6 @@ const members = computed(() => {
       key: person.id,
       id: person.id,
       name,
-      initials: [person.firstname, person.lastname]
-        .map((part) => (part ? Array.from(part.trim())[0] : undefined))
-        .filter(Boolean)
-        .join(""),
       picture: person.profile_picture ?? null,
       hasCredits: person.has_credits === true,
       jobs: [job],

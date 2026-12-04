@@ -143,6 +143,7 @@
                           class="w-full h-full object-cover transition-transform duration-300"
                           alt="Actor"
                         />
+                        <PortraitPlaceholder v-else :name="actor.name" />
                       </component>
                       <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
                         <div
@@ -174,11 +175,7 @@
                           :alt="actor.character || actor.workCharacterName || ''"
                           @error="reportImageError(actor.characterImageRequest)"
                         >
-                          <div
-                            class="w-full h-full flex items-center justify-center theme-text-muted"
-                          >
-                            <UserIcon class="w-8 h-8 opacity-50" />
-                          </div>
+                          <PortraitPlaceholder :name="actor.character || actor.workCharacterName" />
                         </CharacterPhoto>
                       </div>
                       <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
@@ -280,6 +277,7 @@
                             class="w-full h-full object-cover transition-transform duration-300"
                             alt="Actor"
                           />
+                          <PortraitPlaceholder v-else :name="actor.name" />
                         </component>
                         <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
                           <div
@@ -302,11 +300,7 @@
                         <div
                           class="w-16 sm:w-full relative block overflow-hidden rounded-xl aspect-[2/3] theme-surface-muted sm:mb-3 flex-shrink-0"
                         >
-                          <div
-                            class="w-full h-full flex items-center justify-center theme-text-muted"
-                          >
-                            <UserIcon class="w-8 h-8 opacity-50" />
-                          </div>
+                          <PortraitPlaceholder />
                         </div>
                         <div class="flex flex-col min-w-0 flex-1 w-full overflow-hidden">
                           <div

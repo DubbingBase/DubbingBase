@@ -410,12 +410,7 @@
                           :alt="item.data.actor.name"
                           class="w-full h-full object-cover"
                         />
-                        <div
-                          v-else
-                          class="w-full h-full flex items-center justify-center theme-text-muted"
-                        >
-                          <UserIcon class="w-6 h-6 sm:w-8 sm:h-8 opacity-20" />
-                        </div>
+                        <PortraitPlaceholder :name="item.data.actor.name" />
                       </div>
                       <div class="flex flex-col min-w-0 flex-1">
                         <span
@@ -435,11 +430,7 @@
                       <div
                         class="w-16 sm:w-full aspect-[2/3] rounded-xl overflow-hidden theme-surface-raised theme-surface-muted sm:mb-3 flex-shrink-0"
                       >
-                        <div
-                          class="w-full h-full flex items-center justify-center theme-text-muted"
-                        >
-                          <UserIcon class="w-6 h-6 sm:w-8 sm:h-8 opacity-20" />
-                        </div>
+                        <PortraitPlaceholder />
                       </div>
                       <div class="flex flex-col min-w-0 flex-1">
                         <span
@@ -465,11 +456,7 @@
                           :alt="item.data.character || ''"
                           @error="reportImageError(characterRequest(item))"
                         >
-                          <div
-                            class="w-full h-full flex items-center justify-center theme-text-muted"
-                          >
-                            <UserIcon class="w-6 h-6 sm:w-8 sm:h-8 opacity-20" />
-                          </div>
+                          <PortraitPlaceholder :name="item.data.character" />
                         </CharacterPhoto>
                         <div
                           v-if="item.work.performance"
@@ -532,7 +519,7 @@
                       :alt="group.actor.name || $t('voiceActor.unknownActor')"
                       class="object-cover w-full h-full"
                     />
-                    <UserIcon v-else class="w-full h-full theme-text-muted p-2" />
+                    <PortraitPlaceholder v-else compact :name="group.actor.name" />
                   </div>
                   <div>
                     <h3 class="text-xl font-bold theme-text group-hover:underline">
@@ -559,7 +546,7 @@
                       :alt="group.actor.name || $t('voiceActor.unknownActor')"
                       class="object-cover w-full h-full"
                     />
-                    <UserIcon v-else class="w-full h-full theme-text-muted p-2" />
+                    <PortraitPlaceholder v-else compact :name="group.actor.name" />
                   </div>
                   <div>
                     <h3 class="text-xl font-bold theme-text">
@@ -664,11 +651,7 @@
                               :alt="item.data.character || ''"
                               @error="reportImageError(characterRequest(item))"
                             >
-                              <div
-                                class="w-full h-full flex items-center justify-center theme-text-muted"
-                              >
-                                <UserIcon class="w-6 h-6 opacity-20" />
-                              </div>
+                              <PortraitPlaceholder :name="item.data.character" />
                             </CharacterPhoto>
                             <div
                               v-if="item.work.performance"
@@ -746,7 +729,6 @@ import { fetchVoiceActorPageData } from "../../composables/useVoiceActorPageData
 import { useRouter, useRoute } from "vue-router";
 import {
   Clapperboard as ClapperboardIcon,
-  User as UserIcon,
   BadgeCheck as BadgeCheckIcon,
   Search as SearchIcon,
   Layers as LayersIcon,
@@ -1013,7 +995,7 @@ useHead({
             jobTitle: t("seo.voiceActorTitleFallback"),
             image: validHttpUrl(
               mediaImage(profilePicture.value, { storageBucket: "voice_actor_profile_pictures" }) ||
-              ogImage.value.url,
+                ogImage.value.url,
             ),
             url: pageUrl.value,
             description: voiceActor.value.bio ?? undefined,
