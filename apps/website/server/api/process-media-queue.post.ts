@@ -1451,17 +1451,20 @@ async function handleQueueRequest(event: H3Event) {
             targetUrl = `/game/${payload.tmdb_id}`;
           }
 
+          // Label with the regional dubbing language (fr-FR vs fr-CA), not the
+          // bare Wikipedia language, so same-language regions stay distinguishable.
+          const dubbingLanguage = valid.value.dubbingLanguage;
           await sendDiscordAdminNotification(
-            `Queue Item Processed [${wikipediaLanguage.toUpperCase()}]`,
+            `Queue Item Processed [${dubbingLanguage}]`,
             `Successfully processed **${mediaTitle}**${
               payload.season_number ? ` (Season ${payload.season_number})` : ""
             }${
               payload.episode_number ? ` (Episode ${payload.episode_number})` : ""
-            } [${wikipediaLanguage.toUpperCase()}].\n• Added **${extractResult.creditsAdded ?? 0}** roles\n• Existing overlaps: **${extractResult.creditsOverlapped ?? 0}**; mismatched: **${extractResult.creditsMismatched ?? 0}**${extractResult.creditsMismatched ? " (existing values kept)" : extractResult.creditsOverlapped ? " (all matched)" : ""}\n• Added **${extractResult.changes ?? 0}** new voice actors.\n• LLM model: **${extractResult.llmModel ?? "unknown"}**${extractResult.llmQuota ? ` (quota: ${extractResult.llmQuota})` : ""}${extractResult.note ? `\n• Note: ${extractResult.note}` : ""}`,
+            } [${dubbingLanguage}].\n• Added **${extractResult.creditsAdded ?? 0}** roles\n• Existing overlaps: **${extractResult.creditsOverlapped ?? 0}**; mismatched: **${extractResult.creditsMismatched ?? 0}**${extractResult.creditsMismatched ? " (existing values kept)" : extractResult.creditsOverlapped ? " (all matched)" : ""}\n• Added **${extractResult.changes ?? 0}** new voice actors.\n• LLM model: **${extractResult.llmModel ?? "unknown"}**${extractResult.llmQuota ? ` (quota: ${extractResult.llmQuota})` : ""}${extractResult.note ? `\n• Note: ${extractResult.note}` : ""}`,
             {
               event,
               subject: mediaTitle,
-              tag: `${payload.media_type} · ${String(wikipediaLanguage).toUpperCase()}`,
+              tag: `${payload.media_type} · ${dubbingLanguage}`,
               summary: `+${extractResult.creditsAdded ?? 0} roles · +${extractResult.changes ?? 0} actors${extractResult.creditsMismatched ? ` · ${extractResult.creditsMismatched} mismatched` : ""} · ${extractResult.llmModel ?? "unknown model"}`,
               queue: "wiki_extract",
               ...(extractResult.imageUrl ? { imageUrl: extractResult.imageUrl } : {}),
