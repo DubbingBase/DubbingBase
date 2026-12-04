@@ -4,9 +4,12 @@ import { join, resolve } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import type { Font } from "satori";
 import { describe, expect, it } from "vitest";
-import type { OgCard } from "./card";
+import { OG_SUBJECTS, entityCard, type OgCard, type OgEntityCard, type OgSubject } from "./card";
+import type { OgChild } from "./element";
+import { getOgStrings } from "./strings";
+import { OG_SUBJECT_STYLES, subjectStrings } from "./subjects";
 import { OgBusyError, renderOgPng } from "./render";
-import { buildOgTemplate, titleFontSize } from "./templates";
+import { MAX_LANGUAGE_CHIPS, buildOgTemplate, titleFontSize } from "./templates";
 
 const FONT_DIR = resolve(import.meta.dirname, "../og-fonts");
 const FONTS: Font[] = [
@@ -31,94 +34,60 @@ const thumbs = [
   fakeImage(84, 126, "#64748b", "#0f172a"),
 ];
 
+const LANGUAGES = ["French", "Japanese", "Spanish", "German", "Italian", "Korean"];
+
+/** The same facts for every kind of card, so any difference in output comes from the kind. */
+function fullCard(subject: OgSubject, locale = "en"): OgEntityCard {
+  const person = OG_SUBJECT_STYLES[subject].shape === "portrait";
+  return entityCard({
+    locale,
+    subject,
+    title: person ? "Donald Reignoux" : "The Fellowship of the Ring",
+    subtitle: person ? "French" : "2001",
+    image: person ? portrait : poster,
+    backdrop,
+    roleCount: 312,
+    languages: LANGUAGES,
+    strip: thumbs,
+  });
+}
+
 const CARDS: Record<string, OgCard> = {
   home: { kind: "home", locale: "en" },
   "home-fr": { kind: "home", locale: "fr" },
-  movie: {
-    kind: "media",
-    locale: "en",
-    mediaKind: "movie",
-    title: "The Lord of the Rings: The Fellowship of the Ring",
-    subtitle: "2001",
-    poster,
-    backdrop,
-    languages: ["French", "Japanese", "Spanish", "German", "Italian", "Korean"],
-  },
-  "show-no-images": {
-    kind: "media",
+  ...Object.fromEntries(OG_SUBJECTS.map((subject) => [subject, fullCard(subject)])),
+  "movie-fr-no-images": entityCard({
     locale: "fr",
-    mediaKind: "series",
+    subject: "movie",
     title: "Avatar : le dernier maître de l'air",
     subtitle: "2005",
-    poster: null,
-    backdrop: null,
-    languages: [],
-  },
-  game: {
-    kind: "media",
+  }),
+  "voice-actor-fr-no-picture": entityCard({
+    locale: "fr",
+    subject: "voice-actor",
+    title: "Jean-Baptiste Alexandre de la Rochefoucauld-Montmorency",
+    roleCount: 1,
+  }),
+  "game-es": entityCard({
     locale: "es",
-    mediaKind: "game",
+    subject: "game",
     title: "Baldur's Gate 3",
     subtitle: "2023",
-    poster,
+    image: poster,
     backdrop,
     languages: ["Inglés", "Francés"],
-  },
-  episode: {
-    kind: "media",
-    locale: "en",
-    mediaKind: "episode",
-    title: "The Last Agni Kai",
-    subtitle: "Avatar: The Last Airbender · S3 E20",
-    poster,
-    backdrop,
-    languages: ["French"],
-  },
-  "voice-actor": {
-    kind: "person",
-    locale: "en",
-    personKind: "voice-actor",
-    name: "Donald Reignoux",
-    nationality: "French",
-    portrait,
-    roleCount: 312,
-    languages: ["French", "English"],
-    posters: thumbs,
-  },
-  "voice-actor-initial": {
-    kind: "person",
-    locale: "fr",
-    personKind: "voice-actor",
-    name: "Jean-Baptiste Alexandre de la Rochefoucauld-Montmorency",
-    nationality: null,
-    portrait: null,
-    roleCount: 1,
-    languages: [],
-    posters: [],
-  },
-  actor: {
-    kind: "person",
-    locale: "en",
-    personKind: "actor",
-    name: "Keanu Reeves",
-    nationality: "Canada",
-    portrait,
-    roleCount: null,
-    languages: ["French", "Spanish", "Japanese"],
-    posters: [],
-  },
+  }),
   // Characters Inter does not have; the font loader fetches Noto subsets when it can.
-  "voice-actor-ja": {
-    kind: "person",
+  "voice-actor-ja": entityCard({
     locale: "ja",
-    personKind: "voice-actor",
-    name: "山寺 宏一",
-    nationality: "日本",
-    portrait,
+    subject: "voice-actor",
+    title: "山寺 宏一",
+    subtitle: "日本",
+    image: portrait,
     roleCount: 1200,
     languages: ["日本語"],
-    posters: thumbs.slice(0, 2),
-  },
+    strip: thumbs.slice(0, 2),
+  }),
 };
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
@@ -138,6 +107,69 @@ describe("OG image rendering", () => {
       mkdirSync(previewDir, { recursive: true });
       writeFileSync(join(previewDir, `${name}.png`), png);
     }
+  });
+
+  describe("coherence between kinds of card", () => {
+    function texts(node: OgChild): string[] {
+      if (node === null || node === undefined || node === false) return [];
+      if (typeof node === "string" || typeof node === "number") return [String(node)];
+      if (Array.isArray(node)) return node.flatMap(texts);
+      return texts(node.props.children);
+    }
+    function shape(node: OgChild): string {
+      if (node === null || node === undefined || node === false) return "";
+      if (typeof node === "string" || typeof node === "number") return "text";
+      if (Array.isArray(node)) return node.map(shape).join(",");
+      return `${node.type}(${shape(node.props.children)})`;
+    }
+    const images = (node: OgChild): number =>
+      node === null || node === undefined || typeof node !== "object"
+        ? 0
+        : Array.isArray(node)
+          ? node.reduce((sum: number, child) => sum + images(child), 0)
+          : (node.type === "img" ? 1 : 0) + images(node.props.children);
+
+    it("draws the same elements in the same order for every kind", () => {
+      const shapes = new Set(
+        OG_SUBJECTS.map((subject) => shape(buildOgTemplate(fullCard(subject)))),
+      );
+      expect([...shapes]).toHaveLength(1);
+    });
+
+    it.each(OG_SUBJECTS)("%s shows its kind, title, facts, languages and brand", (subject) => {
+      const card = fullCard(subject);
+      const strings = getOgStrings(card.locale);
+      const shown = texts(buildOgTemplate(card));
+      const labels = subjectStrings(strings, subject);
+      for (const expected of [
+        labels.label,
+        labels.languages,
+        card.title,
+        card.subtitle,
+        ...LANGUAGES.slice(0, MAX_LANGUAGE_CHIPS),
+        strings.more(LANGUAGES.length - MAX_LANGUAGE_CHIPS),
+        "DubbingBase",
+        "dubbingbase.com",
+        ...(card.roleCount === null ? [] : [strings.role(card.roleCount)]),
+      ]) {
+        expect(shown).toContain(expected);
+      }
+      // The image, the backdrop when there is one, the brand mark and the poster strip.
+      expect(images(buildOgTemplate(card))).toBe(
+        1 + (card.backdrop ? 1 : 0) + 1 + card.strip.length,
+      );
+    });
+
+    it("translates every label of every kind in every locale", () => {
+      for (const locale of ["en", "fr", "es", "ja"]) {
+        const strings = getOgStrings(locale);
+        for (const subject of OG_SUBJECTS) {
+          const { label, languages } = subjectStrings(strings, subject);
+          expect(label).not.toBe("");
+          expect(languages).not.toBe("");
+        }
+      }
+    });
   });
 
   it("shrinks long titles in steps", () => {

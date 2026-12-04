@@ -1,40 +1,64 @@
 /**
- * What an Open Graph image shows, already reduced to display values. Loaders build these from
- * the database and the media providers; templates only draw them (presentation layer types).
- * Images are data URIs because the renderer cannot fetch anything itself.
+ * What an Open Graph image shows, reduced to display values. Loaders build these from the database
+ * and the media providers; the template only draws them (presentation layer types). Images are data
+ * URIs because the renderer cannot fetch anything itself.
+ *
+ * Every page kind except the home page is the same card, an `OgEntityCard`. What differs between a
+ * movie, a game and a voice actor lives in one table (`OG_SUBJECTS` in subjects.ts), so a new kind
+ * cannot be added with its own layout or its own labels.
  */
-export type OgMediaKind = "movie" | "series" | "season" | "episode" | "game";
+export const OG_SUBJECTS = [
+  "movie",
+  "series",
+  "season",
+  "episode",
+  "game",
+  "voice-actor",
+  "actor",
+] as const;
+export type OgSubject = (typeof OG_SUBJECTS)[number];
 
 export interface OgHomeCard {
   kind: "home";
   locale: string;
 }
 
-export interface OgMediaCard {
-  kind: "media";
+export interface OgEntityCard {
+  kind: "entity";
   locale: string;
-  mediaKind: OgMediaKind;
+  subject: OgSubject;
+  /** The title of a production, or the name of a person. */
   title: string;
-  /** Year, or "S2 · E5" style context under the title. */
+  /** Year, "Season 2 · 2008", a nationality: one short line under the title. */
   subtitle: string | null;
-  poster: string | null;
+  /** Poster, cover or portrait. */
+  image: string | null;
   backdrop: string | null;
-  /** Dubbing languages with a cast on the site, as display names, most credited first. */
-  languages: string[];
-}
-
-export interface OgPersonCard {
-  kind: "person";
-  locale: string;
-  personKind: "voice-actor" | "actor";
-  name: string;
-  nationality: string | null;
-  portrait: string | null;
-  /** Credits on DubbingBase; null when it is not counted. */
+  /** Credits on DubbingBase; null when the subject has no such count. */
   roleCount: number | null;
+  /** Dubbing languages as display names, most credited first. */
   languages: string[];
-  /** Posters of some of their productions, at most four. */
-  posters: string[];
+  /** Posters of some of the productions behind `roleCount`, at most four. */
+  strip: string[];
+  /** False when an image or provider call failed, so the card is retried soon instead of kept. */
+  complete: boolean;
 }
 
-export type OgCard = OgHomeCard | OgMediaCard | OgPersonCard;
+export type OgCard = OgHomeCard | OgEntityCard;
+
+/** Fills every optional field, so loaders state only what they know. */
+export function entityCard(
+  fields: Pick<OgEntityCard, "locale" | "subject" | "title"> & Partial<OgEntityCard>,
+): OgEntityCard {
+  return {
+    kind: "entity",
+    subtitle: null,
+    image: null,
+    backdrop: null,
+    roleCount: null,
+    languages: [],
+    strip: [],
+    complete: true,
+    ...fields,
+  };
+}

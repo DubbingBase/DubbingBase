@@ -80,14 +80,15 @@ export class SqliteCache {
 
   /** Binary values such as rendered images, which the text columns above cannot hold. */
   readonly blob = {
-    get: (key: string): Uint8Array | null => {
-      const value = readProperty(
-        this.db
-          .prepare("SELECT value FROM blob_cache WHERE key = ? AND expires_at > ?")
-          .get(key, Date.now()),
-        "value",
-      );
-      return value instanceof Uint8Array ? value : null;
+    get: (key: string): { value: Uint8Array; expiresAt: number } | null => {
+      const row = this.db
+        .prepare("SELECT value, expires_at FROM blob_cache WHERE key = ? AND expires_at > ?")
+        .get(key, Date.now());
+      const value = readProperty(row, "value");
+      const expiresAt = readProperty(row, "expires_at");
+      return value instanceof Uint8Array && typeof expiresAt === "number"
+        ? { value, expiresAt }
+        : null;
     },
     put: (key: string, value: Uint8Array, ttlSeconds: number): void => {
       this.db

@@ -7,8 +7,7 @@ export type CacheProfile =
   | "character-images"
   | "character-images-negative"
   | "static"
-  | "sitemap"
-  | "og-image";
+  | "sitemap";
 
 export const NO_STORE_CACHE_CONTROL = "no-store, no-cache, must-revalidate";
 
@@ -22,8 +21,6 @@ const PUBLIC_CACHE_CONTROL: Record<CacheProfile, string> = {
   "character-images-negative": "public, max-age=3600, stale-while-revalidate=3600",
   static: "public, max-age=86400, stale-while-revalidate=2592000",
   sitemap: "public, max-age=3600, stale-while-revalidate=86400",
-  // Rendered images change with the record, not per visit; crawlers and browsers may keep them.
-  "og-image": "public, max-age=3600, stale-while-revalidate=86400",
 };
 
 const CLOUDFLARE_CACHE_CONTROL: Record<CacheProfile, string> = {
@@ -34,7 +31,6 @@ const CLOUDFLARE_CACHE_CONTROL: Record<CacheProfile, string> = {
   "character-images-negative": "public, max-age=86400, stale-while-revalidate=3600",
   static: "public, max-age=604800, stale-while-revalidate=2592000",
   sitemap: "public, max-age=86400, stale-while-revalidate=86400",
-  "og-image": "public, max-age=86400, stale-while-revalidate=604800",
 };
 
 function readMaxAge(cacheControl: string): number {

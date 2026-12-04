@@ -12,12 +12,19 @@ import { useIgdbClient, useTmdbClient } from "../utils/index";
 import { useSupabaseAdmin } from "../utils/db/client";
 import { withMediaServiceTimeout } from "../utils/media-request";
 import { asString } from "../utils/narrow";
-import type { OgCard } from "./card";
-import { fetchImageDataUri, storageHosts } from "./images";
+import { entityCard, type OgCard, type OgEntityCard } from "./card";
+import { createImageLoader, storageHosts, type ImageLoader } from "./images";
 import type { OgTarget } from "./target";
 
 const POSTER_CANDIDATES = 6;
 const MAX_POSTERS = 4;
+const MAX_WORK_ROWS = 1000;
+/**
+ * The PNG carries every pixel of these photos, and some crawlers (WhatsApp) drop previews of
+ * more than a few hundred KB. The poster is shown at about its own size; the backdrop sits under
+ * a dark scrim, where upscaling a small image reads as a soft blur and costs a fraction of the bytes.
+ */
+const IMAGE_SIZES = { poster: "w342", backdrop: "w300" } as const;
 
 function tmdbLanguage(locale: string): string {
   return APP_LOCALES.find((candidate) => candidate.code === locale)?.language ?? "en-US";
@@ -34,6 +41,19 @@ function readYear(source: unknown, key: string): string | null {
 
 function isNotFound(error: unknown): boolean {
   return readProperty(error, "statusCode") === 404;
+}
+
+/** A TMDB lookup that reports a missing record as null and lets every other failure through. */
+async function tmdbLookup(
+  request: () => Promise<Record<string, unknown>>,
+  dependency: string,
+): Promise<Record<string, unknown> | null> {
+  try {
+    return await withMediaServiceTimeout(request, dependency);
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
+  }
 }
 
 /** Languages most credited first, one entry per language (fr-FR and fr-CA both read "French"). */
@@ -60,41 +80,76 @@ async function mediaDubbingLanguages(
     kind,
     contentId,
   );
-  if (error) return [];
+  // The card is only as complete as this lookup: without it the languages row would be wrong.
+  if (error) throw error;
   return languageNames(
     data.map((project) => project.language),
     locale,
   );
 }
 
+interface WorkRow {
+  created_at: string | null;
+  dubbing_projects: {
+    language: string;
+    media: { id: number; kind: string; content_id: number } | null;
+  } | null;
+}
+
+/** What a person's credits say about them, the same way for voice actors and actors. */
+function summariseWorks(works: readonly WorkRow[], locale: string) {
+  const newestFirst = [...works].sort((left, right) =>
+    (right.created_at ?? "").localeCompare(left.created_at ?? ""),
+  );
+  const seen = new Set<string>();
+  const productions: Array<{ kind: MediaKind; contentId: number }> = [];
+  for (const work of newestFirst) {
+    const ref = mediaRefFromEmbed(work.dubbing_projects?.media);
+    if (!ref || seen.has(`${ref.contentType}:${ref.contentId}`)) continue;
+    seen.add(`${ref.contentType}:${ref.contentId}`);
+    productions.push({ kind: ref.contentType, contentId: ref.contentId });
+  }
+  return {
+    languages: languageNames(
+      works.flatMap((work) => (work.dubbing_projects ? [work.dubbing_projects.language] : [])),
+      locale,
+    ),
+    productions,
+  };
+}
+
 /** Posters of a few productions: provider lookups are cached upstream, failures are skipped. */
 async function productionPosters(
   productions: ReadonlyArray<{ kind: MediaKind; contentId: number }>,
   locale: string,
+  images: ImageLoader,
 ): Promise<string[]> {
   const tmdb = useTmdbClient();
   const igdb = useIgdbClient();
   const language = tmdbLanguage(locale);
-  const urls = await Promise.all(
+  const posters = await Promise.all(
     productions.slice(0, POSTER_CANDIDATES).map(async ({ kind, contentId }) => {
       try {
         if (kind === "movie" || kind === "tv") {
           const details = await tmdb.fetchMediaSummary(contentId, kind, language);
-          return resolveMediaImage(readString(details, "poster_path"), { tmdbSize: "w185" });
+          return images.load(
+            resolveMediaImage(readString(details, "poster_path"), { tmdbSize: "w185" }),
+          );
         }
         if (kind === "video_game") {
           const game = await igdb.getGame(contentId, true);
-          return resolveMediaImage(game?.cover?.image_id ? `igdb:${game.cover.image_id}` : null, {
-            igdbSize: "cover_big",
-          });
+          return images.load(
+            resolveMediaImage(game?.cover?.image_id ? `igdb:${game.cover.image_id}` : null, {
+              igdbSize: "cover_big",
+            }),
+          );
         }
       } catch {
-        // A production without a poster is left out.
+        images.markFailed();
       }
       return null;
     }),
   );
-  const posters = await Promise.all(urls.map((url) => fetchImageDataUri(url)));
   return posters.filter((poster): poster is string => poster !== null).slice(0, MAX_POSTERS);
 }
 
@@ -109,229 +164,207 @@ async function voiceActorCard(id: number, locale: string): Promise<OgCard | null
   if (error) throw error;
   if (!data) return null;
 
-  const name =
-    data.voice_actor_name?.trim() || `${data.firstname} ${data.lastname}`.trim() || "DubbingBase";
   const supabaseUrl = asString(useRuntimeConfig().supabaseUrl);
-  const portraitUrl = resolveMediaImage(data.profile_picture, {
-    storageBase: supabaseUrl ?? "",
-    storageBucket: VOICE_ACTOR_IMAGE_BUCKET,
-  });
-
-  // Newest credits first, one poster per production.
-  const works = [...data.work].sort((left, right) =>
-    (right.created_at ?? "").localeCompare(left.created_at ?? ""),
-  );
-  const seen = new Set<string>();
-  const productions: Array<{ kind: MediaKind; contentId: number }> = [];
-  for (const work of works) {
-    const ref = mediaRefFromEmbed(work.dubbing_projects?.media);
-    if (!ref || seen.has(`${ref.contentType}:${ref.contentId}`)) continue;
-    seen.add(`${ref.contentType}:${ref.contentId}`);
-    productions.push({ kind: ref.contentType, contentId: ref.contentId });
-  }
-
-  const [portrait, posters] = await Promise.all([
-    fetchImageDataUri(portraitUrl, storageHosts(supabaseUrl)),
-    productionPosters(productions, locale),
+  const images = createImageLoader(storageHosts(supabaseUrl));
+  const { languages, productions } = summariseWorks(data.work, locale);
+  const [image, strip] = await Promise.all([
+    images.load(
+      resolveMediaImage(data.profile_picture, {
+        storageBase: supabaseUrl ?? "",
+        storageBucket: VOICE_ACTOR_IMAGE_BUCKET,
+      }),
+    ),
+    productionPosters(productions, locale, images),
   ]);
 
-  return {
-    kind: "person",
+  return entityCard({
     locale,
-    personKind: "voice-actor",
-    name,
-    nationality: data.nationality?.trim() || null,
-    portrait,
+    subject: "voice-actor",
+    title:
+      data.voice_actor_name?.trim() || `${data.firstname} ${data.lastname}`.trim() || "DubbingBase",
+    subtitle: data.nationality?.trim() || null,
+    image,
     roleCount: data.work.length,
-    languages: languageNames(
-      data.work.flatMap((work) => (work.dubbing_projects ? [work.dubbing_projects.language] : [])),
-      locale,
-    ),
-    posters,
-  };
+    languages,
+    strip,
+    complete: !images.failed,
+  });
 }
 
 async function actorCard(id: number, locale: string): Promise<OgCard | null> {
-  let person;
-  try {
-    person = await withMediaServiceTimeout(
-      () => useTmdbClient().get(`person/${id}`, undefined, tmdbLanguage(locale)),
-      "TMDB person",
-    );
-  } catch (error) {
-    if (isNotFound(error)) return null;
-    throw error;
-  }
-  const { data } = await useSupabaseAdmin()
-    .from("work")
-    .select("dubbing_projects(language)")
-    .eq("actor_id", id)
-    .limit(500);
-  const portrait = await fetchImageDataUri(
-    resolveMediaImage(readString(person, "profile_path"), { tmdbSize: "w500" }),
+  const person = await tmdbLookup(
+    () => useTmdbClient().get(`person/${id}`, undefined, tmdbLanguage(locale)),
+    "TMDB person",
   );
-  return {
-    kind: "person",
-    locale,
-    personKind: "actor",
-    name: readString(person, "name") ?? "DubbingBase",
-    nationality: readString(person, "place_of_birth")?.split(",").at(-1)?.trim() ?? null,
-    portrait,
-    roleCount: null,
-    languages: languageNames(
-      (data ?? []).flatMap((work) =>
-        work.dubbing_projects ? [work.dubbing_projects.language] : [],
-      ),
-      locale,
+  if (!person) return null;
+  const { data, count, error } = await useSupabaseAdmin()
+    .from("work")
+    .select("created_at, dubbing_projects(language, media:media_id(id,kind,content_id))", {
+      count: "exact",
+    })
+    .eq("actor_id", id)
+    .limit(MAX_WORK_ROWS);
+  if (error) throw error;
+
+  const images = createImageLoader();
+  const { languages, productions } = summariseWorks(data, locale);
+  const [image, strip] = await Promise.all([
+    images.load(
+      resolveMediaImage(readString(person, "profile_path"), { tmdbSize: IMAGE_SIZES.poster }),
     ),
-    posters: [],
-  };
+    productionPosters(productions, locale, images),
+  ]);
+  return entityCard({
+    locale,
+    subject: "actor",
+    title: readString(person, "name") ?? "DubbingBase",
+    image,
+    roleCount: count ?? data.length,
+    languages,
+    strip,
+    complete: !images.failed,
+  });
 }
 
-async function tmdbShow(id: number, locale: string) {
-  try {
-    return await withMediaServiceTimeout(
-      () => useTmdbClient().fetchMediaSummary(id, "tv", tmdbLanguage(locale)),
-      "TMDB show",
-    );
-  } catch (error) {
-    if (isNotFound(error)) return null;
-    throw error;
-  }
+/** The poster, backdrop and languages every production card (movie, show, season, episode) has. */
+async function productionImages(
+  images: ImageLoader,
+  paths: { poster: string | null; backdrop: string | null },
+  kind: MediaKind,
+  contentId: number,
+  locale: string,
+): Promise<Pick<OgEntityCard, "image" | "backdrop" | "languages">> {
+  const [image, backdrop, languages] = await Promise.all([
+    images.load(resolveMediaImage(paths.poster, { tmdbSize: IMAGE_SIZES.poster })),
+    images.load(resolveMediaImage(paths.backdrop, { tmdbSize: IMAGE_SIZES.backdrop })),
+    mediaDubbingLanguages(kind, contentId, locale),
+  ]);
+  return { image, backdrop, languages };
 }
 
 async function movieOrShowCard(
-  target: Extract<OgTarget, { type: "movie" | "show" }>,
+  target: Extract<OgTarget, { type: "movie" } | { type: "show" }>,
   locale: string,
 ): Promise<OgCard | null> {
   const tmdbKind = target.type === "movie" ? "movie" : "tv";
-  let details;
-  try {
-    details = await withMediaServiceTimeout(
-      () => useTmdbClient().fetchMediaSummary(target.id, tmdbKind, tmdbLanguage(locale)),
-      "TMDB media",
-    );
-  } catch (error) {
-    if (isNotFound(error)) return null;
-    throw error;
-  }
-  const [poster, backdrop, languages] = await Promise.all([
-    fetchImageDataUri(resolveMediaImage(readString(details, "poster_path"), { tmdbSize: "w500" })),
-    fetchImageDataUri(
-      resolveMediaImage(readString(details, "backdrop_path"), { tmdbSize: "w780" }),
-    ),
-    mediaDubbingLanguages(tmdbKind, target.id, locale),
-  ]);
-  return {
-    kind: "media",
+  const details = await tmdbLookup(
+    () => useTmdbClient().fetchMediaSummary(target.id, tmdbKind, tmdbLanguage(locale)),
+    "TMDB media",
+  );
+  if (!details) return null;
+  const images = createImageLoader();
+  return entityCard({
     locale,
-    mediaKind: target.type === "movie" ? "movie" : "series",
+    subject: target.type === "movie" ? "movie" : "series",
     title: readString(details, "title") ?? readString(details, "name") ?? "DubbingBase",
     subtitle: readYear(details, target.type === "movie" ? "release_date" : "first_air_date"),
-    poster,
-    backdrop,
-    languages,
-  };
+    ...(await productionImages(
+      images,
+      {
+        poster: readString(details, "poster_path"),
+        backdrop: readString(details, "backdrop_path"),
+      },
+      tmdbKind,
+      target.id,
+      locale,
+    )),
+    complete: !images.failed,
+  });
 }
 
 async function seasonOrEpisodeCard(
-  target: Extract<OgTarget, { type: "season" | "episode" }>,
+  target: Extract<OgTarget, { type: "season" } | { type: "episode" }>,
   locale: string,
 ): Promise<OgCard | null> {
   const tmdb = useTmdbClient();
   const language = tmdbLanguage(locale);
-  const show = await tmdbShow(target.id, locale);
+  const show = await tmdbLookup(
+    () => tmdb.fetchMediaSummary(target.id, "tv", language),
+    "TMDB show",
+  );
   if (!show) return null;
-  let part;
-  try {
-    part = await withMediaServiceTimeout(
-      () =>
-        target.type === "season"
-          ? tmdb.getSeason(target.id, target.season, language)
-          : tmdb.get(
-              `tv/${target.id}/season/${target.season}/episode/${target.episode}`,
-              undefined,
-              language,
-            ),
-      "TMDB season",
-    );
-  } catch (error) {
-    if (isNotFound(error)) return null;
-    throw error;
-  }
+  const part = await tmdbLookup(
+    () =>
+      target.type === "season"
+        ? tmdb.getSeason(target.id, target.season, language)
+        : tmdb.get(
+            `tv/${target.id}/season/${target.season}/episode/${target.episode}`,
+            undefined,
+            language,
+          ),
+    "TMDB season",
+  );
+  if (!part) return null;
 
   const showName = readString(show, "name") ?? "DubbingBase";
   const showPoster = readString(show, "poster_path");
   const showBackdrop = readString(show, "backdrop_path");
-  // A season has its own poster; an episode keeps the show's and shows its still as backdrop.
-  const posterPath =
-    target.type === "season" ? (readString(part, "poster_path") ?? showPoster) : showPoster;
-  const backdropPath =
-    target.type === "episode" ? (readString(part, "still_path") ?? showBackdrop) : showBackdrop;
-  const [poster, backdrop, languages] = await Promise.all([
-    fetchImageDataUri(resolveMediaImage(posterPath, { tmdbSize: "w500" })),
-    fetchImageDataUri(resolveMediaImage(backdropPath, { tmdbSize: "w780" })),
-    mediaDubbingLanguages("tv", target.id, locale),
-  ]);
+  const images = createImageLoader();
+  // A season has its own poster; an episode keeps the show's and uses its still as backdrop.
+  const shown = await productionImages(
+    images,
+    target.type === "season"
+      ? { poster: readString(part, "poster_path") ?? showPoster, backdrop: showBackdrop }
+      : { poster: showPoster, backdrop: readString(part, "still_path") ?? showBackdrop },
+    "tv",
+    target.id,
+    locale,
+  );
 
   if (target.type === "season") {
     const seasonName = readString(part, "name") ?? `Season ${target.season}`;
     const year = readYear(part, "air_date");
-    return {
-      kind: "media",
+    return entityCard({
       locale,
-      mediaKind: "season",
+      subject: "season",
       title: showName,
       subtitle: year ? `${seasonName} · ${year}` : seasonName,
-      poster,
-      backdrop,
-      languages,
-    };
+      ...shown,
+      complete: !images.failed,
+    });
   }
-  return {
-    kind: "media",
+  return entityCard({
     locale,
-    mediaKind: "episode",
+    subject: "episode",
     title: readString(part, "name") ?? `${showName} S${target.season}E${target.episode}`,
     subtitle: `${showName} · S${target.season} E${target.episode}`,
-    poster,
-    backdrop,
-    languages,
-  };
+    ...shown,
+    complete: !images.failed,
+  });
 }
 
 async function gameCard(id: number, locale: string): Promise<OgCard | null> {
   const game = await withMediaServiceTimeout(() => useIgdbClient().getGame(id, true), "IGDB game");
   if (!game) return null;
+  const images = createImageLoader();
   const coverId = game.cover?.image_id;
-  const artworkId = game.artworks?.[0]?.image_id ?? game.screenshots?.[0]?.image_id;
-  const [poster, backdrop, languages] = await Promise.all([
-    fetchImageDataUri(
-      resolveMediaImage(coverId ? `igdb:${coverId}` : null, { igdbSize: "cover_big" }),
-    ),
-    fetchImageDataUri(
-      resolveMediaImage(artworkId ? `igdb:${artworkId}` : null, { igdbSize: "screenshot_huge" }),
+  // Screenshots show the game; the first artwork is often just the logo.
+  const artworkId = game.screenshots?.[0]?.image_id ?? game.artworks?.[0]?.image_id;
+  const [image, backdrop, languages] = await Promise.all([
+    images.load(resolveMediaImage(coverId ? `igdb:${coverId}` : null, { igdbSize: "cover_big" })),
+    images.load(
+      resolveMediaImage(artworkId ? `igdb:${artworkId}` : null, { igdbSize: "screenshot_med" }),
     ),
     mediaDubbingLanguages("video_game", id, locale),
   ]);
-  const released = game.first_release_date
-    ? new Date(game.first_release_date * 1000).getUTCFullYear().toString()
-    : null;
-  return {
-    kind: "media",
+  return entityCard({
     locale,
-    mediaKind: "game",
+    subject: "game",
     title: game.name,
-    subtitle: released,
-    poster,
+    subtitle: game.first_release_date
+      ? new Date(game.first_release_date * 1000).getUTCFullYear().toString()
+      : null,
+    image,
     backdrop,
     languages,
-  };
+    complete: !images.failed,
+  });
 }
 
 /**
  * Collects what the card for `target` shows. Returns null when the record does not exist; throws
- * when a database or provider call fails, so that failure is never cached as a missing page.
+ * when a database or provider call that decides the card's content fails, so that failure is never
+ * cached as a missing page.
  */
 export async function loadOgCard(target: OgTarget, locale: string): Promise<OgCard | null> {
   switch (target.type) {

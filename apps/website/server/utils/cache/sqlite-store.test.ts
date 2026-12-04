@@ -39,7 +39,7 @@ describe("SqliteCache", () => {
     const cache = createCache();
     const bytes = new Uint8Array([0, 137, 80, 78, 71, 255]);
     cache.blob.put("image", bytes, 60);
-    expect(cache.blob.get("image")).toEqual(bytes);
+    expect(cache.blob.get("image")?.value).toEqual(bytes);
     expect(cache.blob.get("other")).toBeNull();
 
     vi.advanceTimersByTime(61_000);

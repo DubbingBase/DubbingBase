@@ -35,40 +35,63 @@ export function storageHosts(supabaseUrl: string | undefined): string[] {
   }
 }
 
+export interface ImageLoader {
+  /** The image as a data URI, or null when there is none or it could not be fetched. */
+  load(imageUrl: string | null | undefined): Promise<string | null>;
+  /** Records a failure that is not an image download (a provider lookup for a poster). */
+  markFailed(): void;
+  /** True once anything failed in a way a retry could fix; the card is then short-lived. */
+  readonly failed: boolean;
+}
+
 /**
- * Downloads an image for embedding. Only provider CDNs and our own storage are contacted, so an
- * address saved in the database can never make the server request an internal host; redirects are
- * not followed for the same reason. Any failure yields null and the card draws a placeholder.
+ * Downloads images for embedding, remembering whether any download failed so the card can be
+ * marked incomplete. Only provider CDNs and our own storage are contacted, so an address saved in
+ * the database can never make the server request an internal host; redirects are not followed for
+ * the same reason. An address that is not allowed, or not an image, is a permanent "no image", not
+ * a failure.
  */
-export async function fetchImageDataUri(
-  imageUrl: string | null | undefined,
-  extraHosts: readonly string[] = [],
-): Promise<string | null> {
-  if (!imageUrl) return null;
-  let url: URL;
-  try {
-    url = new URL(imageUrl);
-  } catch {
-    return null;
-  }
-  if (!isAllowedHost(url, extraHosts)) return null;
-  try {
-    const response = await fetch(url, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
-    });
-    if (!response.ok) return null;
-    const contentType = response.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
-    if (!IMAGE_TYPES.has(contentType)) return null;
-    const declared = Number(response.headers.get("content-length"));
-    if (declared > MAX_IMAGE_BYTES) return null;
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) return null;
-    return `data:${contentType};base64,${bytes.toString("base64")}`;
-  } catch (error) {
-    if (readProperty(error, "name") !== "TimeoutError") {
-      console.warn("[OG] Image download failed:", url.hostname);
-    }
-    return null;
-  }
+export function createImageLoader(extraHosts: readonly string[] = []): ImageLoader {
+  let failed = false;
+  return {
+    get failed() {
+      return failed;
+    },
+    markFailed() {
+      failed = true;
+    },
+    async load(imageUrl) {
+      if (!imageUrl) return null;
+      let url: URL;
+      try {
+        url = new URL(imageUrl);
+      } catch {
+        return null;
+      }
+      if (!isAllowedHost(url, extraHosts)) return null;
+      try {
+        const response = await fetch(url, {
+          redirect: "manual",
+          signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
+        });
+        if (!response.ok) {
+          // A missing image will stay missing; a server error or throttling may pass.
+          if (response.status >= 429) failed = true;
+          return null;
+        }
+        const contentType = response.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
+        if (!IMAGE_TYPES.has(contentType)) return null;
+        if (Number(response.headers.get("content-length")) > MAX_IMAGE_BYTES) return null;
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) return null;
+        return `data:${contentType};base64,${bytes.toString("base64")}`;
+      } catch (error) {
+        failed = true;
+        if (readProperty(error, "name") !== "TimeoutError") {
+          console.warn("[OG] Image download failed:", url.hostname);
+        }
+        return null;
+      }
+    },
+  };
 }

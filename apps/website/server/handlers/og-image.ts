@@ -8,13 +8,13 @@ import {
   setResponseStatus,
 } from "h3";
 import { getOrRenderOgImage } from "../og/cache";
+import { cardTtlSeconds, ogCacheControl } from "../og/policy";
 import { loadOgCard } from "../og/cards";
 import { OgBusyError, renderOgPng } from "../og/render";
 import { resolveOgLocale } from "../og/strings";
 import { ogTargetKey, parseOgPath } from "../og/target";
 import { OG_TEMPLATE_VERSION } from "../../shared/og-image";
 import { buildOgTemplate } from "../og/templates";
-import { setPublicCacheHeaders } from "../utils/cache/http";
 import { asString } from "../utils/narrow";
 
 const FALLBACK_IMAGE = "/android-chrome-512x512.png";
@@ -36,7 +36,11 @@ export default defineEventHandler(async (event) => {
   try {
     image = await getOrRenderOgImage(key, async () => {
       const card = await loadOgCard(target, locale);
-      return card ? renderOgPng(buildOgTemplate(card), { locale }) : null;
+      if (!card) return null;
+      return {
+        png: await renderOgPng(buildOgTemplate(card), { locale }),
+        ttlSeconds: cardTtlSeconds(card),
+      };
     });
   } catch (error) {
     if (error instanceof OgBusyError) {
@@ -55,7 +59,13 @@ export default defineEventHandler(async (event) => {
   }
   if (!image) throw createError({ statusCode: 404, statusMessage: "Nothing to preview" });
 
-  setPublicCacheHeaders(event, "og-image");
+  // The headers follow the time the image has left in our cache, so a card that was rendered
+  // while a provider was failing is never held by browsers or the CDN for longer than we hold it.
+  const { cacheControl, cdnCacheControl } = ogCacheControl((image.expiresAt - Date.now()) / 1000);
+  removeResponseHeader(event, "Pragma");
+  removeResponseHeader(event, "Expires");
+  setHeader(event, "Cache-Control", cacheControl);
+  setHeader(event, "Cloudflare-CDN-Cache-Control", cdnCacheControl);
   setHeader(event, "Content-Type", "image/png");
   setHeader(event, "ETag", image.etag);
   setHeader(event, "Content-Disposition", "inline");

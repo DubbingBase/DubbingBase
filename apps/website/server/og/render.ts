@@ -1,5 +1,6 @@
 import { renderAsync } from "@resvg/resvg-js";
 import satori from "satori";
+import sharp from "sharp";
 import type { OgElement } from "./element";
 import type { Font } from "satori";
 import { loadAdditionalFont, loadBaseFonts } from "./fonts";
@@ -35,6 +36,24 @@ function release(): void {
   else running -= 1;
 }
 
+/**
+ * Rasterised photos make lossless PNGs of 0.5 to 1 MB, and some crawlers (WhatsApp) drop previews
+ * that heavy. An adaptive 256-colour palette with dithering keeps them visually identical at a
+ * fifth of the size. The original is kept if quantizing fails or does not help.
+ */
+async function shrinkPng(png: Uint8Array): Promise<Uint8Array> {
+  try {
+    const smaller = await sharp(png).png({ palette: true, quality: 85, effort: 6 }).toBuffer();
+    return smaller.byteLength < png.byteLength ? smaller : png;
+  } catch (error) {
+    console.warn(
+      "[OG] Could not quantize the PNG:",
+      error instanceof Error ? error.message : error,
+    );
+    return png;
+  }
+}
+
 export async function renderOgPng(
   template: OgElement,
   options: { locale?: string; fonts?: Font[] } = {},
@@ -56,7 +75,7 @@ export async function renderOgPng(
     });
     const png = image.asPng();
     if (png.byteLength === 0) throw new Error("The OG renderer returned an empty PNG");
-    return png;
+    return await shrinkPng(png);
   } finally {
     release();
   }
