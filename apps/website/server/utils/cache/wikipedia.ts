@@ -13,7 +13,7 @@ interface WikidataSitelinksResponse {
 }
 
 interface WikidataSearchResponse {
-  search: Array<{ id: string; label?: string; description?: string }>;
+  search: Array<{ id: string }>;
 }
 
 interface WikipediaPageInfoResponse {
@@ -66,15 +66,7 @@ function parseWikidataSearch(value: unknown): WikidataSearchResponse {
   const root = isJsonObject(value) ? value : {};
   const search = Array.isArray(root.search)
     ? root.search.flatMap((item) =>
-        isJsonObject(item) && typeof item.id === "string"
-          ? [
-              {
-                id: item.id,
-                ...(typeof item.label === "string" ? { label: item.label } : {}),
-                ...(typeof item.description === "string" ? { description: item.description } : {}),
-              },
-            ]
-          : [],
+        isJsonObject(item) && typeof item.id === "string" ? [{ id: item.id }] : [],
       )
     : [];
   return { search };

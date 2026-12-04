@@ -12,7 +12,7 @@ export type NavigateCandidate = {
 /** The Wikidata lookups the check needs. */
 export type WikidataLookup = Pick<
   WikipediaCache,
-  "findWikidataIdByStatement" | "searchWikidataEntities" | "getAllSitelinksEntity"
+  "findWikidataIdByStatement" | "getAllSitelinksEntity"
 >;
 
 type CandidateMediaType = "movie" | "tv" | "video_game";
@@ -23,24 +23,12 @@ function nonEmptyString(value: unknown): string | undefined {
 
 /**
  * The Wikidata item of a game, or null. IGDB's id is stored on the item as property P5794, so the
- * game is found by that id and cannot be mistaken for a namesake ("Control", "Inside", "Fez").
- * Without that statement the name is searched, and only an item described as a video game counts.
+ * game is found by that id and cannot be mistaken for a namesake ("Control", "Inside", "Fez"). A
+ * game without that statement is not queued: guessing from its name could scan the wrong page.
  */
 async function findGameWikiId(media: unknown, wiki: WikidataLookup): Promise<string | null> {
   const slug = nonEmptyString(readProperty(media, "slug"));
-  if (slug) {
-    const byId = await wiki.findWikidataIdByStatement("P5794", slug);
-    if (byId) return byId;
-  }
-  const name = nonEmptyString(readProperty(media, "name"));
-  if (!name) return null;
-  const { search } = await wiki.searchWikidataEntities(name, "en");
-  const match = search.find(
-    (item) =>
-      /video game/i.test(item.description ?? "") &&
-      item.label?.toLowerCase() === name.toLowerCase(),
-  );
-  return match?.id ?? null;
+  return slug ? wiki.findWikidataIdByStatement("P5794", slug) : null;
 }
 
 /**

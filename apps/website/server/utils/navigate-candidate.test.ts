@@ -3,17 +3,14 @@ import { resolveNavigateCandidate } from "./navigate-candidate";
 
 function fakeWiki(options: {
   byStatement?: string | null;
-  search?: Array<{ id: string; label?: string; description?: string }>;
   sitelinks?: Record<string, { title: string }>;
 }) {
-  const wiki = {
+  return {
     findWikidataIdByStatement: vi.fn(async () => options.byStatement ?? null),
-    searchWikidataEntities: vi.fn(async () => ({ search: options.search ?? [] })),
     getAllSitelinksEntity: vi.fn(async (id: string) => ({
       entities: { [id]: { sitelinks: options.sitelinks ?? { enwiki: { title: "Page" } } } },
     })),
   };
-  return wiki;
 }
 
 const movie = {
@@ -31,7 +28,6 @@ describe("resolveNavigateCandidate", () => {
       title: "The Father",
       posterPath: "/p.jpg",
     });
-    expect(wiki.searchWikidataEntities).not.toHaveBeenCalled();
   });
 
   it("reads a show's name", async () => {
@@ -56,7 +52,7 @@ describe("resolveNavigateCandidate", () => {
     expect(await resolveNavigateCandidate(movie, "movie", none)).toBeNull();
   });
 
-  it("finds a game by its IGDB id and never searches the name", async () => {
+  it("finds a game by its IGDB id", async () => {
     const wiki = fakeWiki({ byStatement: "Q115641620" });
     expect(await resolveNavigateCandidate(game, "video_game", wiki)).toEqual({
       wikiId: "Q115641620",
@@ -64,31 +60,17 @@ describe("resolveNavigateCandidate", () => {
       posterPath: "co9abc",
     });
     expect(wiki.findWikidataIdByStatement).toHaveBeenCalledWith("P5794", "hades-ii");
-    expect(wiki.searchWikidataEntities).not.toHaveBeenCalled();
   });
 
-  it("falls back to the name, taking only an item described as a video game with that name", async () => {
-    const wiki = fakeWiki({
-      search: [
-        { id: "Q1", label: "Control", description: "2016 studio album by Kensington" },
-        { id: "Q2", label: "Control Z", description: "2020 video game" },
-        { id: "Q3", label: "Control", description: "2019 action-adventure video game" },
-      ],
-    });
-    const result = await resolveNavigateCandidate(
-      { name: "Control", slug: "control" },
-      "video_game",
-      wiki,
-    );
-    expect(result?.wikiId).toBe("Q3");
+  it("does not queue a game Wikidata has no IGDB id for, and does not guess from its name", async () => {
+    const wiki = fakeWiki({ byStatement: null });
+    expect(await resolveNavigateCandidate(game, "video_game", wiki)).toBeNull();
+    expect(wiki.getAllSitelinksEntity).not.toHaveBeenCalled();
+    expect(await resolveNavigateCandidate({ name: "Hades II" }, "video_game", wiki)).toBeNull();
   });
 
-  it("returns null for a game whose name only matches things that are not video games", async () => {
-    const wiki = fakeWiki({
-      search: [{ id: "Q1", label: "Inside", description: "2016 film" }],
-    });
-    expect(
-      await resolveNavigateCandidate({ name: "Inside", slug: "inside" }, "video_game", wiki),
-    ).toBeNull();
+  it("returns null for a game whose item has no Wikipedia article", async () => {
+    const wiki = fakeWiki({ byStatement: "Q1", sitelinks: {} });
+    expect(await resolveNavigateCandidate(game, "video_game", wiki)).toBeNull();
   });
 });
