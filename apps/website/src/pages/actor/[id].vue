@@ -534,7 +534,12 @@ const voiceActorItems = filteredUniqueVoiceActorsByLanguage;
 const voiceActorsTotal = computed(() => voiceActorItems.value.length);
 const filmographyItems = enhancedFilmography;
 function characterRequest(item: { id: number; media_type: "movie" | "tv"; character: string }) {
-  return { mediaType: item.media_type, mediaId: item.id, names: [item.character] };
+  return {
+    mediaType: item.media_type,
+    mediaId: item.id,
+    names: [item.character],
+    performer: { name: actor.value?.name },
+  };
 }
 const characterImageRequests = computed(() => filmographyItems.value.map(characterRequest));
 const { activeRequests, observe: observeCharacterImages } =

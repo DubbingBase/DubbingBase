@@ -29,7 +29,7 @@ vi.mock("vue-i18n", async (importOriginal) => ({
 type Pending = { respond: () => unknown | Promise<unknown> };
 type Roster = {
   tvdbId?: number | null;
-  characters?: Array<{ id: string; name: string; image: string | null }>;
+  characters?: Array<{ id: string; name: string; image: string | null; performer?: string }>;
   degraded?: boolean;
 };
 // TVDB casts: one queued answer per production request.
@@ -91,6 +91,25 @@ beforeEach(() => {
 });
 
 describe("useCharacterImages", () => {
+  it("keeps same-name character cards separate by performer while sharing the cast lookup", async () => {
+    const rick = { mediaType: "tv" as const, mediaId: 60625, names: ["Rick Sanchez (voice)"] };
+    const recent = { ...rick, performer: { name: "Ian Cardoni", singleRole: true } };
+    const earlier = { ...rick, performer: { name: "Justin Roiland" } };
+    replyRoster({
+      characters: [
+        { id: "1", name: "Rick Sanchez", image: "https://t/1.jpg", performer: "Ian Cardoni" },
+        { id: "2", name: "Rick Sanchez", image: "https://t/2.jpg", performer: "Justin Roiland" },
+      ],
+    });
+
+    const { api } = setup([recent, earlier, rick]);
+    await flushPromises();
+    expect(api.characterIdFor(recent)).toBe("1");
+    expect(api.characterIdFor(earlier)).toBe("2");
+    expect(api.characterIdFor(rick)).toBeUndefined();
+    expect(rosterQueries).toHaveLength(1);
+  });
+
   it("builds a stable key and ignores cards without a role name", () => {
     expect(characterImageKey(ron(671))).toBe(key(671));
     expect(characterImageKey({ mediaType: "tv", mediaId: 1, names: [null, " "] })).toBeNull();
@@ -116,7 +135,9 @@ describe("useCharacterImages", () => {
     const { requests, api } = setup([ron(671), hermione(671)]);
     await flushPromises();
 
-    expect(rosterQueries).toEqual([{ mediaType: "movie", mediaId: "671", lang: "en-US" }]);
+    expect(rosterQueries).toEqual([
+      { mediaType: "movie", mediaId: "671", lang: "en-US", includePerformer: "1" },
+    ]);
     expect(api.imageFor(ron(671))?.src).toBe("https://t/ron.jpg");
     expect(api.imageFor(ron(671))?.source).toBe("tvdb");
     expect(api.imageFor(hermione(671))?.src).toBe("https://t/hermione.jpg");
@@ -192,10 +213,18 @@ describe("useCharacterImages", () => {
     await flushPromises();
 
     expect(rosterQueries).toEqual([
-      { mediaType: "movie", mediaId: "674", lang: "en-US" },
-      { productions: "movie:671,movie:672,movie:673,movie:675", lang: "en-US" },
-      { productions: "movie:676,movie:677,movie:678,movie:679", lang: "en-US" },
-      { mediaType: "movie", mediaId: "680", lang: "en-US" },
+      { mediaType: "movie", mediaId: "674", lang: "en-US", includePerformer: "1" },
+      {
+        productions: "movie:671,movie:672,movie:673,movie:675",
+        lang: "en-US",
+        includePerformer: "1",
+      },
+      {
+        productions: "movie:676,movie:677,movie:678,movie:679",
+        lang: "en-US",
+        includePerformer: "1",
+      },
+      { mediaType: "movie", mediaId: "680", lang: "en-US", includePerformer: "1" },
     ]);
     for (const id of films) expect(api.imageFor(ron(id))?.src).toBe(RON.image);
 
@@ -225,9 +254,9 @@ describe("useCharacterImages", () => {
     requests.value = [ron(671), ron(672)];
     await flushPromises();
     expect(rosterQueries).toEqual([
-      { mediaType: "movie", mediaId: "670", lang: "en-US" },
-      { productions: "movie:671,movie:672", lang: "en-US" },
-      { mediaType: "movie", mediaId: "672", lang: "en-US" },
+      { mediaType: "movie", mediaId: "670", lang: "en-US", includePerformer: "1" },
+      { productions: "movie:671,movie:672", lang: "en-US", includePerformer: "1" },
+      { mediaType: "movie", mediaId: "672", lang: "en-US", includePerformer: "1" },
     ]);
     expect(api.imageFor(ron(672))?.src).toBe(RON.image);
   });
@@ -246,12 +275,19 @@ describe("useCharacterImages", () => {
     expect(rosterQueries).toHaveLength(5);
   });
 
-  it("shows the placeholder, but keeps the character page, for a role TVDB has no image for", async () => {
+  it("keeps the character page for a role without a portrait after revisiting", async () => {
     replyRoster({ characters: [{ id: "56", name: "Hermione Granger", image: null }] });
     const { api } = setup([hermione(671)]);
     await flushPromises();
     expect(api.imageFor(hermione(671))).toBeNull();
     expect(api.characterIdFor(hermione(671))).toBe("56");
+    unmounts.pop()?.();
+
+    const revisited = setup([hermione(671)]);
+    await flushPromises();
+    expect(revisited.api.imageFor(hermione(671))).toBeNull();
+    expect(revisited.api.characterIdFor(hermione(671))).toBe("56");
+    expect(rosterQueries).toHaveLength(1);
   });
 
   it("shows the placeholder when the browser cannot load a portrait, and does not remember it", async () => {

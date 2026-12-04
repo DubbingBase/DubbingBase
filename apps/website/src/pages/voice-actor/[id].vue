@@ -1097,6 +1097,7 @@ function characterRequest(item: VoiceActorWorkItem) {
   return {
     mediaType: contentType === "tv" ? ("tv" as const) : ("movie" as const),
     mediaId: contentId ?? "",
+    performer: { name: item.data.actor?.name },
     names:
       (contentType === "movie" || contentType === "tv") && contentId ? [item.data.character] : [],
   };

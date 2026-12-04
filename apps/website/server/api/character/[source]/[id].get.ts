@@ -4,6 +4,7 @@ import {
   isRecord,
   MEDIA_EMBED,
   mediaRefFromEmbed,
+  readPath,
   readProperty,
   selectTvdbCharacter,
 } from "@app/shared-logic";
@@ -51,35 +52,82 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 404, statusMessage: "Character appearance not found" });
     }
 
+    const language = getHeader(event, "accept-language");
     const tmdbClient = useTmdbClient();
-    const mediaService = new MediaService(tmdbClient, getHeader(event, "accept-language"));
+    const mediaService = new MediaService(tmdbClient, language);
     const { media } = await mediaService.getMediaWithVoiceActors(mediaType, mediaId, {
       includeCollection: false,
       includeCreditsCrew: false,
       projection: "media-page",
     });
-    const { characters } = await mediaService.getCharacterProfilePictures(
-      mediaType,
-      mediaId,
-      async () => media,
-    );
+    const [{ characters }, showCast] = await Promise.all([
+      mediaService.getCharacterProfilePictures(mediaType, mediaId, async () => media),
+      mediaType === "tv"
+        ? tmdbClient
+            .fetchMediaCredits("tv", mediaId, language)
+            .then(({ cast }) => cast ?? [])
+            .catch(() => [])
+        : [],
+    ]);
     const character = characters.find((candidate) => String(candidate.id) === id);
     if (!character) throw createError({ statusCode: 404, statusMessage: "Character not found" });
 
-    const providerCharacter = await loadTvdbCharacter(
-      characterId,
-      getHeader(event, "accept-language"),
-    );
+    const providerCharacter = await loadTvdbCharacter(characterId, language);
     const name =
       typeof providerCharacter?.name === "string" ? providerCharacter.name : character.name;
-    const matchesCharacter = (roleName: unknown): boolean =>
-      typeof roleName === "string" && selectTvdbCharacter([roleName], characters)?.id === id;
-    const projects = matchesCharacter(character.name)
-      ? await getDubbingProjects(mediaId, mediaType)
-      : [];
+    const movieCast = readPath(media, "credits", "cast");
+    const tmdbCast: unknown[] =
+      mediaType === "tv" ? showCast : Array.isArray(movieCast) ? movieCast : [];
+    const performers = new Map<number, { name: string | null; roles: Array<string | null> }>();
+    for (const person of tmdbCast) {
+      if (!isRecord(person) || typeof person.id !== "number") continue;
+      const performer = performers.get(person.id) ?? {
+        name: asString(person.name) ?? null,
+        roles: [],
+      };
+      if (Array.isArray(person.roles)) {
+        for (const role of person.roles) {
+          performer.roles.push(asString(readProperty(role, "character")) ?? null);
+        }
+      } else {
+        performer.roles.push(asString(person.character) ?? null);
+      }
+      performers.set(person.id, performer);
+    }
+
+    const matchesCharacter = (
+      roleName: string | null,
+      performer?: { name: string | null; roles: readonly (string | null)[] },
+    ): boolean => {
+      const singleRole = performer?.roles.length === 1;
+      const name = roleName ?? (singleRole ? performer?.roles[0] : null);
+      return Boolean(
+        name &&
+        selectTvdbCharacter(
+          [name],
+          characters,
+          undefined,
+          performer ? { name: performer.name, singleRole } : undefined,
+        )?.id === id,
+      );
+    };
+    const originalPerformers = [...performers].flatMap(([id, performer]) =>
+      performer.roles.some((role) => matchesCharacter(role, performer))
+        ? [{ id, name: performer.name }]
+        : [],
+    );
+    const projects =
+      matchesCharacter(character.name) || originalPerformers.length > 0
+        ? await getDubbingProjects(mediaId, mediaType)
+        : [];
     const credits = projects.flatMap((project) =>
       (project.works ?? [])
-        .filter((work) => matchesCharacter(work.character_name))
+        .filter((work) =>
+          matchesCharacter(
+            work.character_name,
+            work.actor_id == null ? undefined : performers.get(Number(work.actor_id)),
+          ),
+        )
         .map((work) => ({ project, work })),
     );
     const mediaTitle = isRecord(media)
@@ -89,18 +137,6 @@ export default defineEventHandler(async (event) => {
           ? media.name
           : null
       : null;
-    const tmdbCast =
-      isRecord(media) && isRecord(media.credits) && Array.isArray(media.credits.cast)
-        ? media.credits.cast
-        : [];
-    const originalPerformers = tmdbCast.flatMap((person) => {
-      if (!isRecord(person)) return [];
-      const performerId = readProperty(person, "id");
-      const performerName = readProperty(person, "name");
-      return typeof performerId === "number" && matchesCharacter(person.character)
-        ? [{ id: performerId, name: typeof performerName === "string" ? performerName : null }]
-        : [];
-    });
     return {
       source: "tvdb" as const,
       id: characterId,

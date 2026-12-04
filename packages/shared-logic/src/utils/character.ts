@@ -92,47 +92,94 @@ function roleNameVariants(name: string): { primary: string; aliases: string[] } 
   return { primary: normalized.join(" / "), aliases };
 }
 
-/**
- * Select the strongest unique role within this production. A primary name match
- * outranks an alias match. Distinct TVDB IDs at the strongest rank are ambiguous.
- * The role ID is usable even without a portrait.
- */
-export function selectTvdbCharacter(
-  names: readonly string[],
-  characters: ReadonlyArray<{ id: number | string; name?: string | null; image?: string | null }>,
-  tvdbCharacterId?: number,
-): { id: string; image: string | null } | null {
-  if (tvdbCharacterId !== undefined) {
-    const id = String(tvdbCharacterId);
-    const image = characters.find(
-      (character) => String(character.id) === id && /^https?:\/\//.test(character.image ?? ""),
-    )?.image;
-    return { id, image: image ?? null };
-  }
+type TvdbRole = {
+  id: number | string;
+  name?: string | null;
+  image?: string | null;
+  performer?: string | null;
+};
 
+function foldedName(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
+    .normalize("NFC")
+    .replace(/[’‘ʼ]/g, "'")
+    .replace(/['.]/g, "")
+    .replace(/[‐‑‒–—−-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function bestNamedRole(
+  names: readonly string[],
+  characters: readonly TvdbRole[],
+  performerName: string,
+): TvdbRole | null {
   const requested = names.map(roleNameVariants).filter(({ primary }) => Boolean(primary));
   if (!requested.length) return null;
   const primaryNames = new Set(requested.map(({ primary }) => primary));
-  const aliases = new Set(requested.flatMap((name) => [name.primary, ...name.aliases]));
-  const candidates = new Map<string, string | null>();
+  const aliases = new Set(requested.flatMap(({ primary, aliases }) => [primary, ...aliases]));
+  const foldedAliases = new Set([...aliases].map(foldedName).filter(Boolean));
+  const candidates = new Map<string, TvdbRole>();
   let bestRank = 0;
-  for (const { id, name, image } of characters) {
-    if (!name) continue;
-    const { primary, aliases: roleAliases } = roleNameVariants(name);
+  for (const role of characters) {
+    if (!role.name) continue;
+    const { primary, aliases: roleAliases } = roleNameVariants(role.name);
     const rank = primaryNames.has(primary)
-      ? 2
+      ? 3
       : aliases.has(primary) || roleAliases.some((alias) => aliases.has(alias))
-        ? 1
-        : 0;
+        ? 2
+        : (!performerName || !role.performer || foldedName(role.performer) === performerName) &&
+            [primary, ...roleAliases].some((alias) => foldedAliases.has(foldedName(alias)))
+          ? 1
+          : 0;
     if (!rank || rank < bestRank) continue;
     if (rank > bestRank) candidates.clear();
     bestRank = rank;
-    const key = String(id);
-    if (!candidates.get(key)) {
-      candidates.set(key, image && /^https?:\/\//.test(image) ? image : null);
-    }
+    const key = String(role.id);
+    if (!candidates.has(key) || /^https?:\/\//.test(role.image ?? "")) candidates.set(key, role);
   }
   if (candidates.size !== 1) return null;
-  for (const [id, image] of candidates) return { id, image };
-  return null;
+  return candidates.values().next().value ?? null;
+}
+
+/**
+ * Use a saved ID or compare the original performer across casts. A performer with
+ * multiple roles needs a unique name match within their own roles.
+ */
+export function selectTvdbCharacter(
+  names: readonly string[],
+  characters: readonly TvdbRole[],
+  tvdbCharacterId?: number,
+  performer?: { name: string | null | undefined; singleRole?: boolean },
+): { id: string; image: string | null } | null {
+  let id = tvdbCharacterId === undefined ? undefined : String(tvdbCharacterId);
+  if (id === undefined) {
+    const performerName = foldedName(performer?.name ?? "");
+    const performerRoles = performerName
+      ? characters.filter((role) => foldedName(role.performer ?? "") === performerName)
+      : [];
+    const [firstRole] = performerRoles;
+    if (
+      firstRole &&
+      performer?.singleRole &&
+      names.some((name) => name.trim()) &&
+      names.every((name) => !name.includes("/")) &&
+      firstRole.name &&
+      !firstRole.name.includes("/") &&
+      performerRoles.every((role) => String(role.id) === String(firstRole.id))
+    ) {
+      id = String(firstRole.id);
+    } else {
+      const match = bestNamedRole(names, firstRole ? performerRoles : characters, performerName);
+      if (!match) return null;
+      id = String(match.id);
+    }
+  }
+  const image = characters.find(
+    (role) => String(role.id) === id && /^https?:\/\//.test(role.image ?? ""),
+  )?.image;
+  return { id, image: image ?? null };
 }

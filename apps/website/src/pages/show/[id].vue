@@ -779,6 +779,10 @@ function characterRequest(actor: DisplayCastActor): CharacterImageRequest {
     mediaType: "tv",
     mediaId: String(route.params.id),
     names: [...(actor.roles ?? []).map((role) => role.character), actor.workCharacterName],
+    performer:
+      actor.actorId === undefined
+        ? undefined
+        : { name: actor.name, singleRole: actor.roles?.length === 1 },
     tvdbCharacterId: actor.showCharacterId
       ? actor.tvdbCharacterId
       : savedTvdbRole(actor)?.tvdbCharacterId,

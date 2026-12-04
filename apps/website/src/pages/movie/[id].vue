@@ -661,6 +661,13 @@ function savedTvdbRole(actor: Pick<DisplayCastActor, "cast_id">) {
 function savedTvdbCharacterId(actor: DisplayCastActor): number | null | undefined {
   return actor.movieCharacterId ? actor.tvdbCharacterId : savedTvdbRole(actor)?.tvdbCharacterId;
 }
+const movieCastRoleCounts = computed(() => {
+  const counts = new Map<number, number>();
+  for (const actor of movie.value?.credits?.cast ?? []) {
+    counts.set(actor.id, (counts.get(actor.id) ?? 0) + 1);
+  }
+  return counts;
+});
 const castCompletion = computed(() =>
   summarizeCastCompletion(
     formattedCast.value,
@@ -675,6 +682,15 @@ function characterRequest(actor: DisplayCastActor): CharacterImageRequest {
     mediaId: String(route.params.id),
     names: [actor.character, actor.workCharacterName],
     tvdbCharacterId: savedTvdbCharacterId(actor),
+    performer:
+      actor.actorId === undefined
+        ? undefined
+        : {
+            name: actor.name,
+            singleRole:
+              Boolean(actor.character?.trim()) &&
+              movieCastRoleCounts.value.get(actor.actorId) === 1,
+          },
   };
 }
 const characterImageRequests = computed(() =>

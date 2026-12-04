@@ -733,6 +733,7 @@ const castItems = computed<EpisodeDisplayCastActor[]>(() => {
 // Only original cast members have a production-scoped character image here.
 function characterRequest(actor: {
   actorId?: number;
+  name?: string;
   character?: string | null;
   workCharacterName?: string | null;
 }) {
@@ -740,6 +741,7 @@ function characterRequest(actor: {
     mediaType: "tv" as const,
     mediaId: showId.value,
     names: actor.actorId === undefined ? [] : [actor.character, actor.workCharacterName],
+    performer: { name: actor.name },
   };
 }
 const characterImageRequests = computed(() =>

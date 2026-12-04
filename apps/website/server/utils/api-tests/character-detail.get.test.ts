@@ -97,6 +97,39 @@ beforeEach(() => {
 afterAll(() => vi.unstubAllGlobals());
 
 describe("GET /api/character/:source/:id", () => {
+  it("uses the show's cast to separate dubbing credits for same-name TVDB roles", async () => {
+    routeMocks.query = { mediaType: "tv", mediaId: "60625" };
+    routeMocks.getCharacterProfilePictures.mockResolvedValue({
+      characters: [
+        { id: 77, name: "Rick Sanchez", performer: "Ian Cardoni", image: null },
+        { id: 88, name: "Rick Sanchez", performer: "Justin Roiland", image: null },
+      ],
+    });
+    routeMocks.fetchMediaCredits.mockResolvedValue({
+      cast: [
+        { id: 123, name: "Ian Cardoni", roles: [{ character: "Rick Sanchez (voice)" }] },
+        { id: 124, name: "Justin Roiland", roles: [{ character: "Rick Sanchez / Morty Smith" }] },
+      ],
+    });
+    routeMocks.getDubbingProjects.mockResolvedValue([
+      {
+        id: 9,
+        works: [
+          { id: 20, actor_id: 123, character_name: "Rick Sanchez" },
+          { id: 21, actor_id: 124, character_name: "Rick Sanchez" },
+        ],
+      },
+    ]);
+
+    const app = createApp();
+    app.use("/tvdb/77", handler);
+    const response = await toWebHandler(app)(new Request("http://localhost/tvdb/77"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      appearances: [{ originalPerformers: [{ id: 123 }], credits: [{ id: 20 }] }],
+    });
+  });
+
   it("verifies the TVDB role in its production and returns only that role's credits", async () => {
     const app = createApp();
     app.use("/tvdb/77", handler);

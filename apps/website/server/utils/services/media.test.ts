@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TMDBClient } from "../api/tmdb";
+import { TVDBClient } from "../api/tvdb";
 import { MediaService } from "./media";
 
 const serviceMocks = vi.hoisted(() => ({
@@ -509,5 +510,36 @@ describe("MediaService voice actor media indexing", () => {
         character: "",
       });
     }
+  });
+});
+
+describe("MediaService TVDB cast", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("keeps cast roles with missing portraits or performer metadata", async () => {
+    vi.stubGlobal("useRuntimeConfig", () => ({ tmdbApiKey: "test-key", tvdbApiKey: "test-key" }));
+    vi.spyOn(TVDBClient.prototype, "getSeriesById").mockResolvedValue({
+      data: {
+        characters: [
+          { id: 1, name: "Rick Sanchez", image: "", personName: " Ian Cardoni ", peopleId: 7 },
+          { id: 2, name: "Morty Smith", image: null, personName: "Harry Belden" },
+          { id: 3, name: "Beth Smith", personName: 123 },
+        ],
+      },
+    });
+
+    const service = new MediaService(new TMDBClient());
+    const { characters } = await service.getCharacterProfilePictures("tv", 91060625, async () => ({
+      external_ids: { tvdb_id: 275274 },
+    }));
+
+    expect(characters.map(({ id, image, performer }) => [id, image, performer])).toEqual([
+      [1, "", "Ian Cardoni"],
+      [2, "", "Harry Belden"],
+      [3, "", undefined],
+    ]);
   });
 });
