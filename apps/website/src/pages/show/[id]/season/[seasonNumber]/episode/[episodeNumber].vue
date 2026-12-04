@@ -403,7 +403,18 @@ import {
 } from "../../../../../../composables/useCharacterImages";
 import { useCharacterImageViewport } from "../../../../../../composables/useCharacterImageViewport";
 import { useMediaImage } from "~/composables/useMediaImage";
+import { useShowPageData } from "~/composables/useShowPageData";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
+import {
+  absoluteUrl,
+  breadcrumbList,
+  isoDate,
+  jsonLdScript,
+  SCHEMA_CONTEXT,
+  truncateMetaText,
+  validHttpUrl,
+} from "../../../../../../utils/structured-data";
+import type { TVEpisode, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -439,15 +450,17 @@ const isAdmin = computed(() => {
 
 const { locale, t } = useI18n();
 const localePath = useLocalePath();
-const pageUrl = computed(
-  () =>
-    new URL(
-      localePath(
-        `/show/${showId.value}/season/${seasonNumber.value}/episode/${episodeNumber.value}`,
-      ),
-      siteUrl,
-    ).href,
+const pageUrl = computed(() =>
+  absoluteUrl(
+    siteUrl,
+    localePath(`/show/${showId.value}/season/${seasonNumber.value}/episode/${episodeNumber.value}`),
+  ),
 );
+
+// The show page wrapping this route already loads the show under this key (it follows the show and
+// the locale), so this shares that data: the name costs no request of its own.
+const showPageRequest = useShowPageData(showId, locale);
+const showName = computed(() => showPageRequest.currentData.value?.serie.name ?? "");
 
 const cacheKey = computed(
   () => `episode-${showId.value}-${seasonNumber.value}-${episodeNumber.value}-${locale.value}`,
@@ -526,7 +539,7 @@ function projectVoiceActorCount(project: EpisodePageDubbingProject): number {
   return project.voiceActorCount;
 }
 const title = computed(() => {
-  if (!episode.value) return t("search.tv");
+  if (!episode.value) return t("seo.showTitleFallback");
   const episodeName =
     episode.value.name || t("details.episode", { num: episode.value.episode_number });
   return `${t("details.season", { num: seasonNumber.value })} · ${t("details.episode", { num: episode.value.episode_number })} - ${episodeName}`;
@@ -753,7 +766,7 @@ useHead({
     if (activeDubProject.value) {
       base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
     }
-    return base.length > 55 ? base.substring(0, 52) + "..." : base;
+    return truncateMetaText(base, 55);
   }),
   meta: [
     {
@@ -775,7 +788,7 @@ useHead({
             " " +
             desc;
         }
-        return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+        return truncateMetaText(desc);
       }),
     },
     {
@@ -794,7 +807,7 @@ useHead({
         if (activeDubProject.value) {
           base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
         }
-        return base.length > 55 ? base.substring(0, 52) + "..." : base;
+        return truncateMetaText(base, 55);
       }),
     },
     {
@@ -816,7 +829,7 @@ useHead({
             " " +
             desc;
         }
-        return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+        return truncateMetaText(desc);
       }),
     },
     {
@@ -834,7 +847,7 @@ useHead({
         if (activeDubProject.value) {
           base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
         }
-        return base.length > 55 ? base.substring(0, 52) + "..." : base;
+        return truncateMetaText(base, 55);
       }),
     },
     {
@@ -856,7 +869,7 @@ useHead({
             " " +
             desc;
         }
-        return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+        return truncateMetaText(desc);
       }),
     },
   ],
@@ -864,5 +877,53 @@ useHead({
     { rel: "preconnect", href: "https://image.tmdb.org" },
     { rel: "dns-prefetch", href: "https://image.tmdb.org" },
   ],
+  script: computed(() => {
+    const current = episode.value;
+    if (!current) return [];
+    const episodeName = current.name || t("details.episode", { num: current.episode_number });
+    const showUrl = absoluteUrl(siteUrl, localePath(`/show/${showId.value}`));
+    const seasonUrl = absoluteUrl(
+      siteUrl,
+      localePath(`/show/${showId.value}/season/${seasonNumber.value}`),
+    );
+    return [
+      jsonLdScript([
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "TVEpisode",
+          url: pageUrl.value,
+          name: episodeName,
+          episodeNumber: current.episode_number,
+          description: current.overview ?? undefined,
+          image: validHttpUrl(posterUrl.value || backdropUrl.value),
+          datePublished: isoDate(current.air_date),
+          // The season has no name of its own on this page: it is linked by URL and number.
+          partOfSeason: {
+            "@type": "TVSeason",
+            seasonNumber: Number(seasonNumber.value),
+            url: seasonUrl,
+          },
+          partOfSeries: {
+            "@type": "TVSeries",
+            name: showName.value,
+            url: showUrl,
+          },
+        } satisfies WithContext<TVEpisode>,
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          // Without the show name the Series listing and the show are both left out, rather than
+          // naming one and skipping the other.
+          ...(showName.value
+            ? [
+                { name: t("footer.series"), url: absoluteUrl(siteUrl, localePath("/series")) },
+                { name: showName.value, url: showUrl },
+              ]
+            : []),
+          { name: t("details.season", { num: seasonNumber.value }), url: seasonUrl },
+          { name: episodeName, url: pageUrl.value },
+        ]),
+      ]),
+    ];
+  }),
 });
 </script>

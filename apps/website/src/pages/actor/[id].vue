@@ -421,6 +421,16 @@ import { useCharacterImages } from "../../composables/useCharacterImages";
 import { useCharacterImageViewport } from "../../composables/useCharacterImageViewport";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
+import {
+  absoluteUrl,
+  breadcrumbList,
+  jsonLdLanguage,
+  jsonLdScript,
+  SCHEMA_CONTEXT,
+  truncateMetaText,
+  validHttpUrl,
+} from "../../utils/structured-data";
+import type { ProfilePage, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -581,7 +591,7 @@ useOgImage(
 
 useHead({
   titleTemplate: null,
-  title: computed(() => (actor.value?.name ? actor.value.name : t("search.actor", "Acteur"))),
+  title: computed(() => (actor.value?.name ? actor.value.name : t("search.actor"))),
   meta: [
     {
       name: "description",
@@ -589,10 +599,8 @@ useHead({
         const name = actor.value?.name || "";
         const desc =
           actor.value?.biography ||
-          (name
-            ? t("seo.actorDescription", { name })
-            : t("seo.actorDescriptionFallback", "Discover filmography and voice actors."));
-        return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+          (name ? t("seo.actorDescription", { name }) : t("seo.actorDescriptionFallback"));
+        return truncateMetaText(desc);
       }),
     },
     {
@@ -604,7 +612,7 @@ useHead({
     },
     {
       property: "og:title",
-      content: computed(() => (actor.value?.name ? actor.value.name : t("search.actor", "Acteur"))),
+      content: computed(() => (actor.value?.name ? actor.value.name : t("search.actor"))),
     },
     {
       property: "og:description",
@@ -612,10 +620,8 @@ useHead({
         const name = actor.value?.name || "";
         const desc =
           actor.value?.biography ||
-          (name
-            ? t("seo.actorDescription", { name })
-            : t("seo.actorDescriptionFallback", "Discover filmography and voice actors."));
-        return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+          (name ? t("seo.actorDescription", { name }) : t("seo.actorDescriptionFallback"));
+        return truncateMetaText(desc);
       }),
     },
     {
@@ -624,7 +630,7 @@ useHead({
     },
     {
       name: "twitter:title",
-      content: computed(() => (actor.value?.name ? actor.value.name : t("search.actor", "Acteur"))),
+      content: computed(() => (actor.value?.name ? actor.value.name : t("search.actor"))),
     },
     {
       name: "twitter:description",
@@ -632,10 +638,8 @@ useHead({
         const name = actor.value?.name || "";
         const desc =
           actor.value?.biography ||
-          (name
-            ? t("seo.actorDescription", { name })
-            : t("seo.actorDescriptionFallback", "Discover filmography and voice actors."));
-        return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+          (name ? t("seo.actorDescription", { name }) : t("seo.actorDescriptionFallback"));
+        return truncateMetaText(desc);
       }),
     },
   ],
@@ -643,28 +647,33 @@ useHead({
     { rel: "preconnect", href: "https://image.tmdb.org" },
     { rel: "dns-prefetch", href: "https://image.tmdb.org" },
   ],
-  script: [
-    {
-      type: "application/ld+json",
-      innerHTML: computed(() => {
-        const name = actor.value?.name || "";
-        const json = JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "Person",
+  script: computed(() => {
+    const name = actor.value?.name || "";
+    // Nothing while the actor is loading or failed to load.
+    if (!name) return [];
+    return [
+      jsonLdScript([
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "ProfilePage",
           url: pageUrl.value,
-          name: name || t("search.actor", "Acteur"),
-          image: actor.value?.profile_path ? resolveImageUrl(actor.value.profile_path) : "",
-          description:
-            actor.value?.biography ||
-            (name
-              ? t("seo.actorDescription", { name })
-              : t("seo.actorDescriptionFallback", "Discover filmography and voice actors.")),
-        });
-        // HTML-escape the serialized JSON to prevent script-breaking sequences
-        return json.replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
-      }),
-    },
-  ],
+          name,
+          inLanguage: jsonLdLanguage(locale.value),
+          mainEntity: {
+            "@type": "Person",
+            name,
+            url: pageUrl.value,
+            image: validHttpUrl(resolveImageUrl(actor.value?.profile_path)),
+            description: actor.value?.biography || t("seo.actorDescription", { name }),
+          },
+        } satisfies WithContext<ProfilePage>,
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, actorLocalePath("/")) },
+          { name, url: pageUrl.value },
+        ]),
+      ]),
+    ];
+  }),
 });
 
 function resolveImageUrl(path: string | null | undefined): string | undefined {

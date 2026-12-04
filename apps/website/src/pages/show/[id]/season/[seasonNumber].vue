@@ -202,6 +202,16 @@ import { computed, ref } from "vue";
 import { ClapperboardIcon, StarIcon } from "lucide-vue-next";
 import ReportModal from "../../../../components/ReportModal.vue";
 import { isOriginalVersionQuery } from "../../../../utils/media-cast";
+import {
+  absoluteUrl,
+  breadcrumbList,
+  isoDate,
+  jsonLdScript,
+  SCHEMA_CONTEXT,
+  truncateMetaText,
+  validHttpUrl,
+} from "../../../../utils/structured-data";
+import type { TVSeason, WithContext } from "schema-dts";
 
 const isReportModalOpen = ref(false);
 
@@ -230,8 +240,8 @@ const isOriginalVersion = computed(() => isOriginalVersionQuery(route.query.dub)
 
 const { locale, t } = useI18n();
 const localePath = useLocalePath();
-const pageUrl = computed(
-  () => new URL(localePath(`/show/${showId.value}/season/${seasonNumber.value}`), siteUrl).href,
+const pageUrl = computed(() =>
+  absoluteUrl(siteUrl, localePath(`/show/${showId.value}/season/${seasonNumber.value}`)),
 );
 
 const seasonLabel = computed(
@@ -249,7 +259,7 @@ const seasonSeoTitle = computed(() => {
   if (activeDubProject.value) {
     base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
   }
-  return base.length > 55 ? base.substring(0, 52) + "..." : base;
+  return truncateMetaText(base, 55);
 });
 const seasonSeoDescription = computed(() => {
   const title = serieName.value ? `${serieName.value} - ${localizedSeasonNumber.value}` : "";
@@ -265,7 +275,7 @@ const seasonSeoDescription = computed(() => {
       " " +
       description;
   }
-  return description.length > 160 ? description.substring(0, 157) + "..." : description;
+  return truncateMetaText(description);
 });
 
 // Fetch season data
@@ -517,5 +527,33 @@ useHead({
         ]
       : [],
   ),
+  script: computed(() => {
+    const current = season.value;
+    // The episode route renders inside this page: its own page describes the episode.
+    if (!isSeasonRoute.value || !current) return [];
+    const showUrl = absoluteUrl(siteUrl, localePath(`/show/${showId.value}`));
+    return [
+      jsonLdScript([
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "TVSeason",
+          url: pageUrl.value,
+          name: seasonLabel.value,
+          seasonNumber: seasonNumber.value,
+          description: current.overview ?? undefined,
+          image: validHttpUrl(posterUrl.value || backdropUrl.value),
+          startDate: isoDate(current.air_date),
+          numberOfEpisodes: current.episode_count ?? seasonEpisodes.value.length,
+          partOfSeries: { "@type": "TVSeries", name: serieName.value, url: showUrl },
+        } satisfies WithContext<TVSeason>,
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          { name: t("footer.series"), url: absoluteUrl(siteUrl, localePath("/series")) },
+          { name: serieName.value, url: showUrl },
+          { name: seasonLabel.value, url: pageUrl.value },
+        ]),
+      ]),
+    ];
+  }),
 });
 </script>

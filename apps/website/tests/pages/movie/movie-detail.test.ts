@@ -2,6 +2,7 @@ import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { enableAutoUnmount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 import MovieDetail from "../../../src/pages/movie/[id].vue";
+import { readHeadTags, readJsonLd } from "../read-json-ld";
 
 enableAutoUnmount(afterEach);
 
@@ -76,5 +77,39 @@ describe("movie detail", () => {
         .findAll('a[href^="/characters/"]')
         .every((link) => link.attributes("href") === `/characters/${characterId}`),
     ).toBe(true);
+  });
+
+  it("describes the cast as plain Person nodes and omits the empty image", async () => {
+    await mountSuspended(MovieDetail, { route: "/movie/234004" });
+
+    const nodes = await readJsonLd();
+    const movie = nodes.find((node) => node["@type"] === "Movie");
+    expect(movie).toMatchObject({ name: "Ratchet & Clank" });
+    expect(movie).not.toHaveProperty("image");
+    // No poster or backdrop: the generated card stands in, and no image tag has an empty content.
+    const headTags = await readHeadTags();
+    expect(headTags).toContain(
+      'property="og:image" content="https://dubbingbase.com/og/movie/234004.png',
+    );
+    expect(headTags).not.toContain('content=""');
+    // The UI locale is not the work's language, so none is claimed.
+    expect(movie).not.toHaveProperty("inLanguage");
+    expect(movie?.actor).toEqual([
+      {
+        "@type": "Person",
+        name: "James Arnold Taylor",
+        url: expect.stringMatching(/\/actor\/19506$/),
+      },
+      { "@type": "Person", name: "David Kaye", url: expect.stringMatching(/\/actor\/7$/) },
+      { "@type": "Person", name: "Jim Ward", url: expect.stringMatching(/\/actor\/8$/) },
+    ]);
+    expect(JSON.stringify(nodes)).not.toContain("PerformanceRole");
+    expect(nodes.find((node) => node["@type"] === "BreadcrumbList")).toMatchObject({
+      itemListElement: [
+        { position: 1, name: "Home" },
+        { position: 2, name: "Movies" },
+        { position: 3, name: "Ratchet & Clank" },
+      ],
+    });
   });
 });

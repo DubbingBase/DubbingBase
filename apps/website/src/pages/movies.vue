@@ -61,12 +61,14 @@
 </template>
 
 <script setup lang="ts">
+import { absoluteUrl, collectionPageNodes, jsonLdScript } from "../utils/structured-data";
 import { resolveMediaImage } from "@app/shared-logic";
 import { computed } from "vue";
 import { resolveLocaleLanguage } from "@app/shared-logic";
 
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
+const siteUrl = useSiteConfig().url;
 const trendingLanguage = computed(() => resolveLocaleLanguage(locale.value) || "en-US");
 
 useHead({
@@ -112,4 +114,28 @@ const {
 );
 
 const movies = computed(() => data.value || []);
+
+useHead({
+  script: computed(() => {
+    return [
+      jsonLdScript(
+        collectionPageNodes({
+          name: t("seo.moviesPageTitle"),
+          description: t("seo.moviesPageDescription"),
+          url: absoluteUrl(siteUrl, localePath("/movies")),
+          locale: locale.value,
+          breadcrumb: [
+            { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+            { name: t("footer.movies"), url: absoluteUrl(siteUrl, localePath("/movies")) },
+          ],
+          items: movies.value.map((movie) => ({
+            name: movie.title,
+            url: absoluteUrl(siteUrl, localePath(`/movie/${movie.id}`)),
+            image: resolveMediaImage(movie.poster_path, { tmdbSize: "w342" }),
+          })),
+        }),
+      ),
+    ];
+  }),
+});
 </script>

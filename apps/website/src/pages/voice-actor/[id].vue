@@ -765,6 +765,21 @@ import { computed, ref, watch } from "vue";
 import { refDebounced } from "@vueuse/core";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
+import {
+  absoluteUrl,
+  breadcrumbList,
+  isoDate,
+  jsonLdLanguage,
+  jsonLdScript,
+  openGraphLocale,
+  sameAsUrls,
+  SCHEMA_CONTEXT,
+  tmdbPersonUrl,
+  truncateMetaText,
+  validHttpUrl,
+  wikidataUrl,
+} from "../../utils/structured-data";
+import type { ProfilePage, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -937,7 +952,7 @@ const actorDescription = computed(() => {
     name: actorName.value,
     workCount,
   });
-  return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+  return truncateMetaText(desc);
 });
 
 // Complete SEO metadata & JSON-LD Structured Data using unhead
@@ -966,15 +981,7 @@ useHead({
     { property: "og:type", content: "profile" },
     {
       property: "og:locale",
-      content: computed(() => {
-        const map: Record<string, string> = {
-          fr: "fr_FR",
-          en: "en_US",
-          es: "es_ES",
-          ja: "ja_JP",
-        };
-        return map[locale.value] || "en_US";
-      }),
+      content: computed(() => openGraphLocale(locale.value)),
     },
     { property: "og:logo", content: computed(() => new URL("/logo.png", siteUrl).href) },
     { property: "og:site_name", content: "DubbingBase" },
@@ -989,29 +996,46 @@ useHead({
     { rel: "preconnect", href: "https://image.tmdb.org" },
     { rel: "dns-prefetch", href: "https://image.tmdb.org" },
   ],
-  script: [
-    {
-      type: "application/ld+json",
-      innerHTML: computed(() => {
-        const json = JSON.stringify({
-          "@context": "https://schema.org",
+  script: computed(() => {
+    // Nothing while the voice actor is loading or failed to load.
+    if (!voiceActor.value || !actorName.value) return [];
+    return [
+      jsonLdScript([
+        {
+          "@context": SCHEMA_CONTEXT,
           "@type": "ProfilePage",
           url: pageUrl.value,
           name: voiceActorPageTitle.value,
+          inLanguage: jsonLdLanguage(locale.value),
           mainEntity: {
             "@type": "Person",
-            name: actorName.value || t("seo.voiceActorTitleFallback"),
+            name: actorName.value,
             jobTitle: t("seo.voiceActorTitleFallback"),
-            image:
+            image: validHttpUrl(
               mediaImage(profilePicture.value, { storageBucket: "voice_actor_profile_pictures" }) ||
               ogImage.value.url,
+            ),
             url: pageUrl.value,
+            description: voiceActor.value.bio ?? undefined,
+            birthDate: isoDate(voiceActor.value.date_of_birth),
+            nationality: voiceActor.value.nationality
+              ? { "@type": "Country", name: voiceActor.value.nationality }
+              : undefined,
+            sameAs: sameAsUrls([
+              ...Object.values(voiceActor.value.social_media_links ?? {}),
+              wikidataUrl(voiceActor.value.wikidata_id),
+              tmdbPersonUrl(voiceActor.value.tmdb_id),
+            ]),
           },
-        });
-        return json.replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
-      }),
-    },
-  ],
+        } satisfies WithContext<ProfilePage>,
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          { name: t("footer.voiceActors"), url: absoluteUrl(siteUrl, localePath("/voice-actors")) },
+          { name: actorName.value, url: pageUrl.value },
+        ]),
+      ]),
+    ];
+  }),
 });
 
 const displayMode = ref<"grouped" | "list">("grouped");

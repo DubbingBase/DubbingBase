@@ -275,6 +275,16 @@
 </template>
 
 <script setup lang="ts">
+import {
+  absoluteUrl,
+  breadcrumbList,
+  creativeWorkNodes,
+  jsonLdLanguage,
+  jsonLdScript,
+  SCHEMA_CONTEXT,
+  validHttpUrl,
+} from "../../utils/structured-data";
+import type { ProfilePage, WithContext } from "schema-dts";
 import { SUPPORTED_LOCALES } from "@app/shared-logic";
 import AppChip from "../../components/AppChip.vue";
 import CharacterRoleLinks from "../../components/character/CharacterRoleLinks.vue";
@@ -302,6 +312,7 @@ useHead({
 
 const route = useRoute();
 const localePath = useLocalePath();
+const siteUrl = useSiteConfig().url;
 const { t, locale } = useI18n();
 const { isAdmin } = useClientUser();
 const { updateCharacterNames } = useCharacterIdentity();
@@ -319,8 +330,6 @@ const appearances = computed<readonly CharacterAppearance[]>(
   () => character.value?.appearances ?? [],
 );
 
-useHead({ title: () => character.value?.name ?? "" });
-
 const getDisplayLanguage = useDubbingLanguageLabel();
 
 const heroImage = computed(() =>
@@ -331,6 +340,46 @@ const heroBackdrop = computed(() =>
     ? mediaImage(character.value.backdrop, { igdbSize: "screenshot_huge" })
     : null,
 );
+
+useHead({
+  title: () => character.value?.name ?? "",
+  script: computed(() => {
+    const current = character.value;
+    // Nothing while the character is loading or was not found.
+    if (!current?.name) return [];
+    const pageUrl = absoluteUrl(siteUrl, localePath(`/characters/${String(route.params.id)}`));
+    return [
+      jsonLdScript([
+        // schema.org has no type for a fictional character: the page is a profile page about a Thing.
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "ProfilePage",
+          url: pageUrl,
+          name: current.name,
+          inLanguage: jsonLdLanguage(locale.value),
+          mainEntity: {
+            "@type": "Thing",
+            name: current.name,
+            image: validHttpUrl(heroImage.value),
+            description: current.description ?? undefined,
+            // Works the character appears in, as far as the page lists them.
+            subjectOf: creativeWorkNodes(
+              appearances.value.map((appearance) => ({
+                name: appearance.title,
+                url: absoluteUrl(siteUrl, appearancePath(appearance)),
+              })),
+            ),
+          },
+        } satisfies WithContext<ProfilePage>,
+        // There is no characters listing page to put between the home page and the character.
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          { name: current.name, url: pageUrl },
+        ]),
+      ]),
+    ];
+  }),
+});
 
 const credits = computed(() =>
   appearances.value.flatMap((appearance) => appearance.roles.flatMap((role) => role.credits)),

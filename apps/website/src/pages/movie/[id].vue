@@ -395,11 +395,22 @@ import {
 } from "../../utils/media-cast";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
+import {
+  absoluteUrl,
+  breadcrumbList,
+  isoDate,
+  jsonLdScript,
+  personNodes,
+  SCHEMA_CONTEXT,
+  STRUCTURED_DATA_CAST_LIMIT,
+  truncateMetaText,
+  validHttpUrl,
+} from "../../utils/structured-data";
+import type { Movie, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
 
-const STRUCTURED_DATA_CAST_LIMIT = 20;
 const isReportModalOpen = ref(false);
 const hasOpenedReportModal = ref(false);
 
@@ -713,11 +724,11 @@ useHead({
     const year = movie.value?.release_date
       ? ` (${new Date(movie.value.release_date).getFullYear()})`
       : "";
-    let base = movie.value ? `${movie.value.title}${year}` : t("search.movie");
+    let base = movie.value ? `${movie.value.title}${year}` : t("seo.movieTitleFallback");
     if (activeDubProject.value) {
       base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
     }
-    return base.length > 55 ? base.substring(0, 52) + "..." : base;
+    return truncateMetaText(base, 55);
   }),
   meta: [
     {
@@ -736,7 +747,7 @@ useHead({
             " " +
             desc;
         }
-        return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+        return truncateMetaText(desc);
       }),
     },
     {
@@ -753,11 +764,11 @@ useHead({
         const year = movie.value?.release_date
           ? ` (${new Date(movie.value.release_date).getFullYear()})`
           : "";
-        let base = movie.value ? `${movie.value.title}${year}` : t("search.movie");
+        let base = movie.value ? `${movie.value.title}${year}` : t("seo.movieTitleFallback");
         if (activeDubProject.value) {
           base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
         }
-        return base.length > 55 ? base.substring(0, 52) + "..." : base;
+        return truncateMetaText(base, 55);
       }),
     },
     {
@@ -776,7 +787,7 @@ useHead({
             " " +
             desc;
         }
-        return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+        return truncateMetaText(desc);
       }),
     },
     {
@@ -789,11 +800,11 @@ useHead({
         const year = movie.value?.release_date
           ? ` (${new Date(movie.value.release_date).getFullYear()})`
           : "";
-        let base = movie.value ? `${movie.value.title}${year}` : t("search.movie");
+        let base = movie.value ? `${movie.value.title}${year}` : t("seo.movieTitleFallback");
         if (activeDubProject.value) {
           base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
         }
-        return base.length > 55 ? base.substring(0, 52) + "..." : base;
+        return truncateMetaText(base, 55);
       }),
     },
     {
@@ -812,7 +823,7 @@ useHead({
             " " +
             desc;
         }
-        return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+        return truncateMetaText(desc);
       }),
     },
   ],
@@ -820,37 +831,37 @@ useHead({
     { rel: "preconnect", href: "https://image.tmdb.org" },
     { rel: "dns-prefetch", href: "https://image.tmdb.org" },
   ],
-  script: [
-    {
-      type: "application/ld+json",
-      innerHTML: computed(() => {
-        const title = movie.value?.title || "";
-        const json = JSON.stringify({
-          "@context": "https://schema.org",
+  script: computed(() => {
+    const title = movie.value?.title || "";
+    // Nothing while the movie is loading or failed to load.
+    if (!title) return [];
+    return [
+      jsonLdScript([
+        {
+          "@context": SCHEMA_CONTEXT,
           "@type": "Movie",
           url: pageUrl.value,
-          name: title || t("search.movie"),
-          image: posterUrl.value || backdropUrl.value || "",
-          description:
-            movie.value?.overview ||
-            (title ? t("seo.movieDescription", { title }) : t("seo.movieDescriptionFallback")),
-          datePublished: movie.value?.release_date || undefined,
+          name: title,
+          image: validHttpUrl(posterUrl.value || backdropUrl.value),
+          description: movie.value?.overview || t("seo.movieDescription", { title }),
+          datePublished: isoDate(movie.value?.release_date),
           // Bounded: structured data needs a representative cast, not hundreds of entries.
-          actor: (movie.value?.credits?.cast ?? [])
-            .slice(0, STRUCTURED_DATA_CAST_LIMIT)
-            .map((actor) => ({
-              "@type": "PerformanceRole",
-              actor: {
-                "@type": "Person",
-                name: actor.name,
-              },
-              characterName: actor.character,
+          actor: personNodes(
+            (movie.value?.credits?.cast ?? []).map((actor) => ({
+              name: actor.name,
+              url: absoluteUrl(siteUrl, localePrefix(`/actor/${actor.id}`)),
             })),
-        });
-        return json.replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
-      }),
-    },
-  ],
+            STRUCTURED_DATA_CAST_LIMIT,
+          ),
+        } satisfies WithContext<Movie>,
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          { name: t("footer.movies"), url: absoluteUrl(siteUrl, localePath("/movies")) },
+          { name: title, url: pageUrl.value },
+        ]),
+      ]),
+    ];
+  }),
 });
 
 const { activeTab, tabs, hasCrew, crewMembers } = useCastCrewTabs(

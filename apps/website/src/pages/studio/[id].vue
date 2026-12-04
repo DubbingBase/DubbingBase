@@ -281,6 +281,15 @@ import PersonSkeleton from "../../components/PersonSkeleton.vue";
 import { useI18n } from "vue-i18n";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
+import {
+  absoluteUrl,
+  breadcrumbList,
+  jsonLdScript,
+  sameAsUrls,
+  SCHEMA_CONTEXT,
+  validHttpUrl,
+} from "../../utils/structured-data";
+import type { Organization, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -289,6 +298,8 @@ const route = useRoute();
 const { user } = useClientUser();
 const localePath = useLocalePath();
 const { t, locale } = useI18n();
+const siteUrl = useSiteConfig().url;
+const pageUrl = computed(() => absoluteUrl(siteUrl, localePath(`/studio/${route.params.id}`)));
 
 function getMediaLink(contentType?: string, mediaId?: number | string) {
   if (contentType === "tv") return `/show/${mediaId}`;
@@ -358,7 +369,7 @@ const getProfileUrl = (path: string) =>
   mediaImage(path, { storageBucket: "voice_actor_profile_pictures" });
 
 useHead({
-  title: computed(() => studio.value?.name || t("seo.studiosPageTitle")),
+  title: computed(() => studio.value?.name || t("seo.studioTitleFallback")),
   meta: [
     {
       name: "description",
@@ -375,5 +386,30 @@ useHead({
     { rel: "preconnect", href: "https://image.tmdb.org" },
     { rel: "dns-prefetch", href: "https://image.tmdb.org" },
   ],
+  script: computed(() => {
+    const current = studio.value;
+    if (!current) return [];
+    return [
+      jsonLdScript([
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "Organization",
+          name: current.name,
+          url: pageUrl.value,
+          sameAs: sameAsUrls([current.website_url]),
+          logo: validHttpUrl(mediaImage(current.logo_url, { storageBucket: "studio_logos" })),
+          description: current.description ?? undefined,
+          address: current.city
+            ? { "@type": "PostalAddress", addressLocality: current.city }
+            : undefined,
+        } satisfies WithContext<Organization>,
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          { name: t("footer.studios"), url: absoluteUrl(siteUrl, localePath("/studios")) },
+          { name: current.name, url: pageUrl.value },
+        ]),
+      ]),
+    ];
+  }),
 });
 </script>

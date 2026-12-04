@@ -2,6 +2,7 @@ import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { enableAutoUnmount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ShowDetail from "../../../src/pages/show/[id].vue";
+import { readJsonLd } from "../read-json-ld";
 
 enableAutoUnmount(afterEach);
 
@@ -97,5 +98,23 @@ describe("show detail", () => {
         .findAll('a[href^="/characters/"]')
         .every((link) => link.attributes("href") === `/characters/${characterId}`),
     ).toBe(true);
+  });
+
+  it("describes the cast as plain Person nodes and omits the empty image", async () => {
+    const page = await mountSuspended(ShowDetail, { route: "/show/615" });
+    // The show loads after the page is mounted.
+    await vi.waitFor(() => expect(page.text()).toContain("Gilles Laurent"), { timeout: 5000 });
+
+    const nodes = await readJsonLd();
+    const series = nodes.find((node) => node["@type"] === "TVSeries");
+    expect(series).toMatchObject({ name: "Futurama" });
+    expect(series).not.toHaveProperty("image");
+    expect(series).not.toHaveProperty("inLanguage");
+    expect(series?.actor).toEqual([
+      { "@type": "Person", name: "Billy West", url: expect.stringMatching(/\/actor\/15831$/) },
+      { "@type": "Person", name: "Katey Sagal", url: expect.stringMatching(/\/actor\/7$/) },
+      { "@type": "Person", name: "Maurice LaMarche", url: expect.stringMatching(/\/actor\/8$/) },
+    ]);
+    expect(JSON.stringify(nodes)).not.toContain("PerformanceRole");
   });
 });

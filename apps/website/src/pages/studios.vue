@@ -112,6 +112,7 @@
 </template>
 
 <script setup lang="ts">
+import { absoluteUrl, collectionPageNodes, jsonLdScript } from "../utils/structured-data";
 import { ref, computed, watch } from "vue";
 import { refDebounced } from "@vueuse/core";
 import type { Tables } from "@app/supabase/types";
@@ -122,7 +123,8 @@ const mediaImage = useMediaImage();
 useSupabasePreconnect();
 
 const localePath = useLocalePath();
-const { t } = useI18n();
+const siteUrl = useSiteConfig().url;
+const { t, locale } = useI18n();
 
 const searchInput = ref("");
 const debouncedSearch = refDebounced(searchInput, 150);
@@ -160,6 +162,34 @@ const {
 
 const studios = computed(() => data.value?.studios ?? []);
 const totalStudios = computed(() => data.value?.total ?? 0);
+
+useHead({
+  script: computed(() => {
+    // Only the unfiltered first page is what the server renders and what crawlers get.
+    const isFirstPage = debouncedSearch.value.trim() === "" && page.value === 1;
+    return [
+      jsonLdScript(
+        collectionPageNodes({
+          name: t("seo.studiosPageTitle"),
+          description: t("seo.studiosPageDescription"),
+          url: absoluteUrl(siteUrl, localePath("/studios")),
+          locale: locale.value,
+          breadcrumb: [
+            { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+            { name: t("footer.studios"), url: absoluteUrl(siteUrl, localePath("/studios")) },
+          ],
+          items: isFirstPage
+            ? studios.value.map((studio) => ({
+                name: studio.name,
+                url: absoluteUrl(siteUrl, localePath(`/studio/${studio.id}`)),
+                image: mediaImage(studio.logo_url, { storageBucket: "studio_logos" }),
+              }))
+            : undefined,
+        }),
+      ),
+    ];
+  }),
+});
 
 watch(debouncedSearch, () => {
   page.value = 1;

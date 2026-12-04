@@ -95,6 +95,16 @@
 </template>
 
 <script setup lang="ts">
+import {
+  absoluteUrl,
+  breadcrumbList,
+  isoDate,
+  jsonLdScript,
+  SCHEMA_CONTEXT,
+  truncateMetaText,
+  validHttpUrl,
+} from "../../utils/structured-data";
+import type { CreativeWork, WithContext } from "schema-dts";
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -121,6 +131,7 @@ import type { DetailCollectionProject, MediaWorkCastCard, Toy } from "@app/share
 const route = useRoute();
 const { locale, t } = useI18n();
 const localePath = useLocalePath();
+const siteUrl = useSiteConfig().url;
 const user = useSupabaseUser();
 const isAdmin = computed(() => user.value?.app_metadata?.role === "admin");
 const toyId = computed(() => {
@@ -185,12 +196,41 @@ const toyCrew = computed(() =>
 
 useHead({
   title: computed(() => (toy.value ? toy.value.name + " - " + t("toy.title") : t("toy.title"))),
+  script: computed(() => {
+    const current = toy.value;
+    if (!current) return [];
+    const pageUrl = absoluteUrl(siteUrl, localePath(`/toy/${toyId.value}`));
+    return [
+      jsonLdScript([
+        // The page is about the toy's voices and stories. `Product` would promise offers and
+        // reviews it does not have, and `manufacturer` is not a CreativeWork property, so the
+        // manufacturer is given as the publisher of that content.
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "CreativeWork",
+          url: pageUrl,
+          name: current.name,
+          description: current.description ?? undefined,
+          image: validHttpUrl(current.cover_url),
+          dateCreated: isoDate(current.release_year ? String(current.release_year) : undefined),
+          publisher: current.manufacturer
+            ? { "@type": "Organization", name: current.manufacturer }
+            : undefined,
+        } satisfies WithContext<CreativeWork>,
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          { name: t("search.toy"), url: absoluteUrl(siteUrl, localePath("/toys")) },
+          { name: current.name, url: pageUrl },
+        ]),
+      ]),
+    ];
+  }),
   meta: [
     {
       name: "description",
       content: computed(
         () =>
-          toy.value?.description?.substring(0, 160) ||
+          truncateMetaText(toy.value?.description ?? "") ||
           (toy.value?.name
             ? t("seo.toyDescription", { title: toy.value.name })
             : t("seo.toyDescriptionFallback")),

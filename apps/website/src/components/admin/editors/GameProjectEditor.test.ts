@@ -39,7 +39,7 @@ registerEndpoint("/api/save-dubbing-project", {
   handler: async (event) => saveProject(await readBody(event)),
 });
 
-const characterInput = 'input[placeholder="Search game character..."]';
+const characterInput = 'input[placeholder="Search game character…"]';
 
 async function mountEditor() {
   return mountSuspended(GameProjectEditor, { route: "/game/42/projects/51/edit" });

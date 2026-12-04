@@ -110,7 +110,7 @@ describe("game detail", () => {
     expect(igdbLinks[0]?.get("svg").attributes("aria-hidden")).toBe("true");
   });
 
-  it("omits the empty release-year pill and shows an empty Cast & Crew section", async () => {
+  it("omits the empty release-year pill and shows an empty Cast & crew section", async () => {
     const page = await mountSuspended(GameDetail, { route: "/game/257077" });
 
     expect(
@@ -134,7 +134,7 @@ describe("game detail", () => {
       expect(term.get(".sr-only").text()).toBe(role);
       expect(term.get("svg").attributes("aria-hidden")).toBe("true");
     }
-    expect(page.findAll("h2").map((heading) => heading.text())).toContain("Cast & Crew");
+    expect(page.findAll("h2").map((heading) => heading.text())).toContain("Cast & crew");
     expect(page.text()).toContain("No cast information available");
     expect(page.text()).not.toContain("0 / 0 roles");
     expect(page.find('input[type="search"]').exists()).toBe(false);
@@ -150,7 +150,7 @@ describe("game detail", () => {
       "IGDB",
     ]);
     const sectionHeadings = page.findAll("section h2").map((heading) => heading.text());
-    expect(sectionHeadings).toEqual(["Synopsis", "Cast & Crew"]);
+    expect(sectionHeadings).toEqual(["Synopsis", "Cast & crew"]);
     const details = page.get("#game-details");
     expect(details.attributes("open")).toBeUndefined();
     expect(details.get("dt").text()).toBe("Platforms");

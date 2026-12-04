@@ -257,7 +257,7 @@ test.describe("Voice Actor Profile & Filmography", () => {
     await expect(harrisonGroup).toHaveCount(0);
 
     const unknownGroup = groups.filter({
-      hasText: /Unknown Actor|Acteur inconnu|Actor desconocido|不明な俳優/,
+      hasText: /Unknown actor|Acteur inconnu|Actor desconocido|不明な俳優/,
     });
     await expect(unknownGroup).toHaveCount(1);
     await expect(unknownGroup).not.toContainText("Unverified Person");
@@ -287,7 +287,7 @@ test.describe("Voice Actor Profile & Filmography", () => {
     await expect(unknownActorRow).toHaveCount(1);
     const originalActorColumn = unknownActorRow.locator(":scope > div > :nth-child(2)");
     await expect(originalActorColumn).toContainText(
-      /Unknown Actor|Acteur inconnu|Actor desconocido|不明な俳優/,
+      /Unknown actor|Acteur inconnu|Actor desconocido|不明な俳優/,
     );
     await expect(unknownActorRow.locator("a[href*='/actor/0']")).toHaveCount(0);
     await expect(unknownActorRow.locator("a[href*='/actor/']")).toHaveCount(0);

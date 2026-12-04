@@ -61,12 +61,14 @@
 </template>
 
 <script setup lang="ts">
+import { absoluteUrl, collectionPageNodes, jsonLdScript } from "../utils/structured-data";
 import { resolveMediaImage } from "@app/shared-logic";
 import { computed } from "vue";
 import { resolveLocaleLanguage, type SerieTrendingResponse } from "@app/shared-logic";
 
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
+const siteUrl = useSiteConfig().url;
 const trendingLanguage = computed(() => resolveLocaleLanguage(locale.value) || "en-US");
 
 useHead({
@@ -106,4 +108,28 @@ const {
 );
 
 const series = computed(() => data.value || []);
+
+useHead({
+  script: computed(() => {
+    return [
+      jsonLdScript(
+        collectionPageNodes({
+          name: t("seo.seriesPageTitle"),
+          description: t("seo.seriesPageDescription"),
+          url: absoluteUrl(siteUrl, localePath("/series")),
+          locale: locale.value,
+          breadcrumb: [
+            { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+            { name: t("footer.series"), url: absoluteUrl(siteUrl, localePath("/series")) },
+          ],
+          items: series.value.map((serie) => ({
+            name: serie.name,
+            url: absoluteUrl(siteUrl, localePath(`/show/${serie.id}`)),
+            image: resolveMediaImage(serie.poster_path, { tmdbSize: "w342" }),
+          })),
+        }),
+      ),
+    ];
+  }),
+});
 </script>

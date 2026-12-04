@@ -276,6 +276,15 @@ import { resolveMediaImage, getTmdbImagePath, resolveLocaleLanguage } from "@app
 import type { HomeDataPayload } from "@app/shared-logic";
 import HomeSearchTypeSelect from "../components/HomeSearchTypeSelect.vue";
 import type { SearchMediaType as HomeSearchType } from "../utils/search-type-display";
+import {
+  absoluteUrl,
+  jsonLdLanguage,
+  jsonLdScript,
+  openGraphLocale,
+  SCHEMA_CONTEXT,
+  truncateMetaText,
+} from "../utils/structured-data";
+import type { ItemList, Organization, WebSite, WithContext } from "schema-dts";
 import { ref, computed, watch, type MaybeRefOrGetter } from "vue";
 
 const { isAdmin } = useClientUser();
@@ -283,7 +292,9 @@ const { isAdmin } = useClientUser();
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
 const siteUrl = useSiteConfig().url;
-const siteAssetUrl = (path: string): string => new URL(path, siteUrl).href;
+// Resolves against the site origin only: page paths must already come from `localePath()`, which
+// adds the locale prefix (none for the default locale). Assets and the site root are not localized.
+const siteAssetUrl = (path: string): string => absoluteUrl(siteUrl, path);
 const pageUrl = computed(() => siteAssetUrl(localePath("/")));
 const homeSearchQuery = ref("");
 const homeSearchInput = ref<HTMLInputElement | null>(null);
@@ -305,15 +316,7 @@ const submitHomeSearch = (): void => {
   });
 };
 
-const ogLocale = computed(() => {
-  const map: Record<string, string> = {
-    fr: "fr_FR",
-    en: "en_US",
-    es: "es_ES",
-    ja: "ja_JP",
-  };
-  return map[locale.value] || "en_US";
-});
+const ogLocale = computed(() => openGraphLocale(locale.value));
 
 const supabase = useSupabaseClient();
 
@@ -336,7 +339,7 @@ useHead({
       name: "description",
       content: computed(() => {
         const desc = t("home.meta.description");
-        return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+        return truncateMetaText(desc);
       }),
     },
     {
@@ -348,7 +351,7 @@ useHead({
       property: "og:description",
       content: computed(() => {
         const desc = t("home.meta.ogDescription");
-        return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+        return truncateMetaText(desc);
       }),
     },
     { property: "og:type", content: "website" },
@@ -359,7 +362,7 @@ useHead({
       name: "twitter:description",
       content: computed(() => {
         const desc = t("home.meta.ogDescription");
-        return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
+        return truncateMetaText(desc);
       }),
     },
   ],
@@ -369,61 +372,54 @@ useHead({
     { rel: "preconnect", href: "https://images.igdb.com" },
     { rel: "dns-prefetch", href: "https://images.igdb.com" },
   ],
-  script: [
-    {
-      type: "application/ld+json",
-      innerHTML: computed(() => {
-        const json = JSON.stringify([
+  script: computed(() => [
+    jsonLdScript([
+      {
+        "@context": SCHEMA_CONTEXT,
+        "@type": "WebSite",
+        name: "DubbingBase",
+        url: pageUrl.value,
+        description: t("home.meta.description"),
+        inLanguage: jsonLdLanguage(locale.value),
+        potentialAction: {
+          "@type": "SearchAction",
+          target: siteAssetUrl(`${localePath("/search")}?q={search_term_string}`),
+        },
+      } satisfies WithContext<WebSite>,
+      {
+        "@context": SCHEMA_CONTEXT,
+        "@type": "Organization",
+        name: "DubbingBase",
+        url: siteAssetUrl("/"),
+        logo: siteAssetUrl("/android-chrome-512x512.png"),
+        sameAs: ["https://x.com/DubbingBase", "https://instagram.com/dubbingbase"],
+      } satisfies WithContext<Organization>,
+      {
+        "@context": SCHEMA_CONTEXT,
+        "@type": "ItemList",
+        itemListElement: [
           {
-            "@context": "https://schema.org",
-            "@type": "WebSite",
-            name: "DubbingBase",
-            url: pageUrl.value,
-            description: t("home.meta.description"),
-            inLanguage: ogLocale.value,
-            potentialAction: {
-              "@type": "SearchAction",
-              target: siteAssetUrl("/search?q={search_term_string}"),
-              "query-input": "required name=search_term_string",
-            },
+            "@type": "ListItem",
+            position: 1,
+            name: t("footer.movies"),
+            url: siteAssetUrl(localePath("/movies")),
           },
           {
-            "@context": "https://schema.org",
-            "@type": "Organization",
-            name: "DubbingBase",
-            url: siteAssetUrl("/"),
-            logo: siteAssetUrl("/android-chrome-512x512.png"),
-            sameAs: ["https://x.com/DubbingBase", "https://instagram.com/dubbingbase"],
+            "@type": "ListItem",
+            position: 2,
+            name: t("footer.series"),
+            url: siteAssetUrl(localePath("/series")),
           },
           {
-            "@context": "https://schema.org",
-            "@type": "ItemList",
-            itemListElement: [
-              {
-                "@type": "SiteNavigationElement",
-                position: 1,
-                name: t("footer.movies"),
-                url: siteAssetUrl("/movies"),
-              },
-              {
-                "@type": "SiteNavigationElement",
-                position: 2,
-                name: t("footer.series"),
-                url: siteAssetUrl("/series"),
-              },
-              {
-                "@type": "SiteNavigationElement",
-                position: 3,
-                name: t("footer.voiceActors"),
-                url: siteAssetUrl("/voice-actors"),
-              },
-            ],
+            "@type": "ListItem",
+            position: 3,
+            name: t("footer.voiceActors"),
+            url: siteAssetUrl(localePath("/voice-actors")),
           },
-        ]);
-        return json.replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
-      }),
-    },
-  ],
+        ],
+      } satisfies WithContext<ItemList>,
+    ]),
+  ]),
 });
 
 const trendingLanguage = computed(() => resolveLocaleLanguage(locale.value) || "en-US");

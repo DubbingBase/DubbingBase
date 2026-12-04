@@ -145,6 +145,16 @@ import {
 } from "@app/shared-logic";
 import type { DetailCollectionProject, MediaWorkCastCard, Podcast } from "@app/shared-logic";
 import { ExternalLink as ExternalLinkIcon, Radio as RadioIcon } from "lucide-vue-next";
+import {
+  absoluteUrl,
+  breadcrumbList,
+  isoDate,
+  jsonLdScript,
+  SCHEMA_CONTEXT,
+  truncateMetaText,
+  validHttpUrl,
+} from "../../utils/structured-data";
+import type { PodcastSeries, WithContext } from "schema-dts";
 
 const route = useRoute();
 const router = useRouter();
@@ -163,6 +173,8 @@ const podcastId = computed(() => {
 
 const isReportModalOpen = ref(false);
 const currentUrl = computed(() => route.fullPath);
+const siteUrl = useSiteConfig().url;
+const pageUrl = computed(() => absoluteUrl(siteUrl, localePath(`/podcast/${podcastId.value}`)));
 const { page: castPage, setPage: setCastPage } = useUrlPagination("castPage");
 
 // Instant Hydration Data Fetching
@@ -254,9 +266,35 @@ useHead({
         const description =
           podcast.value?.description ||
           (title ? t("seo.podcastDescription", { title }) : t("seo.podcastDescriptionFallback"));
-        return description.length > 160 ? description.substring(0, 157) + "..." : description;
+        return truncateMetaText(description);
       }),
     },
   ],
+  script: computed(() => {
+    const current = podcast.value;
+    if (!current) return [];
+    return [
+      jsonLdScript([
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "PodcastSeries",
+          url: pageUrl.value,
+          name: current.title,
+          image: validHttpUrl(coverUrl.value),
+          description: current.description,
+          // The feed author is free text and may be a person or an organization.
+          author: current.author,
+          webFeed: validHttpUrl(current.feed_url),
+          genre: current.genres,
+          startDate: isoDate(current.release_date),
+        } satisfies WithContext<PodcastSeries>,
+        breadcrumbList([
+          { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
+          { name: t("search.podcast"), url: absoluteUrl(siteUrl, localePath("/podcasts")) },
+          { name: current.title, url: pageUrl.value },
+        ]),
+      ]),
+    ];
+  }),
 });
 </script>
