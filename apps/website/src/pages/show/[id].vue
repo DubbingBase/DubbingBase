@@ -785,6 +785,13 @@ const castCards = computed(() =>
   })),
 );
 
+useOgImage(
+  () => ({ type: "show", id: Number(showId.value) }),
+  { url: () => backdropUrl.value || posterUrl.value || "" },
+  () => serie.value?.name ?? "",
+  () => isShowRoute.value,
+);
+
 useHead({
   title: computed(() => {
     if (!isShowRoute.value) return undefined;
@@ -864,14 +871,6 @@ useHead({
             content: "video.tv_show",
           },
           {
-            property: "og:image",
-            content: computed(() => backdropUrl.value || posterUrl.value || ""),
-          },
-          {
-            name: "twitter:card",
-            content: "summary_large_image",
-          },
-          {
             name: "twitter:title",
             content: computed(() => {
               const year = serie.value?.first_air_date
@@ -902,10 +901,6 @@ useHead({
               }
               return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
             }),
-          },
-          {
-            name: "twitter:image",
-            content: computed(() => backdropUrl.value || posterUrl.value || ""),
           },
         ]
       : [],

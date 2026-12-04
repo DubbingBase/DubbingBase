@@ -736,6 +736,17 @@ const { activeRequests, observe: observeCharacterImages } =
   useCharacterImageViewport(characterImageRequests);
 const { imageFor, reportImageError } = useCharacterImages(activeRequests);
 
+useOgImage(
+  () => ({
+    type: "episode",
+    id: Number(showId.value),
+    season: Number(seasonNumber.value),
+    episode: Number(episodeNumber.value),
+  }),
+  { url: () => backdropUrl.value || posterUrl.value || "" },
+  () => title.value,
+);
+
 useHead({
   title: computed(() => {
     let base = title.value;
@@ -817,14 +828,6 @@ useHead({
       content: pageUrl,
     },
     {
-      property: "og:image",
-      content: computed(() => backdropUrl.value || posterUrl.value || ""),
-    },
-    {
-      name: "twitter:card",
-      content: "summary_large_image",
-    },
-    {
       name: "twitter:title",
       content: computed(() => {
         let base = title.value;
@@ -855,10 +858,6 @@ useHead({
         }
         return desc.length > 160 ? desc.substring(0, 157) + "..." : desc;
       }),
-    },
-    {
-      name: "twitter:image",
-      content: computed(() => backdropUrl.value || posterUrl.value || ""),
     },
   ],
   link: [

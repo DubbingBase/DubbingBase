@@ -665,6 +665,12 @@ async function triggerPrepareGame() {
   }
 }
 
+useOgImage(
+  () => ({ type: "game", id: Number(gameId) }),
+  { url: () => coverUrl.value || "", twitterCard: "summary" },
+  () => game.value?.name ?? "",
+);
+
 useHead({
   title: computed(() => {
     const year = game.value?.first_release_date
@@ -699,10 +705,6 @@ useHead({
         }
         return desc;
       }),
-    },
-    {
-      property: "og:image",
-      content: computed(() => coverUrl.value || ""),
     },
   ],
   link: [

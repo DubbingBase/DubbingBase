@@ -459,6 +459,13 @@ const formatDate = (dateString: string) => {
   );
 };
 
+useOgImage(
+  () => ({ type: "season", id: Number(showId.value), season: seasonNumber.value }),
+  { url: () => backdropUrl.value || posterUrl.value || "" },
+  () => seasonSeoTitle.value,
+  () => isSeasonRoute.value,
+);
+
 useHead({
   title: computed(() => {
     if (!isSeasonRoute.value) return undefined;
@@ -492,24 +499,12 @@ useHead({
             content: "video.tv_show",
           },
           {
-            property: "og:image",
-            content: computed(() => backdropUrl.value || posterUrl.value || ""),
-          },
-          {
-            name: "twitter:card",
-            content: "summary_large_image",
-          },
-          {
             name: "twitter:title",
             content: seasonSeoTitle,
           },
           {
             name: "twitter:description",
             content: seasonSeoDescription,
-          },
-          {
-            name: "twitter:image",
-            content: computed(() => backdropUrl.value || posterUrl.value || ""),
           },
         ]
       : [],

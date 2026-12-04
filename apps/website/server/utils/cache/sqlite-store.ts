@@ -11,6 +11,7 @@ export interface HttpCacheStore {
   put(request: Request, response: Response): Promise<void>;
 }
 
+const MAX_BLOB_ROWS = 2000;
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
 /**
@@ -25,6 +26,7 @@ export class SqliteCache {
       PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS kv_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS http_cache (key TEXT PRIMARY KEY, content_type TEXT NOT NULL, body TEXT NOT NULL, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS blob_cache (key TEXT PRIMARY KEY, value BLOB NOT NULL, expires_at INTEGER NOT NULL);
     `);
   }
 
@@ -76,10 +78,35 @@ export class SqliteCache {
     },
   };
 
+  /** Binary values such as rendered images, which the text columns above cannot hold. */
+  readonly blob = {
+    get: (key: string): Uint8Array | null => {
+      const value = readProperty(
+        this.db
+          .prepare("SELECT value FROM blob_cache WHERE key = ? AND expires_at > ?")
+          .get(key, Date.now()),
+        "value",
+      );
+      return value instanceof Uint8Array ? value : null;
+    },
+    put: (key: string, value: Uint8Array, ttlSeconds: number): void => {
+      this.db
+        .prepare("INSERT OR REPLACE INTO blob_cache (key, value, expires_at) VALUES (?, ?, ?)")
+        .run(key, value, Date.now() + ttlSeconds * 1000);
+      // A crawler walking ids must not fill the disk before the hourly sweep: keep the newest rows.
+      this.db
+        .prepare(
+          "DELETE FROM blob_cache WHERE key IN (SELECT key FROM blob_cache ORDER BY expires_at DESC LIMIT -1 OFFSET ?)",
+        )
+        .run(MAX_BLOB_ROWS);
+    },
+  };
+
   sweep(): void {
     const now = Date.now();
     this.db.prepare("DELETE FROM kv_cache WHERE expires_at <= ?").run(now);
     this.db.prepare("DELETE FROM http_cache WHERE expires_at <= ?").run(now);
+    this.db.prepare("DELETE FROM blob_cache WHERE expires_at <= ?").run(now);
   }
 }
 

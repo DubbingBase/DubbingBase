@@ -1,0 +1,5 @@
+---
+"@app/website": minor
+---
+
+Restore generated Open Graph preview images on the Node (VPS) build, redesigned to match the site: `GET /og/<type>/<id>.png?lang=<locale>` renders a 1200×630 card for the home page, movies, shows, seasons, episodes, games, actors and voice actors. Voice-actor cards show the portrait, role count, dubbing languages and posters of recent productions; media cards show the poster, backdrop, year and the dubbing languages already on the site. Cards are localised (en, fr, es, ja), use Noto subsets fetched on demand for Japanese, Korean, Chinese, Arabic and other scripts, and are drawn with satori and `@resvg/resvg-js`. Rendered PNGs are cached in memory and in the SQLite cache for a day, concurrent requests share one render, responses carry an `ETag` and public `Cache-Control` (`max-age=3600`, `s-maxage=86400`), and a provider failure redirects to the site icon instead of breaking the preview. Pages advertise the card through the new `useOgImage` composable and fall back to their own picture when `ogImagesEnabled` is off, which it always is on the Cloudflare Worker (the route, the renderer and the fonts are left out of that bundle).

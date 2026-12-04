@@ -1,0 +1,63 @@
+import { renderAsync } from "@resvg/resvg-js";
+import satori from "satori";
+import type { OgElement } from "./element";
+import type { Font } from "satori";
+import { loadAdditionalFont, loadBaseFonts } from "./fonts";
+import { OG_HEIGHT, OG_WIDTH } from "./templates";
+
+/** Rendering is CPU work on the server that also answers pages, so only a few run at once. */
+const MAX_CONCURRENT_RENDERS = 2;
+const MAX_QUEUED_RENDERS = 24;
+
+export class OgBusyError extends Error {
+  constructor() {
+    super("The OG image renderer is busy");
+    this.name = "OgBusyError";
+  }
+}
+
+let running = 0;
+const waiting: Array<() => void> = [];
+
+async function acquire(): Promise<void> {
+  if (running < MAX_CONCURRENT_RENDERS) {
+    running += 1;
+    return;
+  }
+  if (waiting.length >= MAX_QUEUED_RENDERS) throw new OgBusyError();
+  // The slot is handed over without being released, so `running` stays the same.
+  await new Promise<void>((resolve) => waiting.push(resolve));
+}
+
+function release(): void {
+  const next = waiting.shift();
+  if (next) next();
+  else running -= 1;
+}
+
+export async function renderOgPng(
+  template: OgElement,
+  options: { locale?: string; fonts?: Font[] } = {},
+): Promise<Uint8Array> {
+  await acquire();
+  try {
+    const svg = await satori(template, {
+      width: OG_WIDTH,
+      height: OG_HEIGHT,
+      fonts: options.fonts ?? (await loadBaseFonts()),
+      loadAdditionalAsset: (languageCode, segment) =>
+        loadAdditionalFont(languageCode, segment, options.locale),
+      onStyleError: (error) => console.warn("[OG] Ignored style:", error),
+    });
+    // Satori turns text into paths, so the rasteriser needs no fonts of its own.
+    const image = await renderAsync(svg, {
+      fitTo: { mode: "width", value: OG_WIDTH },
+      font: { loadSystemFonts: false },
+    });
+    const png = image.asPng();
+    if (png.byteLength === 0) throw new Error("The OG renderer returned an empty PNG");
+    return png;
+  } finally {
+    release();
+  }
+}
