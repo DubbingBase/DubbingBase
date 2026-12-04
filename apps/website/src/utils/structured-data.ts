@@ -1,16 +1,23 @@
-import { DEFAULT_LANGUAGE, resolveLocaleLanguage } from "@app/shared-logic";
+import { DEFAULT_LANGUAGE, isRecord, resolveLocaleLanguage } from "@app/shared-logic";
+import type {
+  BreadcrumbList,
+  CollectionPage,
+  CreativeWork,
+  ItemList,
+  ListItem,
+  Person,
+  Thing,
+  WithContext,
+} from "schema-dts";
 
-/** JSON-LD values: plain JSON where `undefined` stands for "not known". */
-export type JsonLdValue =
-  | string
-  | number
-  | boolean
-  | null
-  | undefined
-  | JsonLdValue[]
-  | { [key: string]: JsonLdValue };
+/** Context of every document: the JSON-LD vocabulary is schema.org. */
+export const SCHEMA_CONTEXT = "https://schema.org";
 
-export type JsonLdObject = { [key: string]: JsonLdValue };
+/** A schema.org node with its `@context`; `schema-dts` rejects properties its type does not have. */
+export type JsonLdNode = WithContext<Thing>;
+
+/** What a page puts in its JSON-LD script: one node, or several (missing ones are skipped). */
+export type JsonLdDocument = JsonLdNode | ReadonlyArray<JsonLdNode | undefined>;
 
 export interface BreadcrumbItem {
   name: string | null | undefined;
@@ -30,24 +37,21 @@ export const STRUCTURED_DATA_CAST_LIMIT = 20;
 const ISO_DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
 const WIKIDATA_ID = /^Q\d+$/;
 
-function isRecordValue(value: JsonLdValue): value is { [key: string]: JsonLdValue } {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /**
  * Drops values that carry no information: `undefined`, `null`, blank strings, and arrays or objects
- * left empty once pruned. `0` and `false` are real values and stay.
+ * left empty once pruned. `0` and `false` are real values and stay. Typed nodes go in and the pruned
+ * JSON comes out, so the result is `unknown`.
  */
-export function omitEmpty(value: JsonLdValue): JsonLdValue {
+export function omitEmpty(value: unknown): unknown {
   if (value === undefined || value === null) return undefined;
   if (typeof value === "string") return value.trim() === "" ? undefined : value;
   if (Array.isArray(value)) {
     const items = value.map(omitEmpty).filter((item) => item !== undefined);
     return items.length > 0 ? items : undefined;
   }
-  if (isRecordValue(value)) {
+  if (isRecord(value)) {
     const entries = Object.entries(value)
-      .map(([key, entry]): [string, JsonLdValue] => [key, omitEmpty(entry)])
+      .map(([key, entry]): [string, unknown] => [key, omitEmpty(entry)])
       .filter(([, entry]) => entry !== undefined);
     return entries.length > 0 ? Object.fromEntries(entries) : undefined;
   }
@@ -58,7 +62,7 @@ export function omitEmpty(value: JsonLdValue): JsonLdValue {
  * Serializes JSON-LD for an inline `<script>`: empty values are dropped and `<`, `>` and `&` are
  * escaped so no value can close the script element or open a comment.
  */
-export function serializeJsonLd(value: JsonLdValue): string {
+export function serializeJsonLd(value: JsonLdDocument): string {
   return (JSON.stringify(omitEmpty(value)) ?? "{}")
     .replace(/</g, "\\u003c")
     .replace(/>/g, "\\u003e")
@@ -66,16 +70,11 @@ export function serializeJsonLd(value: JsonLdValue): string {
 }
 
 /** Head script entry for `useHead({ script })`; wrap the call in a `computed` to stay reactive. */
-export function jsonLdScript(value: JsonLdValue): {
+export function jsonLdScript(value: JsonLdDocument): {
   type: "application/ld+json";
   innerHTML: string;
 } {
   return { type: "application/ld+json", innerHTML: serializeJsonLd(value) };
-}
-
-/** A schema.org node with its `@context`, ready to serialize on its own or inside an array. */
-export function schemaOrg(type: string, properties: JsonLdObject): JsonLdObject {
-  return { "@context": "https://schema.org", "@type": type, ...properties };
 }
 
 /** BCP 47 tag of an app locale code (`fr` becomes `fr-FR`); unknown codes fall back to the default. */
@@ -134,8 +133,8 @@ export function sameAsUrls(candidates: readonly unknown[]): string[] {
 export function personNodes(
   people: readonly NamedEntity[],
   limit: number = STRUCTURED_DATA_CAST_LIMIT,
-): JsonLdObject[] {
-  const nodes: JsonLdObject[] = [];
+): Person[] {
+  const nodes: Person[] = [];
   for (const person of people) {
     if (nodes.length >= limit) break;
     const name = person.name?.trim();
@@ -149,8 +148,10 @@ export function personNodes(
  * `BreadcrumbList` from the trail root to the current page. Entries without a name or a valid URL
  * are skipped and positions stay consecutive; with none left there is no list.
  */
-export function breadcrumbList(items: readonly BreadcrumbItem[]): JsonLdObject | undefined {
-  const elements: JsonLdObject[] = [];
+export function breadcrumbList(
+  items: readonly BreadcrumbItem[],
+): WithContext<BreadcrumbList> | undefined {
+  const elements: ListItem[] = [];
   for (const item of items) {
     const name = item.name?.trim();
     const url = validHttpUrl(item.url);
@@ -158,7 +159,7 @@ export function breadcrumbList(items: readonly BreadcrumbItem[]): JsonLdObject |
     elements.push({ "@type": "ListItem", position: elements.length + 1, name, item: url });
   }
   return elements.length > 0
-    ? schemaOrg("BreadcrumbList", { itemListElement: elements })
+    ? { "@context": SCHEMA_CONTEXT, "@type": "BreadcrumbList", itemListElement: elements }
     : undefined;
 }
 
@@ -179,8 +180,8 @@ export interface ListingItem {
 export function itemList(
   items: readonly ListingItem[],
   limit: number = STRUCTURED_DATA_LIST_LIMIT,
-): JsonLdObject | undefined {
-  const elements: JsonLdObject[] = [];
+): ItemList | undefined {
+  const elements: ListItem[] = [];
   for (const item of items) {
     if (elements.length >= limit) break;
     const name = item.name?.trim();
@@ -212,25 +213,27 @@ export interface CollectionPageOptions {
 }
 
 /** A listing as a `CollectionPage` whose main entity is its `ItemList`, plus its breadcrumb. */
-export function collectionPageNodes(options: CollectionPageOptions): JsonLdValue[] {
-  return [
-    schemaOrg("CollectionPage", {
-      url: options.url,
-      name: options.name,
-      description: options.description,
-      inLanguage: jsonLdLanguage(options.locale),
-      mainEntity: options.items ? itemList(options.items) : undefined,
-    }),
-    breadcrumbList(options.breadcrumb),
-  ];
+export function collectionPageNodes(
+  options: CollectionPageOptions,
+): Array<WithContext<CollectionPage> | WithContext<BreadcrumbList> | undefined> {
+  const page: WithContext<CollectionPage> = {
+    "@context": SCHEMA_CONTEXT,
+    "@type": "CollectionPage",
+    url: options.url,
+    name: options.name,
+    description: options.description ?? undefined,
+    inLanguage: jsonLdLanguage(options.locale),
+    mainEntity: options.items ? itemList(options.items) : undefined,
+  };
+  return [page, breadcrumbList(options.breadcrumb)];
 }
 
 /** `CreativeWork` nodes (name and DubbingBase URL only) for the works a page mentions. */
 export function creativeWorkNodes(
   works: readonly NamedEntity[],
   limit: number = STRUCTURED_DATA_CAST_LIMIT,
-): JsonLdObject[] {
-  const nodes: JsonLdObject[] = [];
+): CreativeWork[] {
+  const nodes: CreativeWork[] = [];
   for (const work of works) {
     if (nodes.length >= limit) break;
     const name = work.name?.trim();

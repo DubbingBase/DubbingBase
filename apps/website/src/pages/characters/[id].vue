@@ -281,9 +281,10 @@ import {
   creativeWorkNodes,
   jsonLdLanguage,
   jsonLdScript,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   validHttpUrl,
 } from "../../utils/structured-data";
+import type { ProfilePage, WithContext } from "schema-dts";
 import { SUPPORTED_LOCALES } from "@app/shared-logic";
 import AppChip from "../../components/AppChip.vue";
 import CharacterRoleLinks from "../../components/character/CharacterRoleLinks.vue";
@@ -350,7 +351,9 @@ useHead({
     return [
       jsonLdScript([
         // schema.org has no type for a fictional character: the page is a profile page about a Thing.
-        schemaOrg("ProfilePage", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "ProfilePage",
           url: pageUrl,
           name: current.name,
           inLanguage: jsonLdLanguage(locale.value),
@@ -358,7 +361,7 @@ useHead({
             "@type": "Thing",
             name: current.name,
             image: validHttpUrl(heroImage.value),
-            description: current.description,
+            description: current.description ?? undefined,
             // Works the character appears in, as far as the page lists them.
             subjectOf: creativeWorkNodes(
               appearances.value.map((appearance) => ({
@@ -367,7 +370,7 @@ useHead({
               })),
             ),
           },
-        }),
+        } satisfies WithContext<ProfilePage>,
         // There is no characters listing page to put between the home page and the character.
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },

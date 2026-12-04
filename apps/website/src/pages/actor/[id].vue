@@ -426,10 +426,11 @@ import {
   breadcrumbList,
   jsonLdLanguage,
   jsonLdScript,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   truncateMetaText,
   validHttpUrl,
 } from "../../utils/structured-data";
+import type { ProfilePage, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -652,7 +653,9 @@ useHead({
     if (!name) return [];
     return [
       jsonLdScript([
-        schemaOrg("ProfilePage", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "ProfilePage",
           url: pageUrl.value,
           name,
           inLanguage: jsonLdLanguage(locale.value),
@@ -663,7 +666,7 @@ useHead({
             image: validHttpUrl(resolveImageUrl(actor.value?.profile_path)),
             description: actor.value?.biography || t("seo.actorDescription", { name }),
           },
-        }),
+        } satisfies WithContext<ProfilePage>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, actorLocalePath("/")) },
           { name, url: pageUrl.value },

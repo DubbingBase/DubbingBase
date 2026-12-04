@@ -150,10 +150,11 @@ import {
   breadcrumbList,
   isoDate,
   jsonLdScript,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   truncateMetaText,
   validHttpUrl,
 } from "../../utils/structured-data";
+import type { PodcastSeries, WithContext } from "schema-dts";
 
 const route = useRoute();
 const router = useRouter();
@@ -274,7 +275,9 @@ useHead({
     if (!current) return [];
     return [
       jsonLdScript([
-        schemaOrg("PodcastSeries", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "PodcastSeries",
           url: pageUrl.value,
           name: current.title,
           image: validHttpUrl(coverUrl.value),
@@ -284,7 +287,7 @@ useHead({
           webFeed: validHttpUrl(current.feed_url),
           genre: current.genres,
           startDate: isoDate(current.release_date),
-        }),
+        } satisfies WithContext<PodcastSeries>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
           { name: t("search.podcast"), url: absoluteUrl(siteUrl, localePath("/podcasts")) },

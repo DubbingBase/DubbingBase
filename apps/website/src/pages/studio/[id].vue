@@ -285,9 +285,11 @@ import {
   absoluteUrl,
   breadcrumbList,
   jsonLdScript,
-  schemaOrg,
+  sameAsUrls,
+  SCHEMA_CONTEXT,
   validHttpUrl,
 } from "../../utils/structured-data";
+import type { Organization, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -389,16 +391,18 @@ useHead({
     if (!current) return [];
     return [
       jsonLdScript([
-        schemaOrg("Organization", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "Organization",
           name: current.name,
           url: pageUrl.value,
-          sameAs: [validHttpUrl(current.website_url)],
+          sameAs: sameAsUrls([current.website_url]),
           logo: validHttpUrl(mediaImage(current.logo_url, { storageBucket: "studio_logos" })),
-          description: current.description,
+          description: current.description ?? undefined,
           address: current.city
             ? { "@type": "PostalAddress", addressLocality: current.city }
             : undefined,
-        }),
+        } satisfies WithContext<Organization>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
           { name: t("footer.studios"), url: absoluteUrl(siteUrl, localePath("/studios")) },

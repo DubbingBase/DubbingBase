@@ -450,13 +450,15 @@ import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
 import {
   absoluteUrl,
   breadcrumbList,
+  isoDate,
   jsonLdScript,
   personNodes,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   STRUCTURED_DATA_CAST_LIMIT,
   truncateMetaText,
   validHttpUrl,
 } from "../../utils/structured-data";
+import type { TVSeries, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -953,12 +955,14 @@ useHead({
     if (!title) return [];
     return [
       jsonLdScript([
-        schemaOrg("TVSeries", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "TVSeries",
           url: pageUrl.value,
           name: title,
           image: validHttpUrl(posterUrl.value || backdropUrl.value),
           description: serie.value?.overview || t("seo.showDescription", { title }),
-          startDate: serie.value?.first_air_date,
+          startDate: isoDate(serie.value?.first_air_date),
           // Bounded: structured data needs a representative cast, not hundreds of entries. The
           // credited actors do not depend on the selected dub, so the page stays one document per URL.
           actor: personNodes(
@@ -968,7 +972,7 @@ useHead({
             })),
             STRUCTURED_DATA_CAST_LIMIT,
           ),
-        }),
+        } satisfies WithContext<TVSeries>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
           { name: t("footer.series"), url: absoluteUrl(siteUrl, localePath("/series")) },

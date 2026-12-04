@@ -475,9 +475,10 @@ import {
   absoluteUrl,
   breadcrumbList,
   jsonLdScript,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   validHttpUrl,
 } from "../../utils/structured-data";
+import type { Organization, VideoGame, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -722,13 +723,15 @@ useHead({
   script: computed(() => {
     const current = game.value;
     if (!current) return [];
-    const companies = (role: "developer" | "publisher") =>
+    const companies = (role: "developer" | "publisher"): Organization[] =>
       (current.involved_companies ?? [])
         .filter((company) => company[role])
         .map((company) => ({ "@type": "Organization", name: company.company.name }));
     return [
       jsonLdScript([
-        schemaOrg("VideoGame", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "VideoGame",
           url: pageUrl.value,
           name: current.name,
           image: validHttpUrl(coverUrl.value),
@@ -740,7 +743,7 @@ useHead({
           gamePlatform: (current.platforms ?? []).map((platform) => platform.name),
           author: companies("developer"),
           publisher: companies("publisher"),
-        }),
+        } satisfies WithContext<VideoGame>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
           { name: t("search.videoGame"), url: absoluteUrl(siteUrl, localePath("/games")) },

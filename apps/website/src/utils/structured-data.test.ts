@@ -13,7 +13,7 @@ import {
   openGraphLocale,
   personNodes,
   sameAsUrls,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   serializeJsonLd,
   tmdbPersonUrl,
   truncateMetaText,
@@ -29,24 +29,36 @@ const localePathFor = (locale: string) => (path: string) =>
 
 describe("serializeJsonLd", () => {
   it("escapes <, > and & so a value cannot close the script element", () => {
-    const json = serializeJsonLd({ name: "</script><script>alert(1)</script> & <!--" });
+    const json = serializeJsonLd({
+      "@context": SCHEMA_CONTEXT,
+      "@type": "Thing",
+      name: "</script><script>alert(1)</script> & <!--",
+    });
 
     expect(json).not.toMatch(/[<>&]/);
     expect(json).toContain("\\u003c/script\\u003e");
     expect(json).toContain("\\u0026");
-    expect(JSON.parse(json)).toEqual({ name: "</script><script>alert(1)</script> & <!--" });
+    expect(JSON.parse(json)).toMatchObject({ name: "</script><script>alert(1)</script> & <!--" });
   });
 
   it("drops empty values before serializing", () => {
-    expect(JSON.parse(serializeJsonLd({ name: "A", image: "", description: undefined }))).toEqual({
-      name: "A",
-    });
+    expect(
+      JSON.parse(
+        serializeJsonLd({
+          "@context": SCHEMA_CONTEXT,
+          "@type": "Thing",
+          name: "A",
+          image: "",
+          description: undefined,
+        }),
+      ),
+    ).toEqual({ "@context": SCHEMA_CONTEXT, "@type": "Thing", name: "A" });
   });
 
   it("builds a script entry that uses the same serialization", () => {
-    expect(jsonLdScript({ name: "A & B" })).toEqual({
+    expect(jsonLdScript({ "@context": SCHEMA_CONTEXT, "@type": "Thing", name: "A & B" })).toEqual({
       type: "application/ld+json",
-      innerHTML: '{"name":"A \\u0026 B"}',
+      innerHTML: '{"@context":"https://schema.org","@type":"Thing","name":"A \\u0026 B"}',
     });
   });
 });
@@ -167,10 +179,14 @@ describe("personNodes", () => {
       { "@type": "Person", name: "Cleo", url: undefined },
     ]);
     expect(personNodes(people, 1)).toHaveLength(1);
-    expect(JSON.parse(serializeJsonLd(personNodes(people)))[1]).toEqual({
-      "@type": "Person",
-      name: "Ben",
-    });
+    const movie = JSON.parse(
+      serializeJsonLd({
+        "@context": SCHEMA_CONTEXT,
+        "@type": "Movie",
+        actor: personNodes(people),
+      }),
+    );
+    expect(movie.actor[1]).toEqual({ "@type": "Person", name: "Ben" });
   });
 
   it("never emits a role wrapper", () => {
@@ -218,16 +234,6 @@ describe("external identifiers", () => {
     expect(isoDate("May 3rd")).toBeUndefined();
     expect(isoDate("")).toBeUndefined();
     expect(isoDate(null)).toBeUndefined();
-  });
-});
-
-describe("schemaOrg", () => {
-  it("adds the context and type in front of the properties", () => {
-    expect(Object.keys(schemaOrg("Movie", { name: "Dune" }))).toEqual([
-      "@context",
-      "@type",
-      "name",
-    ]);
   });
 });
 
@@ -302,7 +308,7 @@ describe("collectionPageNodes", () => {
       items: [],
     });
 
-    expect(JSON.parse(serializeJsonLd(page))).not.toHaveProperty("mainEntity");
+    expect(JSON.parse(serializeJsonLd([page]))[0]).not.toHaveProperty("mainEntity");
   });
 });
 

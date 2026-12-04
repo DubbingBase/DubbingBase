@@ -773,12 +773,13 @@ import {
   jsonLdScript,
   openGraphLocale,
   sameAsUrls,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   tmdbPersonUrl,
   truncateMetaText,
   validHttpUrl,
   wikidataUrl,
 } from "../../utils/structured-data";
+import type { ProfilePage, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -1000,7 +1001,9 @@ useHead({
     if (!voiceActor.value || !actorName.value) return [];
     return [
       jsonLdScript([
-        schemaOrg("ProfilePage", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "ProfilePage",
           url: pageUrl.value,
           name: voiceActorPageTitle.value,
           inLanguage: jsonLdLanguage(locale.value),
@@ -1013,7 +1016,7 @@ useHead({
               ogImage.value.url,
             ),
             url: pageUrl.value,
-            description: voiceActor.value.bio,
+            description: voiceActor.value.bio ?? undefined,
             birthDate: isoDate(voiceActor.value.date_of_birth),
             nationality: voiceActor.value.nationality
               ? { "@type": "Country", name: voiceActor.value.nationality }
@@ -1024,7 +1027,7 @@ useHead({
               tmdbPersonUrl(voiceActor.value.tmdb_id),
             ]),
           },
-        }),
+        } satisfies WithContext<ProfilePage>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
           { name: t("footer.voiceActors"), url: absoluteUrl(siteUrl, localePath("/voice-actors")) },

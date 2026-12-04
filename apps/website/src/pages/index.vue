@@ -281,9 +281,10 @@ import {
   jsonLdLanguage,
   jsonLdScript,
   openGraphLocale,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   truncateMetaText,
 } from "../utils/structured-data";
+import type { ItemList, Organization, WebSite, WithContext } from "schema-dts";
 import { ref, computed, watch, type MaybeRefOrGetter } from "vue";
 
 const { isAdmin } = useClientUser();
@@ -373,7 +374,9 @@ useHead({
   ],
   script: computed(() => [
     jsonLdScript([
-      schemaOrg("WebSite", {
+      {
+        "@context": SCHEMA_CONTEXT,
+        "@type": "WebSite",
         name: "DubbingBase",
         url: pageUrl.value,
         description: t("home.meta.description"),
@@ -381,37 +384,40 @@ useHead({
         potentialAction: {
           "@type": "SearchAction",
           target: siteAssetUrl(`${localePath("/search")}?q={search_term_string}`),
-          "query-input": "required name=search_term_string",
         },
-      }),
-      schemaOrg("Organization", {
+      } satisfies WithContext<WebSite>,
+      {
+        "@context": SCHEMA_CONTEXT,
+        "@type": "Organization",
         name: "DubbingBase",
         url: siteAssetUrl("/"),
         logo: siteAssetUrl("/android-chrome-512x512.png"),
         sameAs: ["https://x.com/DubbingBase", "https://instagram.com/dubbingbase"],
-      }),
-      schemaOrg("ItemList", {
+      } satisfies WithContext<Organization>,
+      {
+        "@context": SCHEMA_CONTEXT,
+        "@type": "ItemList",
         itemListElement: [
           {
-            "@type": "SiteNavigationElement",
+            "@type": "ListItem",
             position: 1,
             name: t("footer.movies"),
             url: siteAssetUrl(localePath("/movies")),
           },
           {
-            "@type": "SiteNavigationElement",
+            "@type": "ListItem",
             position: 2,
             name: t("footer.series"),
             url: siteAssetUrl(localePath("/series")),
           },
           {
-            "@type": "SiteNavigationElement",
+            "@type": "ListItem",
             position: 3,
             name: t("footer.voiceActors"),
             url: siteAssetUrl(localePath("/voice-actors")),
           },
         ],
-      }),
+      } satisfies WithContext<ItemList>,
     ]),
   ]),
 });

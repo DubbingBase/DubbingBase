@@ -210,10 +210,11 @@ import {
   isoDate,
   jsonLdScript,
   personNodes,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   truncateMetaText,
   validHttpUrl,
 } from "../../utils/structured-data";
+import type { Audiobook as AudiobookNode, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -343,7 +344,9 @@ useHead({
       : [current.author_name];
     return [
       jsonLdScript([
-        schemaOrg("Audiobook", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "Audiobook",
           url: pageUrl.value,
           name: current.title,
           image: validHttpUrl(coverUrl.value),
@@ -353,9 +356,9 @@ useHead({
             isoDate(current.release_date) ??
             isoDate(current.publish_date) ??
             isoDate(current.first_publish_date) ??
-            (current.first_publish_year ? String(current.first_publish_year) : undefined),
-          isbn: current.isbn,
-        }),
+            isoDate(current.first_publish_year ? String(current.first_publish_year) : undefined),
+          isbn: current.isbn ?? undefined,
+        } satisfies WithContext<AudiobookNode>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
           { name: t("search.audiobook"), url: absoluteUrl(siteUrl, localePath("/audiobooks")) },

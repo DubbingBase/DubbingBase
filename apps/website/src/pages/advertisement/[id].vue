@@ -153,10 +153,11 @@ import {
   breadcrumbList,
   isoDate,
   jsonLdScript,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   truncateMetaText,
   validHttpUrl,
 } from "../../utils/structured-data";
+import type { CreativeWork, WithContext } from "schema-dts";
 import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -264,7 +265,9 @@ useHead({
     return [
       jsonLdScript([
         // A commercial is a creative work; `Product` would promise offers and reviews the page lacks.
-        schemaOrg("CreativeWork", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "CreativeWork",
           url: pageUrl,
           name: current.title,
           description: current.description,
@@ -273,7 +276,7 @@ useHead({
           // `brand` is not a CreativeWork property: the advertised brand is what the work is about.
           about: current.brand ? { "@type": "Brand", name: current.brand } : undefined,
           producer: current.agency ? { "@type": "Organization", name: current.agency } : undefined,
-        }),
+        } satisfies WithContext<CreativeWork>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
           {

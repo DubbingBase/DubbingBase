@@ -410,10 +410,11 @@ import {
   breadcrumbList,
   isoDate,
   jsonLdScript,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   truncateMetaText,
   validHttpUrl,
 } from "../../../../../../utils/structured-data";
+import type { TVEpisode, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -887,11 +888,13 @@ useHead({
     );
     return [
       jsonLdScript([
-        schemaOrg("TVEpisode", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "TVEpisode",
           url: pageUrl.value,
           name: episodeName,
           episodeNumber: current.episode_number,
-          description: current.overview,
+          description: current.overview ?? undefined,
           image: validHttpUrl(posterUrl.value || backdropUrl.value),
           datePublished: isoDate(current.air_date),
           // The season has no name of its own on this page: it is linked by URL and number.
@@ -905,7 +908,7 @@ useHead({
             name: showName.value,
             url: showUrl,
           },
-        }),
+        } satisfies WithContext<TVEpisode>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
           // Without the show name the Series listing and the show are both left out, rather than

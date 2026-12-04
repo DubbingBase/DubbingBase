@@ -100,10 +100,11 @@ import {
   breadcrumbList,
   isoDate,
   jsonLdScript,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   truncateMetaText,
   validHttpUrl,
 } from "../../utils/structured-data";
+import type { CreativeWork, WithContext } from "schema-dts";
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -204,16 +205,18 @@ useHead({
         // The page is about the toy's voices and stories. `Product` would promise offers and
         // reviews it does not have, and `manufacturer` is not a CreativeWork property, so the
         // manufacturer is given as the publisher of that content.
-        schemaOrg("CreativeWork", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "CreativeWork",
           url: pageUrl,
           name: current.name,
-          description: current.description,
+          description: current.description ?? undefined,
           image: validHttpUrl(current.cover_url),
           dateCreated: isoDate(current.release_year ? String(current.release_year) : undefined),
           publisher: current.manufacturer
             ? { "@type": "Organization", name: current.manufacturer }
             : undefined,
-        }),
+        } satisfies WithContext<CreativeWork>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
           { name: t("search.toy"), url: absoluteUrl(siteUrl, localePath("/toys")) },

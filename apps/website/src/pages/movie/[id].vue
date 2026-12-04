@@ -398,13 +398,15 @@ import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
 import {
   absoluteUrl,
   breadcrumbList,
+  isoDate,
   jsonLdScript,
   personNodes,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   STRUCTURED_DATA_CAST_LIMIT,
   truncateMetaText,
   validHttpUrl,
 } from "../../utils/structured-data";
+import type { Movie, WithContext } from "schema-dts";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -835,12 +837,14 @@ useHead({
     if (!title) return [];
     return [
       jsonLdScript([
-        schemaOrg("Movie", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "Movie",
           url: pageUrl.value,
           name: title,
           image: validHttpUrl(posterUrl.value || backdropUrl.value),
           description: movie.value?.overview || t("seo.movieDescription", { title }),
-          datePublished: movie.value?.release_date,
+          datePublished: isoDate(movie.value?.release_date),
           // Bounded: structured data needs a representative cast, not hundreds of entries.
           actor: personNodes(
             (movie.value?.credits?.cast ?? []).map((actor) => ({
@@ -849,7 +853,7 @@ useHead({
             })),
             STRUCTURED_DATA_CAST_LIMIT,
           ),
-        }),
+        } satisfies WithContext<Movie>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
           { name: t("footer.movies"), url: absoluteUrl(siteUrl, localePath("/movies")) },

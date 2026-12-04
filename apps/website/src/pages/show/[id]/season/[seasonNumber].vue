@@ -207,10 +207,11 @@ import {
   breadcrumbList,
   isoDate,
   jsonLdScript,
-  schemaOrg,
+  SCHEMA_CONTEXT,
   truncateMetaText,
   validHttpUrl,
 } from "../../../../utils/structured-data";
+import type { TVSeason, WithContext } from "schema-dts";
 
 const isReportModalOpen = ref(false);
 
@@ -533,16 +534,18 @@ useHead({
     const showUrl = absoluteUrl(siteUrl, localePath(`/show/${showId.value}`));
     return [
       jsonLdScript([
-        schemaOrg("TVSeason", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "TVSeason",
           url: pageUrl.value,
           name: seasonLabel.value,
           seasonNumber: seasonNumber.value,
-          description: current.overview,
+          description: current.overview ?? undefined,
           image: validHttpUrl(posterUrl.value || backdropUrl.value),
           startDate: isoDate(current.air_date),
           numberOfEpisodes: current.episode_count ?? seasonEpisodes.value.length,
           partOfSeries: { "@type": "TVSeries", name: serieName.value, url: showUrl },
-        }),
+        } satisfies WithContext<TVSeason>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
           { name: t("footer.series"), url: absoluteUrl(siteUrl, localePath("/series")) },

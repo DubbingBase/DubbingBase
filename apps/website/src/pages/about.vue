@@ -75,8 +75,9 @@ import {
   breadcrumbList,
   jsonLdLanguage,
   jsonLdScript,
-  schemaOrg,
+  SCHEMA_CONTEXT,
 } from "../utils/structured-data";
+import type { AboutPage, WithContext } from "schema-dts";
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
 const siteUrl = useSiteConfig().url;
@@ -86,11 +87,13 @@ useHead({
     const url = absoluteUrl(siteUrl, localePath("/about"));
     return [
       jsonLdScript([
-        schemaOrg("AboutPage", {
+        {
+          "@context": SCHEMA_CONTEXT,
+          "@type": "AboutPage",
           url,
           name: t("about.title"),
           inLanguage: jsonLdLanguage(locale.value),
-        }),
+        } satisfies WithContext<AboutPage>,
         breadcrumbList([
           { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
           { name: t("about.title"), url },
