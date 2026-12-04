@@ -23,6 +23,7 @@ export function buildOpenApiSpec() {
           "A request that would exceed the budget returns `429 rate_limited` without applying its writes. " +
           "Percent-encode non-ASCII query text (`q=Pouss%C3%A9o`): raw UTF-8 in the request line is rejected by the HTTP server before the API sees it. " +
           "Languages are regional codes such as `fr-FR` or `fr-CA`; the allowed values are listed on each `language` field.",
+        "The scopes that delete, merge or overwrite records (`*:update`, `*:merge`, `credits:delete`) are reserved for administrators: a token whose owner is not an administrator can hold only read and create scopes.",
         "Cloudflare can reject a client before the request reaches the API. If Python receives HTTP 403 with Cloudflare error 1010, retry with an explicit User-Agent. Compare with curl using the same URL and token.",
         "## Searching and paging through results",
         "Use `q` for `GET /voice-actors`. The website search (`/api/search`) uses `query`. " +

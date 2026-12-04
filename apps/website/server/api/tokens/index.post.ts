@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { API_SCOPES } from "../../../shared/api-scopes";
+import { API_SCOPES, scopesForOwner } from "../../../shared/api-scopes";
 import type { ApiTokenRecord } from "../../../shared/api-tokens";
 import { defineAdminHandler } from "../../utils/auth-handlers";
 import { useSupabaseAdmin } from "../../utils/db/client";
@@ -24,6 +24,14 @@ export default defineAdminHandler(async (event, admin) => {
     throw createError({ statusCode: 400, message: "Invalid API token request" });
   }
   const { name, scopes, expires_in_days } = parsed.output;
+  if (
+    scopesForOwner(scopes, admin.app_metadata?.role === "admin").length !== new Set(scopes).size
+  ) {
+    throw createError({
+      statusCode: 403,
+      message: "These scopes are reserved for administrators",
+    });
+  }
   const supabase = useSupabaseAdmin(event);
 
   const { count } = await supabase
