@@ -15,66 +15,114 @@ vi.mock("./background", () => ({
 }));
 
 import {
-  DEFAULT_ENQUEUE_MIN_POPULARITY,
+  DEFAULT_ENQUEUE_MIN_AGE_DAYS,
+  DEFAULT_ENQUEUE_MIN_VOTES,
   enqueueOnNavigate,
-  enqueueOnNavigateMinPopularity,
+  enqueueOnNavigateMinAgeDays,
+  enqueueOnNavigateMinVotes,
   resetEnqueueOnNavigateMemory,
   shouldEnqueueOnNavigate,
 } from "./enqueue-on-navigate";
 
-const popular = { popularity: 40, adult: false, external_ids: { wikidata_id: "Q1" } };
+const now = new Date("2026-12-04T12:00:00Z");
+const known = {
+  vote_count: 3879,
+  adult: false,
+  release_date: "2020-12-23",
+  external_ids: { wikidata_id: "Q1" },
+};
 
-describe("enqueueOnNavigateMinPopularity", () => {
+describe("enqueueOnNavigateMinVotes", () => {
   it("has a separate default for movies and TV shows", () => {
-    expect(enqueueOnNavigateMinPopularity("movie", {})).toBe(DEFAULT_ENQUEUE_MIN_POPULARITY.movie);
-    expect(enqueueOnNavigateMinPopularity("tv", {})).toBe(DEFAULT_ENQUEUE_MIN_POPULARITY.tv);
-    expect(DEFAULT_ENQUEUE_MIN_POPULARITY.tv).toBeGreaterThan(DEFAULT_ENQUEUE_MIN_POPULARITY.movie);
+    expect(enqueueOnNavigateMinVotes("movie", {})).toBe(DEFAULT_ENQUEUE_MIN_VOTES.movie);
+    expect(enqueueOnNavigateMinVotes("tv", {})).toBe(DEFAULT_ENQUEUE_MIN_VOTES.tv);
   });
 
   it("falls back to the default for an empty, negative or non-numeric value", () => {
     for (const value of [" ", "lots", "-3"]) {
-      expect(
-        enqueueOnNavigateMinPopularity("tv", { ENQUEUE_ON_NAVIGATE_MIN_POPULARITY_TV: value }),
-      ).toBe(DEFAULT_ENQUEUE_MIN_POPULARITY.tv);
+      expect(enqueueOnNavigateMinVotes("tv", { ENQUEUE_ON_NAVIGATE_MIN_VOTES_TV: value })).toBe(
+        DEFAULT_ENQUEUE_MIN_VOTES.tv,
+      );
     }
   });
 
   it("reads a number per type, with either prefix, and 0 lowers the bar to everything", () => {
     const env = {
-      ENQUEUE_ON_NAVIGATE_MIN_POPULARITY_MOVIE: "35.5",
-      NUXT_ENQUEUE_ON_NAVIGATE_MIN_POPULARITY_TV: "0",
+      ENQUEUE_ON_NAVIGATE_MIN_VOTES_MOVIE: "3500",
+      NUXT_ENQUEUE_ON_NAVIGATE_MIN_VOTES_TV: "0",
     };
-    expect(enqueueOnNavigateMinPopularity("movie", env)).toBe(35.5);
-    expect(enqueueOnNavigateMinPopularity("tv", env)).toBe(0);
+    expect(enqueueOnNavigateMinVotes("movie", env)).toBe(3500);
+    expect(enqueueOnNavigateMinVotes("tv", env)).toBe(0);
   });
 
   it("turns one type off without touching the other", () => {
-    const env = { ENQUEUE_ON_NAVIGATE_MIN_POPULARITY_TV: "OFF" };
-    expect(enqueueOnNavigateMinPopularity("tv", env)).toBeNull();
-    expect(enqueueOnNavigateMinPopularity("movie", env)).toBe(DEFAULT_ENQUEUE_MIN_POPULARITY.movie);
+    const env = { ENQUEUE_ON_NAVIGATE_MIN_VOTES_TV: "OFF" };
+    expect(enqueueOnNavigateMinVotes("tv", env)).toBeNull();
+    expect(enqueueOnNavigateMinVotes("movie", env)).toBe(DEFAULT_ENQUEUE_MIN_VOTES.movie);
+  });
+});
+
+describe("enqueueOnNavigateMinAgeDays", () => {
+  it("defaults, and reads a number of days", () => {
+    expect(enqueueOnNavigateMinAgeDays({})).toBe(DEFAULT_ENQUEUE_MIN_AGE_DAYS);
+    expect(enqueueOnNavigateMinAgeDays({ ENQUEUE_ON_NAVIGATE_MIN_AGE_DAYS: "90" })).toBe(90);
+    expect(enqueueOnNavigateMinAgeDays({ ENQUEUE_ON_NAVIGATE_MIN_AGE_DAYS: "0" })).toBe(0);
   });
 });
 
 describe("shouldEnqueueOnNavigate", () => {
-  it("queues a popular title with no dubbing data", () => {
-    expect(shouldEnqueueOnNavigate(popular, false, 20)).toBe(true);
-    expect(shouldEnqueueOnNavigate({ ...popular, popularity: 20 }, false, 20)).toBe(true);
+  const check = (
+    media: unknown,
+    overrides: { hasProjects?: boolean; minVotes?: number | null } = {},
+  ) =>
+    shouldEnqueueOnNavigate(
+      media,
+      "movie",
+      overrides.hasProjects ?? false,
+      overrides.minVotes === undefined ? 2000 : overrides.minVotes,
+      30,
+      now,
+    );
+
+  it("queues a well-known title with no dubbing data, however old", () => {
+    expect(check(known)).toBe(true);
+    expect(check({ ...known, vote_count: 2000 })).toBe(true);
+    // A classic with low rolling popularity still qualifies: only votes and release count.
+    expect(check({ ...known, release_date: "1943-01-15", popularity: 1 })).toBe(true);
   });
 
-  it("skips a title below the threshold or without a popularity", () => {
-    expect(shouldEnqueueOnNavigate({ ...popular, popularity: 19.9 }, false, 20)).toBe(false);
-    expect(shouldEnqueueOnNavigate({ ...popular, popularity: undefined }, false, 20)).toBe(false);
+  it("skips a title below the vote threshold or without a vote count", () => {
+    expect(check({ ...known, vote_count: 1999 })).toBe(false);
+    expect(check({ ...known, vote_count: undefined })).toBe(false);
+  });
+
+  it("skips a title that is not out yet or came out too recently", () => {
+    expect(check({ ...known, vote_count: 9000, release_date: "2026-12-16" })).toBe(false);
+    expect(check({ ...known, release_date: "2026-11-20" })).toBe(false);
+    expect(check({ ...known, release_date: "2026-11-04" })).toBe(true);
+  });
+
+  it("skips a title with no usable release date", () => {
+    expect(check({ ...known, release_date: "" })).toBe(false);
+    expect(check({ ...known, release_date: undefined })).toBe(false);
+    expect(check({ ...known, release_date: "someday" })).toBe(false);
+  });
+
+  it("reads the first air date for a TV show", () => {
+    const show = { ...known, release_date: undefined, first_air_date: "2019-06-16" };
+    expect(shouldEnqueueOnNavigate(show, "tv", false, 500, 30, now)).toBe(true);
+    expect(shouldEnqueueOnNavigate(show, "movie", false, 500, 30, now)).toBe(false);
   });
 
   it("skips titles that already have dubbing data, adult titles and titles without Wikidata", () => {
-    expect(shouldEnqueueOnNavigate(popular, true, 20)).toBe(false);
-    expect(shouldEnqueueOnNavigate({ ...popular, adult: true }, false, 20)).toBe(false);
-    expect(shouldEnqueueOnNavigate({ ...popular, external_ids: {} }, false, 20)).toBe(false);
-    expect(shouldEnqueueOnNavigate(null, false, 20)).toBe(false);
+    expect(check(known, { hasProjects: true })).toBe(false);
+    expect(check({ ...known, adult: true })).toBe(false);
+    expect(check({ ...known, external_ids: {} })).toBe(false);
+    expect(check(null)).toBe(false);
   });
 
   it("does nothing when queueing is off", () => {
-    expect(shouldEnqueueOnNavigate(popular, false, null)).toBe(false);
+    expect(check(known, { minVotes: null })).toBe(false);
   });
 });
 
@@ -83,8 +131,8 @@ describe("enqueueOnNavigate", () => {
   const event: H3Event = Object.create(null);
   const target = {
     mediaType: "movie",
-    mediaId: 603,
-    media: { ...popular, title: "The Matrix", poster_path: "/p.jpg" },
+    mediaId: 600354,
+    media: { ...known, title: "The Father", poster_path: "/p.jpg" },
     hasDubbingProjects: false,
   } as const;
 
@@ -105,7 +153,7 @@ describe("enqueueOnNavigate", () => {
     await visit();
     expect(rpc).toHaveBeenCalledWith("enqueue_media_fetch_on_navigate", {
       p_media_type: "movie",
-      p_tmdb_id: 603,
+      p_tmdb_id: 600354,
       p_cooldown: "30 days",
     });
     expect(notify).toHaveBeenCalledTimes(1);

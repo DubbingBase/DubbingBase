@@ -6,27 +6,32 @@ import { sendDiscordAdminNotification } from "./notifications/discord";
 import { scheduledTasksDisabled } from "./scheduled-tasks";
 
 /**
- * Lazy discovery: opening a popular title that has no dubbing data yet queues it for the
+ * Lazy discovery: opening a well-known title that has no dubbing data yet queues it for the
  * Wikipedia dubbing discovery, so its cast shows up without an admin adding it by hand.
  *
  * Each queued title costs a Wikipedia read and LLM calls, and any crawler can open any title, so
- * three things keep it bounded:
+ * these keep it bounded:
  *
- * - Popularity. TMDB's score is a rolling number and the two media types sit on different scales
- *   (measured on TMDB's popularity ranking in December 2026): a movie needs about 10 to be in the
- *   top 1,100, a TV show about 50. One shared threshold would admit the top 300 movies but the
- *   top 4,000 shows. The defaults give each type a bar of roughly the top thousand.
+ * - Votes. A title needs enough TMDB votes. The vote count only grows, so it measures lasting
+ *   notability: a classic keeps its votes for decades, where TMDB's rolling popularity score
+ *   spikes on new releases and has already decayed for old titles ("The Father" scores 8.0 but
+ *   has 3,900 votes). It also reads 0 for a film that is not out yet, however hyped. Movies get
+ *   many more votes than shows, so each type has its own bar (measured on TMDB in December 2026):
+ *   2,000 votes is about the top 2,900 movies, 500 votes about the top 1,200 shows.
+ * - Release. A title is released at least `MIN_AGE_DAYS` ago (default 30), because dubbing is
+ *   documented after release. There is no upper age: old titles qualify on their votes alone.
  * - A cooldown. A title is queued at most once per `NAVIGATE_COOLDOWN` (enforced in the database
  *   from the archive of finished scans), so a title whose scan found nothing is not scanned again
  *   by every later visit.
  * - A short per-process memory, so repeat visits within the hour do not even call the database.
  *
- * Tune the thresholds without a deploy with `ENQUEUE_ON_NAVIGATE_MIN_POPULARITY_MOVIE` and
- * `ENQUEUE_ON_NAVIGATE_MIN_POPULARITY_TV` in the server environment: a number, or `off` to stop
- * queueing that type on navigation.
+ * Tune without a deploy in the server environment: `ENQUEUE_ON_NAVIGATE_MIN_VOTES_MOVIE`,
+ * `ENQUEUE_ON_NAVIGATE_MIN_VOTES_TV` (a number, or `off` to stop queueing that type on navigation)
+ * and `ENQUEUE_ON_NAVIGATE_MIN_AGE_DAYS`.
  */
-export const DEFAULT_ENQUEUE_MIN_POPULARITY = { movie: 10, tv: 50 } as const;
-type NavigateMediaType = keyof typeof DEFAULT_ENQUEUE_MIN_POPULARITY;
+export const DEFAULT_ENQUEUE_MIN_VOTES = { movie: 2000, tv: 500 } as const;
+export const DEFAULT_ENQUEUE_MIN_AGE_DAYS = 30;
+type NavigateMediaType = keyof typeof DEFAULT_ENQUEUE_MIN_VOTES;
 
 /** A scan archived within this window keeps a title from being queued again. */
 const NAVIGATE_COOLDOWN = "30 days";
@@ -58,35 +63,63 @@ function rememberHandled(key: string, now: number): void {
   handledAt.set(key, now);
 }
 
-/** The minimum TMDB popularity to queue a title of this type, or null when it is off. */
-export function enqueueOnNavigateMinPopularity(
-  mediaType: NavigateMediaType,
-  env: Record<string, string | undefined> = process.env,
-): number | null {
-  const name = `ENQUEUE_ON_NAVIGATE_MIN_POPULARITY_${mediaType.toUpperCase()}`;
+type Env = Record<string, string | undefined>;
+
+/** A non-negative number from the environment, `null` for `off`, the fallback otherwise. */
+function readThreshold(name: string, fallback: number, env: Env): number | null {
   const raw = (env[name] ?? env[`NUXT_${name}`])?.trim();
-  const fallback = DEFAULT_ENQUEUE_MIN_POPULARITY[mediaType];
   if (!raw) return fallback;
   if (["off", "false", "disabled"].includes(raw.toLowerCase())) return null;
   const value = Number(raw);
   return Number.isFinite(value) && value >= 0 ? value : fallback;
 }
 
+/** The minimum TMDB vote count to queue a title of this type, or null when it is off. */
+export function enqueueOnNavigateMinVotes(
+  mediaType: NavigateMediaType,
+  env: Env = process.env,
+): number | null {
+  return readThreshold(
+    `ENQUEUE_ON_NAVIGATE_MIN_VOTES_${mediaType.toUpperCase()}`,
+    DEFAULT_ENQUEUE_MIN_VOTES[mediaType],
+    env,
+  );
+}
+
+/** How many days ago a title must have been released. `off` is read as 0 (just released). */
+export function enqueueOnNavigateMinAgeDays(env: Env = process.env): number {
+  return readThreshold("ENQUEUE_ON_NAVIGATE_MIN_AGE_DAYS", DEFAULT_ENQUEUE_MIN_AGE_DAYS, env) ?? 0;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Whether a title page should queue the title: nothing is saved for it yet, it is not adult, it
- * has a Wikidata id (the discovery starts from Wikipedia) and its TMDB popularity reaches the
- * threshold.
+ * has a Wikidata id (the discovery starts from Wikipedia), it has been released for long enough
+ * and its TMDB vote count reaches the threshold.
  */
 export function shouldEnqueueOnNavigate(
   media: unknown,
+  mediaType: NavigateMediaType,
   hasDubbingProjects: boolean,
-  minPopularity: number | null,
+  minVotes: number | null,
+  minAgeDays: number,
+  now: Date = new Date(),
 ): boolean {
-  if (minPopularity === null || hasDubbingProjects) return false;
+  if (minVotes === null || hasDubbingProjects) return false;
   if (readProperty(media, "adult") === true) return false;
   if (!readPath(media, "external_ids", "wikidata_id")) return false;
-  const popularity = readProperty(media, "popularity");
-  return typeof popularity === "number" && popularity >= minPopularity;
+
+  const voteCount = readProperty(media, "vote_count");
+  if (typeof voteCount !== "number" || voteCount < minVotes) return false;
+
+  const releaseDate = readProperty(
+    media,
+    mediaType === "movie" ? "release_date" : "first_air_date",
+  );
+  if (typeof releaseDate !== "string") return false;
+  const released = Date.parse(releaseDate);
+  return Number.isFinite(released) && now.getTime() - released >= minAgeDays * DAY_MS;
 }
 
 type EnqueueOnNavigateTarget = {
@@ -102,8 +135,14 @@ export function enqueueOnNavigate(event: H3Event, target: EnqueueOnNavigateTarge
   // A deployment that does not own the crons must not add work to the shared queue.
   if (scheduledTasksDisabled()) return;
   const { mediaType, mediaId, media } = target;
-  const minPopularity = enqueueOnNavigateMinPopularity(mediaType);
-  if (!shouldEnqueueOnNavigate(media, target.hasDubbingProjects, minPopularity)) return;
+  const qualifies = shouldEnqueueOnNavigate(
+    media,
+    mediaType,
+    target.hasDubbingProjects,
+    enqueueOnNavigateMinVotes(mediaType),
+    enqueueOnNavigateMinAgeDays(),
+  );
+  if (!qualifies) return;
 
   const memoryKey = `${mediaType}:${mediaId}`;
   if (recentlyHandled(memoryKey, Date.now())) return;
