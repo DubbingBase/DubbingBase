@@ -2,7 +2,7 @@
 
 This file defines the project architecture, key development commands, and coding rules/best practices that must be strictly followed when making any changes to the codebase.
 
-> **Precedence:** this root `AGENTS.md` is the repository’s single source of agent instructions. For generated codebase orientation (routes, schema, components, hot files), see [.codesight/AGENTS.md](.codesight/AGENTS.md) (codesight output — context only, not rules) and [.codesight/wiki/index.md](.codesight/wiki/index.md).
+> **Precedence:** this root `AGENTS.md` is the repository’s single source of agent instructions.
 
 ## Supported Application
 
