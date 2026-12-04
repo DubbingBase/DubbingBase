@@ -157,6 +157,85 @@ describe("selectTvdbCharacter", () => {
     ).toBe("2");
   });
 
+  it.each([
+    ["Alex O'Connell", 'Alexander "Alex" Rupert O\'Connell', "Freddie Boath"],
+    ['Obi-Wan "Ben" Kenobi', "Ben Obi-Wan Kenobi", "Alec Guinness"],
+    ["Ser Jorah Mormont", "Jorah Mormont", "Iain Glen"],
+    ["Prince Daemon Targaryen", "Daemon Targaryen", "Matt Smith"],
+    ["Juanita 'Princess' Sánchez", "Juanita ‘Princess’ Sanchez", "Paola Lázaro"],
+    ["Donquixote Doflamingo (voice)", "Doflamingo Donquixote", "Hideyuki Tanaka"],
+    ["Rock Lee (voice)", "Rock-Lee", "Yōichi Masukawa"],
+  ])("aligns the cast credit %s with the TVDB role %s", (name, tvdbName, performer) => {
+    expect(
+      selectTvdbCharacter([name], [{ id: 5, name: tvdbName, performer }], undefined, {
+        name: performer,
+        singleRole: true,
+      })?.id,
+    ).toBe("5");
+  });
+
+  it("uses the performer to distinguish TVDB credits with the same character name", () => {
+    const roles = [
+      { id: 65120457, name: "Rick Sanchez", performer: "Justin Roiland" },
+      { id: 69033084, name: "Rick Sanchez", performer: "Ian Cardoni" },
+    ];
+    expect(selectTvdbCharacter(["Rick Sanchez"], roles)).toBeNull();
+    expect(
+      selectTvdbCharacter(["Rick Sanchez"], roles, undefined, { name: "Ian Cardoni" })?.id,
+    ).toBe("69033084");
+  });
+
+  it("requires a role name when either cast has several roles for the performer", () => {
+    const roles = [
+      { id: 1, name: "Jason Lannister", performer: "Jefferson Hall" },
+      { id: 2, name: "Tyland Lannister", performer: "Jefferson Hall" },
+    ];
+    expect(
+      selectTvdbCharacter(["Tyland Lannister"], roles, undefined, {
+        name: "Jefferson Hall",
+        singleRole: true,
+      })?.id,
+    ).toBe("2");
+    expect(
+      selectTvdbCharacter(["Lord Tyland Lannister"], roles, undefined, {
+        name: "Jefferson Hall",
+        singleRole: true,
+      }),
+    ).toBeNull();
+    expect(
+      selectTvdbCharacter(["Lord Tyland Lannister"], roles.slice(0, 1), undefined, {
+        name: "Jefferson Hall",
+      }),
+    ).toBeNull();
+  });
+
+  it("folds accents and punctuation after exact names and explicit aliases", () => {
+    expect(selectTvdbCharacter(["Rock Lee"], [{ id: 1, name: "Rock-Lee" }])?.id).toBe("1");
+    expect(selectTvdbCharacter(["Assistant D.A."], [{ id: 2, name: "Assistant DA" }])?.id).toBe(
+      "2",
+    );
+    expect(
+      selectTvdbCharacter(
+        ["Juanita Sánchez"],
+        [
+          { id: 3, name: "Juanita Sanchez" },
+          { id: 4, name: "Juanita Sánchez" },
+        ],
+      )?.id,
+    ).toBe("4");
+  });
+
+  it("rejects a punctuation-only match when the credited performers differ", () => {
+    expect(
+      selectTvdbCharacter(
+        ["Assistant D.A."],
+        [{ id: 12140226, name: "Assistant DA", performer: "Will Zahrn" }],
+        undefined,
+        { name: "Tim Krueger", singleRole: true },
+      ),
+    ).toBeNull();
+  });
+
   it("rejects ambiguous, missing and non-http matches", () => {
     expect(selectTvdbCharacter(["Ron Weasley"], [...movie671, ...movie672])).toBeNull();
     expect(selectTvdbCharacter(["Hermione Granger"], movie671)).toBeNull();

@@ -17,6 +17,7 @@ export type CharacterImageRequest = {
   mediaId: number | string;
   names: readonly (string | null | undefined)[];
   tvdbCharacterId?: number | null;
+  performer?: { name: string | null | undefined; singleRole?: boolean };
 };
 
 /**
@@ -29,7 +30,7 @@ export type CharacterImageRequest = {
 const MISS_TTL_MS = 5 * 60 * 1000;
 type SharedCharacterImages = {
   images: Map<string, CharacterImage>;
-  misses: Map<string, number>;
+  misses: Map<string, { at: number; characterId?: string }>;
   characterIds: Map<string, string>;
   tvdbIds: Map<string, number>;
   /** Complete, healthy TVDB casts by production: later pages match names without a request. */
@@ -72,15 +73,20 @@ export function characterImageKey(request: CharacterImageRequest): string | null
   const names = request.names
     .map((name) => name?.replaceAll(NAME_SEPARATOR, " ").trim())
     .filter((name): name is string => Boolean(name));
-  return names.length ? `${production}${names.join(NAME_SEPARATOR)}` : null;
+  if (!names.length) return null;
+  const performer = request.performer?.name?.replaceAll(NAME_SEPARATOR, " ").trim();
+  const fields = performer
+    ? ["", "", performer, request.performer?.singleRole ? "1" : "0", ...names]
+    : names;
+  return `${production}${fields.join(NAME_SEPARATOR)}`;
 }
 
 function productionOf(key: string): string {
   return key.split(":", 2).join(":");
 }
 
-/** Role names of a card key, in the order they were requested. */
-function namesOf(key: string): string[] {
+/** Names and optional performer or saved ID stored in a card key. */
+function fieldsOf(key: string): string[] {
   const first = key.indexOf(":");
   const second = key.indexOf(":", first + 1);
   return key.slice(second + 1).split(NAME_SEPARATOR);
@@ -118,13 +124,14 @@ export function useCharacterImages(
       if (characterId !== undefined) characterIds[key] = characterId;
     }
     const now = Date.now();
-    for (const [key, at] of shared.misses) {
-      if (now - at > MISS_TTL_MS) {
+    for (const [key, miss] of shared.misses) {
+      if (now - miss.at > MISS_TTL_MS) {
         shared.misses.delete(key);
         continue;
       }
       if (key in images) continue;
       images[key] = null;
+      if (miss.characterId !== undefined) characterIds[key] = miss.characterId;
       requested.add(key);
     }
     tvdbIds.value = Object.fromEntries(shared.tvdbIds);
@@ -135,9 +142,10 @@ export function useCharacterImages(
     if (!import.meta.client) return;
     if (!image) {
       shared.images.delete(key);
+      shared.characterIds.delete(key);
       if (answered) {
         shared.misses.delete(key);
-        shared.misses.set(key, Date.now());
+        shared.misses.set(key, { at: Date.now(), characterId: characterIds[key] });
         while (shared.misses.size > MAX_SHARED_IMAGES) {
           const oldest = shared.misses.keys().next().value;
           if (oldest === undefined) break;
@@ -184,10 +192,17 @@ export function useCharacterImages(
       tvdbIds.value = { ...tvdbIds.value, [production]: roster.tvdbId };
     }
     for (const key of keys) {
-      const names = namesOf(key);
-      const savedId = names[0] === "" ? Number(names[1]) : undefined;
-      const match = selectTvdbCharacter(names, roster.characters, savedId);
+      const fields = fieldsOf(key);
+      const hasPerformer = fields[0] === "" && fields[1] === "";
+      const savedId = fields[0] === "" && !hasPerformer ? Number(fields[1]) : undefined;
+      const match = selectTvdbCharacter(
+        hasPerformer ? fields.slice(4) : fields,
+        roster.characters,
+        savedId,
+        hasPerformer ? { name: fields[2], singleRole: fields[3] === "1" } : undefined,
+      );
       if (match) characterIds[key] = match.id;
+      else delete characterIds[key];
       if (match?.image) images[key] = { src: match.image, source: "tvdb" };
       else images[key] = null;
       remember(key, images[key], !roster.degraded);
@@ -200,16 +215,18 @@ export function useCharacterImages(
     const [firstProduction] = productions;
     if (!firstProduction) return;
 
+    // Keep responses cached before the performer field was added out of these lookups.
+    const rosterQuery = { lang: language.value, includePerformer: "1" };
     let response: Promise<CharacterRosterBatch>;
     if (productions.size === 1) {
       const [mediaType, mediaId] = firstProduction.split(":");
       response = $fetch<CharacterRoster>("/api/character-portraits", {
-        query: { mediaType, mediaId, lang: language.value },
+        query: { mediaType, mediaId, ...rosterQuery },
         signal,
       }).then((roster) => ({ [firstProduction]: roster }));
     } else {
       response = $fetch<CharacterRosterBatch>("/api/character-portraits", {
-        query: { productions: [...productions].sort().join(","), lang: language.value },
+        query: { productions: [...productions].sort().join(","), ...rosterQuery },
         signal,
       });
     }

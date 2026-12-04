@@ -31,6 +31,7 @@ interface CharacterProfilePicture {
   name: string;
   image: string;
   tvdbPeopleId: number | string | null;
+  performer?: string;
   movieId?: number;
   seriesId?: number;
 }
@@ -38,7 +39,7 @@ interface CharacterProfilePicture {
 interface TvdbCharacter {
   id: number | string;
   name: string;
-  image: string;
+  image?: string | null;
   peopleId?: number | string | null;
 }
 
@@ -93,7 +94,7 @@ function isTvdbCharacter(value: unknown): value is TvdbCharacter {
     isRecord(value) &&
     (typeof value.id === "number" || typeof value.id === "string") &&
     typeof value.name === "string" &&
-    typeof value.image === "string" &&
+    (value.image == null || typeof value.image === "string") &&
     (value.peopleId === undefined ||
       value.peopleId === null ||
       typeof value.peopleId === "number" ||
@@ -922,7 +923,7 @@ export class MediaService {
       resource: "characters-mapped-by-tmdb-id",
       id: contentId,
       language: normalizedLanguage,
-      params: { contentType },
+      params: { contentType, cast: "performers" },
     });
 
     try {
@@ -1014,16 +1015,19 @@ export class MediaService {
               characters = Array.isArray(rawCharacters) ? rawCharacters : [];
             }
 
-            const characterProfilePictures = characters
-              .filter(isTvdbCharacter)
-              .map((character) => ({
+            const characterProfilePictures = characters.filter(isTvdbCharacter).map((character) => {
+              const personName = readProperty(character, "personName");
+              return {
                 id: character.id,
                 name: cleanCharacterName(character.name),
-                image: character.image,
+                image: character.image ?? "",
                 tvdbPeopleId: character.peopleId ?? null,
+                performer:
+                  typeof personName === "string" ? personName.trim() || undefined : undefined,
                 movieId: contentType === "movie" ? contentId : undefined,
                 seriesId: contentType === "tv" ? contentId : undefined,
-              }));
+              };
+            });
 
             const result: TvdbCharactersResult = { characters: characterProfilePictures, tvdbId };
             await cache.set(

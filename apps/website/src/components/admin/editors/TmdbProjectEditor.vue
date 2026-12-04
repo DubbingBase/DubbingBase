@@ -386,7 +386,7 @@ const castView = computed<CastWorkspaceRow[]>(() =>
       key: row.key,
       characterName,
       originalActorName: actor?.name ?? "",
-      characterImage: characterImageFor(characterRequestFor(characterName))?.src ?? null,
+      characterImage: characterImageFor(characterRequestFor(row))?.src ?? null,
       originalActorImage: tmdbProfileUrl(actor?.profile_path),
       voiceActorName: row.voice_actor_id ? lookups.voiceActorLabel(row.voice_actor_id) : "",
       voiceActorImage: lookups.voiceActorImage(row.voice_actor_id),
@@ -399,15 +399,14 @@ const castView = computed<CastWorkspaceRow[]>(() =>
 const castViewFor = (key: string) => castView.value.find((row) => row.key === key);
 
 const tmdbCast = ref<EditorTmdbCastMember[]>([]);
-const characterRequestFor = (characterName: string) => ({
+const characterRequestFor = (row: Parameters<typeof characterNameFor>[0]) => ({
   mediaType: config.characterMediaType,
   mediaId: tmdbId.value ?? "",
-  names: [characterName],
+  names: [characterNameFor(row)],
+  performer: { name: tmdbCast.value.find((actor) => actor.id === row.actor_id)?.name },
 });
 // Bounded: at most two batches of lookups for very large casts.
-const characterRequests = computed(() =>
-  castRows.value.slice(0, 48).map((row) => characterRequestFor(characterNameFor(row))),
-);
+const characterRequests = computed(() => castRows.value.slice(0, 48).map(characterRequestFor));
 const {
   imageFor: characterImageFor,
   characterIdFor: tvdbCharacterIdFor,
@@ -416,7 +415,7 @@ const {
 // A character image that fails in the browser is re-requested from the next source (PR #389).
 const reportCharacterImageError = (key: string) => {
   const row = castRows.value.find((item) => item.key === key);
-  if (row) reportImageError(characterRequestFor(characterNameFor(row)));
+  if (row) reportImageError(characterRequestFor(row));
 };
 const tmdbProfileUrl = (path: string | null | undefined): string | null =>
   resolveMediaImage(path, { tmdbSize: "w185" });
@@ -569,7 +568,7 @@ const saveProject = async () => {
         const draftId = plan.roles.get(row.key);
         const draft = draftId === undefined ? undefined : plan.drafts[draftId];
         if (!draft || draft.tvdb_character_id !== undefined) continue;
-        const found = Number(tvdbCharacterIdFor(characterRequestFor(characterNameFor(row))));
+        const found = Number(tvdbCharacterIdFor(characterRequestFor(row)));
         if (Number.isSafeInteger(found) && found > 0 && !takenTvdbIds.has(found)) {
           takenTvdbIds.add(found);
           draft.tvdb_character_id = found;

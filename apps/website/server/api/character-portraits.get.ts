@@ -69,6 +69,7 @@ async function loadRoster(
               id: String(character.id),
               name: character.name,
               image: /^https?:\/\//.test(character.image) ? character.image : null,
+              ...(character.performer ? { performer: character.performer } : {}),
             },
           ]
         : [],

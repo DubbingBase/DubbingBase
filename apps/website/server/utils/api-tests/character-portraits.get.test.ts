@@ -47,6 +47,7 @@ beforeEach(() => {
           name: "Ron Weasley",
           image: "https://artworks.thetvdb.com/ron.jpg",
           tvdbPeopleId: 7,
+          performer: "Rupert Grint",
         },
         { id: "2", name: "Harry Potter", image: "javascript:alert(1)", tvdbPeopleId: 8 },
         { id: 3, name: "", image: "https://artworks.thetvdb.com/x.jpg", tvdbPeopleId: 9 },
@@ -69,7 +70,12 @@ describe("GET /api/character-portraits", () => {
     expect(body).toEqual({
       tvdbId: 5671,
       characters: [
-        { id: "1", name: "Ron Weasley", image: "https://artworks.thetvdb.com/ron.jpg" },
+        {
+          id: "1",
+          name: "Ron Weasley",
+          image: "https://artworks.thetvdb.com/ron.jpg",
+          performer: "Rupert Grint",
+        },
         { id: "2", name: "Harry Potter", image: null },
       ],
       degraded: false,
