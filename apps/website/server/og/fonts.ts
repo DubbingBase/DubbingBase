@@ -31,6 +31,52 @@ export async function loadBaseFonts(): Promise<Font[]> {
   return fonts;
 }
 
+/**
+ * Japanese text is the one non-Latin script the site is translated into, so a subset of Noto Sans
+ * JP Bold ships with the server: kana plus every JIS X 0208 character (about 6,900, kanji of the
+ * common and rare levels), 2 MB. Fetching a subset from Google Fonts instead costs two round
+ * trips on the first render of each new title, which put cold Japanese cards over a second.
+ * Characters outside the set still fall back to the network.
+ */
+export interface BundledFont {
+  font: Font;
+  /** Every non-ASCII character the file has a glyph for. */
+  characters: ReadonlySet<string>;
+}
+
+let bundledJapanese: Promise<BundledFont | null> | undefined;
+
+async function readBundledJapanese(): Promise<BundledFont | null> {
+  const storage = useStorage("assets:og-fonts");
+  const data: unknown = await storage.getItemRaw("NotoSansJP-Bold-jis.ttf");
+  const characters: unknown = await storage.getItemRaw("NotoSansJP-Bold-jis.txt");
+  const bytes = toBytes(data);
+  const text = toBytes(characters);
+  if (!bytes || !text) return null;
+  return {
+    font: { name: "Noto Sans JP", data: Buffer.from(bytes), weight: 700, style: "normal" },
+    characters: new Set(Array.from(new TextDecoder().decode(text))),
+  };
+}
+
+function loadBundledJapanese(): Promise<BundledFont | null> {
+  bundledJapanese ??= readBundledJapanese().catch((error: unknown) => {
+    console.warn(
+      "[OG] Could not read the bundled Japanese font:",
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  });
+  return bundledJapanese;
+}
+
+/** True when every character that is not plain ASCII is in the bundled set. */
+export function isCoveredBy(bundled: BundledFont, segment: string): boolean {
+  return Array.from(segment).every(
+    (character) => (character.codePointAt(0) ?? 0) < 0x80 || bundled.characters.has(character),
+  );
+}
+
 /** Noto family per script satori reports for text Inter has no glyphs for. */
 const SCRIPT_FAMILIES: Record<string, string> = {
   "ja-JP": "Noto Sans JP",
@@ -106,11 +152,16 @@ export async function loadAdditionalFont(
   languageCode: string,
   segment: string,
   locale = "en",
+  readBundled: () => Promise<BundledFont | null> = loadBundledJapanese,
 ): Promise<string | Font[]> {
   // No emoji set is bundled: leave them out instead of drawing blank boxes.
   if (languageCode === "emoji") return "";
   const family = pickFamily(languageCode, locale);
   if (!family) return [];
+  if (family === "Noto Sans JP") {
+    const bundled = await readBundled();
+    if (bundled && isCoveredBy(bundled, segment)) return [bundled.font];
+  }
   const key = `${family}:${segment}`;
   let pending = fontCache.get(key);
   if (!pending) {

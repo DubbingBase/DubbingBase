@@ -27,9 +27,12 @@ The Node build renders the share-preview cards itself (`GET /og/<type>/<id>.png`
 
 - Rendering uses `@resvg/resvg-js` and `sharp`, native modules. CI builds on `linux-x64` (glibc), so the VPS
   must be the same platform; on another CPU the route would fail and answer with a redirect to the
-  site icon. Bundled Inter fonts cover Latin, Cyrillic and Greek. Japanese, Korean, Chinese, Arabic
-  and other scripts fetch a small Noto subset from `fonts.googleapis.com` on the first render that
-  needs it, so the server needs outbound HTTPS to Google Fonts, TMDB, IGDB and Supabase storage.
+  site icon. Bundled Inter fonts cover Latin, Cyrillic and Greek, and a bundled Noto Sans JP subset
+  (`server/og-fonts`, SIL OFL) covers kana and every JIS X 0208 character, so Japanese cards need no
+  network for fonts. Korean, Chinese, Arabic, other scripts and rare Japanese characters fetch a
+  small Noto subset from `fonts.googleapis.com` on the first render that needs it, so the server
+  needs outbound HTTPS to Google Fonts, TMDB, IGDB and Supabase storage. A plugin renders the home
+  card once in the background at start-up, to parse the fonts before the first request.
 - Rendered images are cached in memory and in the SQLite cache (`CACHE_SQLITE_PATH`, at most 2000
   images), so they survive restarts and deploys: 6 hours for productions, 1 hour for people, 7 days
   for the home card, 60 seconds for a card built while an image failed to download. After a design change, bump

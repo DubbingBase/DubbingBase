@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadAdditionalFont } from "./fonts";
+import { loadAdditionalFont, type BundledFont } from "./fonts";
 
 async function fontNames(code: string, segment: string, locale: string): Promise<string[]> {
   const result = await loadAdditionalFont(code, segment, locale);
@@ -21,6 +21,12 @@ function stubGoogleFonts(): void {
     }),
   );
 }
+
+const BUNDLED: BundledFont = {
+  font: { name: "Noto Sans JP", data: Buffer.from([9]), weight: 700, style: "normal" },
+  characters: new Set(Array.from("吹き替え言語日本語")),
+};
+const readBundled = () => Promise.resolve(BUNDLED);
 
 describe("loadAdditionalFont", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -45,5 +51,36 @@ describe("loadAdditionalFont", () => {
     );
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(await loadAdditionalFont("ko-KR", "안녕", "ko")).toEqual([]);
+  });
+
+  it("serves Japanese text the bundled font covers without touching the network", async () => {
+    const fetchSpy = vi.fn(() => Promise.reject(new Error("the network must not be used")));
+    vi.stubGlobal("fetch", fetchSpy);
+    for (const code of ["ja-JP", "ja-JP|zh-CN|zh-TW|zh-HK"]) {
+      expect(await loadAdditionalFont(code, "吹き替え言語", "ja", readBundled)).toEqual([
+        BUNDLED.font,
+      ]);
+    }
+    // Plain ASCII inside a run (digits, spaces) does not need a glyph from the bundled set.
+    expect(await loadAdditionalFont("ja-JP", "日本語 2", "ja", readBundled)).toEqual([
+      BUNDLED.font,
+    ]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("falls back to Google Fonts for a character the bundled font lacks", async () => {
+    stubGoogleFonts();
+    const result = await loadAdditionalFont("ja-JP", "日本鬱", "ja", readBundled);
+    expect(Array.isArray(result) ? result.map((font) => font.name) : []).toEqual([
+      "Noto Sans JP:日本鬱",
+    ]);
+  });
+
+  it("does not use the Japanese font for other scripts", async () => {
+    stubGoogleFonts();
+    const result = await loadAdditionalFont("ko-KR", "안녕", "ko", readBundled);
+    expect(Array.isArray(result) ? result.map((font) => font.name) : []).toEqual([
+      "Noto Sans KR:안녕",
+    ]);
   });
 });

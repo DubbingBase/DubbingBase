@@ -131,6 +131,8 @@ export default defineNuxtConfig({
           }))
         : []),
     ],
+    // Renders one card at start-up so the first visitor does not wait for the fonts to be parsed.
+    plugins: ogImagesSupported ? [resolve(import.meta.dirname, "server/og/warm.ts")] : [],
     // The Inter files for preview images; read through `useStorage("assets:og-fonts")`.
     serverAssets: ogImagesSupported
       ? [{ baseName: "og-fonts", dir: resolve(import.meta.dirname, "server/og-fonts") }]
