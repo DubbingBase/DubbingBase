@@ -1,4 +1,5 @@
 import type { Font } from "satori";
+import { BUNDLED_JAPANESE_CHARACTERS } from "./japanese-charset";
 
 type FontData = Font["data"];
 
@@ -47,15 +48,16 @@ export interface BundledFont {
 let bundledJapanese: Promise<BundledFont | null> | undefined;
 
 async function readBundledJapanese(): Promise<BundledFont | null> {
-  const storage = useStorage("assets:og-fonts");
-  const data: unknown = await storage.getItemRaw("NotoSansJP-Bold-jis.ttf");
-  const characters: unknown = await storage.getItemRaw("NotoSansJP-Bold-jis.txt");
+  const data: unknown = await useStorage("assets:og-fonts").getItemRaw("NotoSansJP-Bold-jis.ttf");
   const bytes = toBytes(data);
-  const text = toBytes(characters);
-  if (!bytes || !text) return null;
+  if (!bytes) {
+    // Not an error that stops a card, but it puts a network round trip back on every new title.
+    console.warn("[OG] The bundled Japanese font is missing from the build; using Google Fonts");
+    return null;
+  }
   return {
     font: { name: "Noto Sans JP", data: Buffer.from(bytes), weight: 700, style: "normal" },
-    characters: new Set(Array.from(new TextDecoder().decode(text))),
+    characters: new Set(Array.from(BUNDLED_JAPANESE_CHARACTERS)),
   };
 }
 

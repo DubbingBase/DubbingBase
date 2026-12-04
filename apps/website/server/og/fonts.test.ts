@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readdirSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadAdditionalFont, type BundledFont } from "./fonts";
 
@@ -82,5 +84,17 @@ describe("loadAdditionalFont", () => {
     expect(Array.isArray(result) ? result.map((font) => font.name) : []).toEqual([
       "Noto Sans KR:안녕",
     ]);
+  });
+});
+
+describe("bundled font files", () => {
+  it("never share a name once the extension is removed", () => {
+    // Nitro inlines each server asset as a chunk named after the file without its extension, so
+    // `x.ttf` and `x.txt` collide, and the text one comes back as a string where bytes are
+    // expected. That silently disabled the bundled Japanese font on the first attempt.
+    const stems = readdirSync(resolve(import.meta.dirname, "../og-fonts")).map((file) =>
+      file.replace(/\.[^.]+$/, ""),
+    );
+    expect(new Set(stems).size).toBe(stems.length);
   });
 });
