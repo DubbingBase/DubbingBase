@@ -60,8 +60,8 @@ describe("POST /api/admin/work-duplicates/merge", () => {
     expect(await response.json()).toMatchObject({ statusMessage: "DUPLICATE_GROUP_CHANGED" });
   });
 
-  it("maps invalid merge values to 422", async () => {
-    const response = await post({ data: null, error: { code: "22023" } });
+  it.each(["22023", "23505"])("maps invalid merge values (%s) to 422", async (code) => {
+    const response = await post({ data: null, error: { code } });
 
     expect(response.status).toBe(422);
   });

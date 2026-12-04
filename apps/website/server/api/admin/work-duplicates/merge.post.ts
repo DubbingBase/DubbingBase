@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defineAdminHandler } from "../../../utils/auth-handlers";
-import { useSupabaseAdmin } from "../../../utils/db/client";
+import { mergeDuplicateWorks, toAdminError } from "../../../utils/work-duplicates";
 
 const editableValuesSchema = z
   .object({
@@ -30,41 +30,9 @@ export default defineAdminHandler(async (event, admin) => {
   }
 
   const { canonicalId, workIds, updates } = parsedBody.data;
-  if (new Set(workIds).size !== workIds.length || !workIds.includes(canonicalId)) {
-    throw createError({
-      statusCode: 400,
-      message: "Invalid duplicate merge group",
-    });
+  try {
+    return await mergeDuplicateWorks(event, admin.id, canonicalId, workIds, updates);
+  } catch (error) {
+    throw toAdminError(error);
   }
-
-  const supabaseAdmin = useSupabaseAdmin(event);
-  const { data, error } = await supabaseAdmin.rpc("merge_work_duplicates_atomic", {
-    p_canonical_id: canonicalId,
-    p_work_ids: workIds,
-    p_updates: updates,
-    p_admin_id: admin.id,
-  });
-
-  if (error?.code === "40001" || error?.code === "PT409") {
-    throw createError({
-      statusCode: 409,
-      statusMessage: "DUPLICATE_GROUP_CHANGED",
-      message: "This duplicate group changed. Reload it before merging.",
-    });
-  }
-  if (error?.code === "22023" || error?.code === "23503") {
-    throw createError({
-      statusCode: 422,
-      message: "Invalid duplicate merge values",
-    });
-  }
-  if (error) {
-    console.error("Failed to merge duplicate work group:", error);
-    throw createError({
-      statusCode: 500,
-      message: "Failed to merge duplicate work group",
-    });
-  }
-
-  return data;
 });

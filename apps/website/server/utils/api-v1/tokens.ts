@@ -1,4 +1,4 @@
-import { isApiScope, type ApiScope } from "../../../shared/api-scopes";
+import { isApiScope, scopesForOwner, type ApiScope } from "../../../shared/api-scopes";
 import { useSupabaseAdmin } from "../db/client";
 import { getHeader, type H3Event } from "h3";
 
@@ -63,8 +63,10 @@ export async function authenticateApiToken(
   const banned = owner.user?.banned_until
     ? Date.parse(owner.user.banned_until) > Date.now()
     : false;
-  if (!owner.user || banned || owner.user.app_metadata?.role !== "admin") return null;
-  const scopes = data.scopes.filter(isApiScope);
+  const ownerIsAdmin = owner.user?.app_metadata?.role === "admin";
+  if (!owner.user || banned || !ownerIsAdmin) return null;
+  // Admin-only scopes (delete, merge, update) are dropped for any other owner, whatever the row says.
+  const scopes = scopesForOwner(data.scopes.filter(isApiScope), ownerIsAdmin);
 
   const lastUsed = data.last_used_at ? Date.parse(data.last_used_at) : 0;
   if (Date.now() - lastUsed > LAST_USED_REFRESH_MS) {
