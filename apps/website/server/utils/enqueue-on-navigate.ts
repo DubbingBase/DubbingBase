@@ -6,8 +6,9 @@ import { sendDiscordAdminNotification } from "./notifications/discord";
 import { scheduledTasksDisabled } from "./scheduled-tasks";
 
 /**
- * Lazy discovery: opening a well-known title that has no dubbing data yet queues it for the
- * Wikipedia dubbing discovery, so its cast shows up without an admin adding it by hand.
+ * Lazy discovery: opening a well-known movie, TV show or video game that has no dubbing data yet
+ * queues it for the Wikipedia dubbing discovery, so its cast shows up without an admin adding it
+ * by hand.
  *
  * Each queued title costs a Wikipedia read and LLM calls, and any crawler can open any title, so
  * these keep it bounded:
@@ -17,7 +18,8 @@ import { scheduledTasksDisabled } from "./scheduled-tasks";
  *   spikes on new releases and has already decayed for old titles ("The Father" scores 8.0 but
  *   has 3,900 votes). It also reads 0 for a film that is not out yet, however hyped. Movies get
  *   many more votes than shows, so each type has its own bar (measured on TMDB in December 2026):
- *   500 votes is about the top 8,300 movies, 100 votes about the top 4,500 shows.
+ *   500 votes is about the top 8,300 movies, 100 votes about the top 4,500 shows. Games use
+ *   IGDB's rating count: 50 ratings is about the top 2,950 of the 323,000 main games.
  * - Release. A title is released at least `MIN_AGE_DAYS` ago, because dubbing is documented after
  *   release. There is no upper age: old titles qualify on their votes alone.
  * - A cooldown (enforced in the database from the archive of finished scans), so a title whose
@@ -27,7 +29,9 @@ import { scheduledTasksDisabled } from "./scheduled-tasks";
  *
  * The values are constants: change them here.
  */
-const MIN_VOTES = { movie: 500, tv: 100 } as const;
+const MIN_VOTES = { movie: 500, tv: 100, video_game: 50 } as const;
+/** IGDB `game_type`: main game, remake and remaster. DLC, bundles and ports are not scanned. */
+const SCANNED_GAME_TYPES = [0, 8, 9];
 const MIN_AGE_DAYS = 7;
 type NavigateMediaType = keyof typeof MIN_VOTES;
 
@@ -67,9 +71,10 @@ function rememberHandled(key: string, now: number): void {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Whether a title page should queue the title: nothing is saved for it yet, it is not adult, it
- * has a Wikidata id (the discovery starts from Wikipedia), it has been released for long enough
- * and its TMDB vote count reaches the threshold.
+ * Whether a title page should queue the title: nothing is saved for it yet, it is released for
+ * long enough, its vote count reaches the threshold, and it can be scanned. A movie or show is
+ * not adult and has a Wikidata id (the discovery starts from Wikipedia); a game is a main game,
+ * remake or remaster (the scan finds its Wikipedia page by name).
  */
 export function shouldEnqueueOnNavigate(
   media: unknown,
@@ -78,11 +83,16 @@ export function shouldEnqueueOnNavigate(
   now: Date = new Date(),
 ): boolean {
   if (hasDubbingProjects) return false;
-  if (readProperty(media, "adult") === true) return false;
-  if (!readPath(media, "external_ids", "wikidata_id")) return false;
+  if (mediaType === "video_game") {
+    const gameType = readProperty(media, "game_type");
+    if (typeof gameType !== "number" || !SCANNED_GAME_TYPES.includes(gameType)) return false;
+  } else {
+    if (readProperty(media, "adult") === true) return false;
+    if (!readPath(media, "external_ids", "wikidata_id")) return false;
+  }
 
-  const voteCount = readProperty(media, "vote_count");
-  if (typeof voteCount !== "number" || voteCount < MIN_VOTES[mediaType]) return false;
+  const votes = readProperty(media, mediaType === "video_game" ? "rating_count" : "vote_count");
+  if (typeof votes !== "number" || votes < MIN_VOTES[mediaType]) return false;
 
   const released = releaseTime(media, mediaType);
   return released !== null && now.getTime() - released >= MIN_AGE_DAYS * DAY_MS;
@@ -90,6 +100,11 @@ export function shouldEnqueueOnNavigate(
 
 /** The release time of a title in milliseconds, or null without a usable release date. */
 function releaseTime(media: unknown, mediaType: NavigateMediaType): number | null {
+  if (mediaType === "video_game") {
+    // IGDB gives Unix seconds.
+    const seconds = readProperty(media, "first_release_date");
+    return typeof seconds === "number" && Number.isFinite(seconds) ? seconds * 1000 : null;
+  }
   const releaseDate = readProperty(
     media,
     mediaType === "movie" ? "release_date" : "first_air_date",
@@ -111,9 +126,10 @@ export function navigateCooldown(
 }
 
 type EnqueueOnNavigateTarget = {
-  mediaType: "movie" | "tv";
+  mediaType: NavigateMediaType;
+  /** The TMDB id of a movie or show, the IGDB id of a game. */
   mediaId: number;
-  /** The TMDB details of the title. */
+  /** The TMDB details of a movie or show, the IGDB game. */
   media: unknown;
   hasDubbingProjects: boolean;
 };
@@ -149,18 +165,27 @@ export function enqueueOnNavigate(event: H3Event, target: EnqueueOnNavigateTarge
       // No message id: a scan of this title finished within the cooldown, so nothing was queued.
       if (data === null) return;
 
+      const isGame = mediaType === "video_game";
       const rawTitle = readProperty(media, mediaType === "movie" ? "title" : "name");
       const title = typeof rawTitle === "string" && rawTitle ? rawTitle : String(mediaId);
+      const kind = { movie: "movie", tv: "TV show", video_game: "video game" }[mediaType];
+      const provider = isGame ? "IGDB" : "TMDB";
+      const coverId = readPath(media, "cover", "image_id");
       const posterPath = readProperty(media, "poster_path");
+      const imageUrl = isGame
+        ? typeof coverId === "string" && coverId
+          ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${coverId}.jpg`
+          : undefined
+        : typeof posterPath === "string" && posterPath
+          ? `https://image.tmdb.org/t/p/w500${posterPath}`
+          : undefined;
       await sendDiscordAdminNotification(
         "Media Enqueued (Auto)",
-        `Automatically enqueued ${mediaType === "movie" ? "movie" : "TV show"} **${title}** (TMDB: ${mediaId}) for all-languages dubbing discovery.`,
+        `Automatically enqueued ${kind} **${title}** (${provider}: ${mediaId}) for all-languages dubbing discovery.`,
         {
           queue: "wiki_discovery",
-          ...(typeof posterPath === "string" && posterPath
-            ? { imageUrl: `https://image.tmdb.org/t/p/w500${posterPath}` }
-            : {}),
-          url: `/${mediaType === "movie" ? "movie" : "show"}/${mediaId}`,
+          ...(imageUrl ? { imageUrl } : {}),
+          url: `/${{ movie: "movie", tv: "show", video_game: "game" }[mediaType]}/${mediaId}`,
           color: 0x5865f2,
           routine: true,
           event,

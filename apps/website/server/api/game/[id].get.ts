@@ -4,6 +4,7 @@ import { getGamePageDubbingProjects } from "../../utils/db/queries";
 import type { IgdbGame } from "@app/shared-logic";
 import { loadGameCharacterCatalog, type ResolvedGameCharacter } from "../../utils/game-characters";
 import { withMediaServiceTimeout } from "../../utils/media-request";
+import { enqueueOnNavigate } from "../../utils/enqueue-on-navigate";
 
 function processIgdbGame(
   game: IgdbGame,
@@ -95,13 +96,18 @@ export default defineEventHandler(async (event) => {
   if (editorProjection) await requireAdmin(event);
   const pageProjection = !editorProjection;
   let gameLookupFailed = false;
+  // The IGDB record as returned, with the rating count and game type the page does not show.
+  let igdbRecord: unknown = null;
 
   const [game, characterCatalog] = await Promise.all([
     withMediaServiceTimeout(
       () => (pageProjection ? igdbClient.getGame(gameId, true) : igdbClient.getGame(gameId)),
       "IGDB game",
     )
-      .then((igdbGame) => (igdbGame ? processIgdbGame(igdbGame, pageProjection) : null))
+      .then((igdbGame) => {
+        igdbRecord = igdbGame;
+        return igdbGame ? processIgdbGame(igdbGame, pageProjection) : null;
+      })
       .catch((error: unknown) => {
         console.error(`Failed to fetch IGDB game ${gameId}:`, error);
         gameLookupFailed = true;
@@ -136,6 +142,15 @@ export default defineEventHandler(async (event) => {
 
   // Dubbing works are mutable admin data and are read from Supabase on every request.
   const dubbingProjects = editorProjection ? [] : await getGamePageDubbingProjects(gameId);
+
+  if (!editorProjection) {
+    enqueueOnNavigate(event, {
+      mediaType: "video_game",
+      mediaId: gameId,
+      media: igdbRecord,
+      hasDubbingProjects: dubbingProjects.length > 0,
+    });
+  }
 
   return { ...metadata, dubbingProjects };
 });

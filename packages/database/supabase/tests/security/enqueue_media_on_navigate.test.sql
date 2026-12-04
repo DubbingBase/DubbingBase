@@ -1,7 +1,7 @@
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
 BEGIN;
-SELECT plan(8);
+SELECT plan(10);
 
 SELECT ok(
   NOT has_function_privilege('public', 'public.enqueue_media_fetch_on_navigate(bigint, text, interval)', 'EXECUTE')
@@ -15,7 +15,8 @@ SELECT ok(
 INSERT INTO pgmq.a_wiki_scan (msg_id, vt, message, archived_at) OVERRIDING SYSTEM VALUE VALUES
   (9223372036854770001, now(), '{"tmdb_id":990000002,"media_type":"movie"}', now() - interval '2 days'),
   (9223372036854770002, now(), '{"tmdb_id":990000003,"media_type":"tv"}', now() - interval '40 days'),
-  (9223372036854770003, now(), '{"tmdb_id":990000004,"media_type":"movie"}', now() - interval '2 days');
+  (9223372036854770003, now(), '{"tmdb_id":990000004,"media_type":"movie"}', now() - interval '2 days'),
+  (9223372036854770004, now(), '{"tmdb_id":990000005,"media_type":"video_game"}', now() - interval '2 days');
 
 SET LOCAL ROLE service_role;
 
@@ -49,10 +50,20 @@ SELECT isnt(
   NULL::bigint,
   'a shorter cooldown argument lets an older scan through'
 );
+SELECT is(
+  public.enqueue_media_fetch_on_navigate(990000005, 'video_game'),
+  NULL::bigint,
+  'a game scanned 2 days ago is not queued again'
+);
+SELECT isnt(
+  public.enqueue_media_fetch_on_navigate(990000005, 'movie'),
+  NULL::bigint,
+  'a game scan does not block a movie with the same id'
+);
 SELECT throws_like(
   $$SELECT public.enqueue_media_fetch_on_navigate(1, 'season')$$,
   '%Invalid media type%',
-  'only movies and TV shows are accepted'
+  'seasons and episodes are not accepted'
 );
 
 SELECT * FROM finish();

@@ -10,7 +10,7 @@ CREATE FUNCTION public.enqueue_media_fetch_on_navigate(
   p_cooldown interval DEFAULT interval '30 days'
 ) RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
-  IF p_media_type NOT IN ('movie', 'tv') THEN
+  IF p_media_type NOT IN ('movie', 'tv', 'video_game') THEN
     RAISE EXCEPTION 'Invalid media type for navigation enqueue: %', p_media_type;
   END IF;
 

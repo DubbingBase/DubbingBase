@@ -84,6 +84,57 @@ describe("shouldEnqueueOnNavigate", () => {
   });
 });
 
+describe("video games", () => {
+  const game = {
+    id: 119133,
+    name: "Hades II",
+    rating_count: 182,
+    game_type: 0,
+    // 2025-05-06, as IGDB gives it: Unix seconds.
+    first_release_date: Date.UTC(2025, 4, 6) / 1000,
+  };
+  const check = (media: unknown, hasProjects = false) =>
+    shouldEnqueueOnNavigate(media, "video_game", hasProjects, now);
+
+  it("queues a rated main game with no dubbing data", () => {
+    expect(check(game)).toBe(true);
+    expect(check({ ...game, rating_count: 50 })).toBe(true);
+    // Remakes and remasters count, and old games qualify too.
+    expect(check({ ...game, game_type: 8, first_release_date: 0 + 86400 * 365 })).toBe(true);
+    expect(check({ ...game, game_type: 9 })).toBe(true);
+  });
+
+  it("skips a game with too few ratings or none", () => {
+    expect(check({ ...game, rating_count: 49 })).toBe(false);
+    expect(check({ ...game, rating_count: undefined })).toBe(false);
+  });
+
+  it("skips DLC, bundles and ports", () => {
+    for (const gameType of [1, 2, 3, 4, 11])
+      expect(check({ ...game, game_type: gameType })).toBe(false);
+    expect(check({ ...game, game_type: undefined })).toBe(false);
+  });
+
+  it("skips a game that is not out yet or came out less than a week ago", () => {
+    const unix = (date: string) => Date.parse(date) / 1000;
+    expect(check({ ...game, first_release_date: unix("2026-12-16") })).toBe(false);
+    expect(check({ ...game, first_release_date: unix("2026-11-30") })).toBe(false);
+    expect(check({ ...game, first_release_date: unix("2026-11-27") })).toBe(true);
+    expect(check({ ...game, first_release_date: undefined })).toBe(false);
+  });
+
+  it("skips a game that already has dubbing data", () => {
+    expect(check(game, true)).toBe(false);
+  });
+
+  it("uses the short cooldown for a fresh release", () => {
+    expect(
+      navigateCooldown({ first_release_date: Date.parse("2026-11-20") / 1000 }, "video_game", now),
+    ).toBe("3 days");
+    expect(navigateCooldown(game, "video_game", now)).toBe("30 days");
+  });
+});
+
 describe("navigateCooldown", () => {
   it("retries a fresh release every few days and an older title monthly", () => {
     expect(navigateCooldown({ release_date: "2026-11-20" }, "movie", now)).toBe("3 days");
@@ -126,6 +177,34 @@ describe("enqueueOnNavigate", () => {
       p_cooldown: "30 days",
     });
     expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("queues a game with its IGDB id and announces it with its cover", async () => {
+    rpc.mockResolvedValue({ data: 42, error: null });
+    await visit({
+      mediaType: "video_game",
+      mediaId: 119133,
+      media: {
+        name: "Hades II",
+        rating_count: 182,
+        game_type: 0,
+        first_release_date: Date.UTC(2025, 4, 6) / 1000,
+        cover: { image_id: "co9abc" },
+      },
+    });
+    expect(rpc).toHaveBeenCalledWith("enqueue_media_fetch_on_navigate", {
+      p_media_type: "video_game",
+      p_tmdb_id: 119133,
+      p_cooldown: "30 days",
+    });
+    expect(notify).toHaveBeenCalledWith(
+      "Media Enqueued (Auto)",
+      expect.stringContaining("video game **Hades II** (IGDB: 119133)"),
+      expect.objectContaining({
+        url: "/game/119133",
+        imageUrl: "https://images.igdb.com/igdb/image/upload/t_cover_big/co9abc.jpg",
+      }),
+    );
   });
 
   it("passes the short cooldown for a fresh release", async () => {
