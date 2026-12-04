@@ -121,6 +121,12 @@ function footer(): OgElement {
   );
 }
 
+/**
+ * The backdrop only shows on the right: under the text it would be covered by the scrim anyway,
+ * and every pixel of a photo costs the rasteriser time on the server.
+ */
+const BACKDROP = { left: 480, width: OG_WIDTH - 480, fadeHeight: 190 } as const;
+
 const FILL = {
   position: "absolute",
   top: 0,
@@ -137,29 +143,50 @@ function frame(backdrop: string | null, content: OgChild): OgElement {
       width: OG_WIDTH,
       height: OG_HEIGHT,
       backgroundColor: COLOR.background,
-      backgroundImage:
-        "radial-gradient(circle at 12% 0%, rgba(103, 232, 249, 0.14), rgba(16, 19, 26, 0) 55%)",
       color: COLOR.text,
       fontFamily: FONT,
     },
     [
       backdrop
-        ? image(backdrop, OG_WIDTH, OG_HEIGHT, { ...FILL, objectFit: "cover", opacity: 0.85 })
+        ? image(backdrop, BACKDROP.width, OG_HEIGHT, {
+            position: "absolute",
+            top: 0,
+            left: BACKDROP.left,
+            objectFit: "cover",
+            opacity: 0.85,
+          })
         : null,
+      // The scrim starts opaque, so the backdrop fades in from the background instead of showing
+      // an edge where it begins.
       backdrop
         ? box({
-            ...FILL,
+            position: "absolute",
+            top: 0,
+            left: BACKDROP.left,
+            width: BACKDROP.width,
+            height: OG_HEIGHT,
             backgroundImage:
-              "linear-gradient(90deg, rgba(16, 19, 26, 0.98) 0%, rgba(16, 19, 26, 0.9) 42%, rgba(16, 19, 26, 0.4) 100%)",
+              "linear-gradient(90deg, rgba(16, 19, 26, 1) 0%, rgba(16, 19, 26, 0.86) 35%, rgba(16, 19, 26, 0.4) 100%)",
           })
         : null,
       backdrop
         ? box({
-            ...FILL,
+            position: "absolute",
+            top: OG_HEIGHT - BACKDROP.fadeHeight,
+            left: BACKDROP.left,
+            width: BACKDROP.width,
+            height: BACKDROP.fadeHeight,
             backgroundImage:
-              "linear-gradient(180deg, rgba(16, 19, 26, 0) 70%, rgba(16, 19, 26, 0.95) 100%)",
+              "linear-gradient(180deg, rgba(16, 19, 26, 0) 0%, rgba(16, 19, 26, 0.95) 100%)",
           })
         : null,
+      // The corner glow sits above the backdrop and its scrim, so it tints both sides of the
+      // backdrop's left edge equally and leaves no seam.
+      box({
+        ...FILL,
+        backgroundImage:
+          "radial-gradient(circle at 12% 0%, rgba(103, 232, 249, 0.14), rgba(16, 19, 26, 0) 55%)",
+      }),
       content,
       box({
         position: "absolute",
