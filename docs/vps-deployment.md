@@ -81,6 +81,9 @@ runners must be able to reach its SSH port.
    EnvironmentFile=/etc/dubbingbase.env
    ExecStart=/usr/bin/node /srv/dubbingbase/current/server/index.mjs
    Restart=on-failure
+   # Google rejects the OVH IPv6 address for the Gemini API ("400 User location is not
+   # supported"), while IPv4 works, so resolve IPv4 first.
+   Environment=NODE_OPTIONS=--dns-result-order=ipv4first
    # Nitro waits up to 30 seconds on shutdown.
    TimeoutStopSec=40
 
@@ -132,6 +135,7 @@ finishes. That is safe for the queue (messages are popped with a visibility time
 
 - `/api/health` returns `{"status":"ok","version":...}`.
 - The service log shows `[Cache] Using SQLite cache at ...`.
+- Gemini answers from this server through Node, not only through curl. Run `node -e` with the service's `NODE_OPTIONS` and a `generateContent` request using the key from `/etc/dubbingbase.env`: a `400 User location is not supported` means the server is going out over an IPv6 address Google does not place in a supported region (the IPv4-first setting above prevents it).
 - Within a minute of the start, `journalctl -u dubbingbase` shows `[Dispatcher]` lines when the queue has work (empty ticks log at debug level only), and no `scheduled_tasks_disabled` results.
 - `/about` and `/_i18n/<hash>/en/messages.json` carry the cache headers from `public/_headers`.
 - `/_ipx/...` answers 404.
