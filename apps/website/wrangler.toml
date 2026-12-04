@@ -37,8 +37,8 @@ namespace_id = "5636541"
 limit = 10
 period = 60
 
-[triggers]
-crons = ["* * * * *", "0 6 * * *"]
+# No cron triggers: the VPS runs the scheduled tasks (see docs/vps-deployment.md). Adding crons
+# here again would run the queue dispatcher on two deployments at once.
 
 [observability]
 enabled = true

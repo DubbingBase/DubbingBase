@@ -765,11 +765,63 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-      - name: Upload release and restart the service
+      - name: Upload release
+        env:
+          TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+        run: |
+          SSH="ssh -i $HOME/.ssh/id_deploy"
+          rsync -az --delete -e "$SSH" release/ "$TARGET:$DEPLOY_DIR/releases/$GITHUB_SHA/"
+
+      # Deploy notifications go to the admin Discord webhook. They never fail the deploy.
+      - name: Notify before the restart
+        continue-on-error: true
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL || secrets.NUXT_DISCORD_WEBHOOK_URL || secrets.DISCORD_ADMIN_WEBHOOK_LOG_URL }}
+          MESSAGE: "🚀 VPS deploy of `${{ github.sha }}` starting: the website restarts now and is briefly unavailable. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          [ -n "$WEBHOOK" ] || exit 0
+          jq -n --arg content "${MESSAGE:0:1900}" '{content: $content}' |
+            curl -fsS --max-time 15 -H 'Content-Type: application/json' -d @- "$WEBHOOK"
+
+      - name: Switch release and restart the service
         env:
           TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
         run: |
           SSH="ssh -i $HOME/.ssh/id_deploy"
           RELEASE="$DEPLOY_DIR/releases/$GITHUB_SHA"
-          rsync -az --delete -e "$SSH" release/ "$TARGET:$RELEASE/"
           $SSH "$TARGET" "ln -sfn '$RELEASE' '$DEPLOY_DIR/current' && sudo systemctl restart dubbingbase && ls -1dt '$DEPLOY_DIR'/releases/* | tail -n +4 | xargs -r rm -rf"
+
+      # Fail the job (and report it) when the new process does not answer, instead of
+      # announcing a deploy that left the site down. Older releases stay in $DEPLOY_DIR/releases.
+      - name: Wait for the service to be healthy
+        env:
+          TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+        run: |
+          SSH="ssh -i $HOME/.ssh/id_deploy"
+          for attempt in $(seq 1 30); do
+            health=$($SSH "$TARGET" "curl -fsS --max-time 5 http://127.0.0.1:3000/api/health" || true)
+            if grep -q '"status":"ok"' <<<"$health"; then
+              echo "Healthy after $attempt attempt(s)."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::/api/health did not report ok within 60 seconds."
+          exit 1
+
+      - name: Notify after the restart
+        if: always() && !cancelled()
+        continue-on-error: true
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL || secrets.NUXT_DISCORD_WEBHOOK_URL || secrets.DISCORD_ADMIN_WEBHOOK_LOG_URL }}
+          RESULT: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$WEBHOOK" ] || exit 0
+          if [ "$RESULT" = "success" ]; then
+            MESSAGE="✅ VPS deploy of \`$GITHUB_SHA\` finished: the website is back and healthy. $RUN_URL"
+          else
+            MESSAGE="❌ VPS deploy of \`$GITHUB_SHA\` did not complete (job $RESULT). The site may be down: check the service log. Earlier releases are kept in $DEPLOY_DIR/releases. $RUN_URL"
+          fi
+          jq -n --arg content "${MESSAGE:0:1900}" '{content: $content}' |
+            curl -fsS --max-time 15 -H 'Content-Type: application/json' -d @- "$WEBHOOK"
