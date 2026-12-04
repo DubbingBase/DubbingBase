@@ -38,7 +38,11 @@ limit = 10
 period = 60
 
 # No cron triggers: the VPS runs the scheduled tasks (see docs/vps-deployment.md). Adding crons
-# here again would run the queue dispatcher on two deployments at once.
+# here again would run the queue dispatcher on two deployments at once. The list must stay
+# present and empty: Wrangler leaves a Worker's existing schedules alone when `crons` is omitted,
+# and only an empty list clears them on deploy.
+[triggers]
+crons = []
 
 [observability]
 enabled = true
