@@ -450,7 +450,7 @@ export default defineUserHandler(async (event, user) => {
   await invalidateKnownContentIds();
   const { data: work, error: workError } = await supabase
     .from("work")
-    .select("*, character_name")
+    .select("*, display_character_name:character_name")
     .eq("id", mutation.work_id)
     .single();
   if (workError || !work) {
@@ -474,8 +474,10 @@ export default defineUserHandler(async (event, user) => {
     });
   }
 
+  const { display_character_name, ...credit } = work;
   return {
-    ...work,
+    ...credit,
+    character_name: display_character_name,
     voiceActorDetails: voiceActor,
     auditLogId: mutation.audit_log_id,
     replayed: mutation.replayed,
