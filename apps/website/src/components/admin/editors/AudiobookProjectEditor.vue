@@ -332,7 +332,7 @@ onMounted(async () => {
       const { data: project } = await supabase
         .from("dubbing_projects")
         .select(
-          "*, studios(id, name), work(*, voice_actors(id, firstname, lastname, profile_picture))",
+          "*, studios(id, name), work(*, character_name:saved_credit_character_name, voice_actors(id, firstname, lastname, profile_picture))",
         )
         .eq("id", projectId)
         .single();

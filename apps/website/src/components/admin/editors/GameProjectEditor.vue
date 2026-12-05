@@ -844,7 +844,7 @@ const {
       const { data: proj, error: projectError } = await supabase
         .from("dubbing_projects")
         .select(
-          `*, studios(name), work(*, voice_actors(firstname, lastname, profile_picture)), ${MEDIA_EMBED}`,
+          `*, studios(name), work(*, character_name:saved_credit_character_name, voice_actors(firstname, lastname, profile_picture)), ${MEDIA_EMBED}`,
         )
         .eq("id", projectId)
         .single();

@@ -309,7 +309,7 @@ export const route = defineApiRoute({
         const { data: works, error: worksError } = await supabase
           .from("work")
           .select(
-            "id, character_name, actor_id, game_character_id, movie_character_id, show_character_id, performance, updated_at, game_character:game_characters(name), movie_character:movie_characters(name), show_character:show_characters(name)",
+            "id, character_name:saved_credit_character_name, actor_id, game_character_id, movie_character_id, show_character_id, performance, updated_at, game_character:game_characters(name), movie_character:movie_characters(name), show_character:show_characters(name)",
           )
           .eq("dubbing_project_id", project.id)
           .eq("voice_actor_id", item.voice_actor_id);

@@ -353,7 +353,7 @@ async function rejectUnlinkedSameNameCredit(
   const { data: credits, error: creditsError } = await supabase
     .from("work")
     .select(
-      "id, actor_id, character_name, game_character_id, movie_character_id, show_character_id",
+      "id, actor_id, character_name:saved_credit_character_name, game_character_id, movie_character_id, show_character_id",
     )
     .in(
       "dubbing_project_id",
@@ -450,7 +450,7 @@ export default defineUserHandler(async (event, user) => {
   await invalidateKnownContentIds();
   const { data: work, error: workError } = await supabase
     .from("work")
-    .select("*")
+    .select("*, character_name")
     .eq("id", mutation.work_id)
     .single();
   if (workError || !work) {

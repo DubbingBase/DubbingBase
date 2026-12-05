@@ -968,7 +968,7 @@ type LinkedWork = Tables<"work"> & {
 async function fetchLinkedWorks(voiceActorId: number): Promise<LinkedWork[]> {
   const { data, error } = await supabase
     .from("work")
-    .select(`*, dubbing_projects(id, ${MEDIA_EMBED})`)
+    .select(`*, character_name, dubbing_projects(id, ${MEDIA_EMBED})`)
     .eq("voice_actor_id", voiceActorId);
   if (error) throw error;
   return data.map(({ dubbing_projects: project, ...work }) => {
