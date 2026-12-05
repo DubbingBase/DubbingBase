@@ -53,6 +53,8 @@
       </div>
     </div>
 
+    <AdminWikipediaCreditReview />
+
     <!-- Error Alert -->
     <div
       v-if="error"
