@@ -35,6 +35,13 @@ const nullableArguments = {
   api_set_show_character_character: {
     p_character_id: "string",
   },
+  resolve_wikipedia_credit_review: {
+    p_actor_id: "number",
+    p_existing_work_id: "number",
+    p_role_id: "string",
+    p_role_name: "string",
+    p_voice_actor_id: "number",
+  },
   save_admin_credit_import: {
     p_character_name: "string",
     p_voice_actor_firstname: "string",

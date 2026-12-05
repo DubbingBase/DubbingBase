@@ -2047,6 +2047,19 @@ export type Database = {
         Args: { p_user_id: string; p_voice_actor_id: number };
         Returns: boolean;
       };
+      resolve_wikipedia_credit_review: {
+        Args: {
+          p_action: string;
+          p_actor_id: number | null;
+          p_admin_id: string;
+          p_existing_work_id: number | null;
+          p_review_id: number;
+          p_role_id: string | null;
+          p_role_name: string | null;
+          p_voice_actor_id: number | null;
+        };
+        Returns: number;
+      };
       save_admin_credit_import: {
         Args: {
           p_admin_id: string;
