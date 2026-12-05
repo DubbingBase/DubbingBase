@@ -333,38 +333,38 @@ export type Database = {
         Row: {
           character_id: string | null;
           created_at: string;
-          created_by: string;
+          created_by: string | null;
           id: string;
           igdb_character_id: number | null;
           media_id: number;
           name: string;
           updated_at: string;
-          updated_by: string;
+          updated_by: string | null;
           wikidata_qid: string | null;
         };
         ComputedFields: never;
         Insert: {
           character_id?: string | null;
           created_at?: string;
-          created_by: string;
+          created_by?: string | null;
           id?: string;
           igdb_character_id?: number | null;
           media_id: number;
           name: string;
           updated_at?: string;
-          updated_by: string;
+          updated_by?: string | null;
           wikidata_qid?: string | null;
         };
         Update: {
           character_id?: string | null;
           created_at?: string;
-          created_by?: string;
+          created_by?: string | null;
           id?: string;
           igdb_character_id?: number | null;
           media_id?: number;
           name?: string;
           updated_at?: string;
-          updated_by?: string;
+          updated_by?: string | null;
           wikidata_qid?: string | null;
         };
         Relationships: [
@@ -544,41 +544,41 @@ export type Database = {
         Row: {
           character_id: string | null;
           created_at: string;
-          created_by: string;
+          created_by: string | null;
           id: string;
           media_id: number;
           name: string;
           tmdb_cast_id: number | null;
           tvdb_character_id: number | null;
           updated_at: string;
-          updated_by: string;
+          updated_by: string | null;
           wikidata_qid: string | null;
         };
         ComputedFields: never;
         Insert: {
           character_id?: string | null;
           created_at?: string;
-          created_by: string;
+          created_by?: string | null;
           id?: string;
           media_id: number;
           name: string;
           tmdb_cast_id?: number | null;
           tvdb_character_id?: number | null;
           updated_at?: string;
-          updated_by: string;
+          updated_by?: string | null;
           wikidata_qid?: string | null;
         };
         Update: {
           character_id?: string | null;
           created_at?: string;
-          created_by?: string;
+          created_by?: string | null;
           id?: string;
           media_id?: number;
           name?: string;
           tmdb_cast_id?: number | null;
           tvdb_character_id?: number | null;
           updated_at?: string;
-          updated_by?: string;
+          updated_by?: string | null;
           wikidata_qid?: string | null;
         };
         Relationships: [
@@ -641,41 +641,41 @@ export type Database = {
         Row: {
           character_id: string | null;
           created_at: string;
-          created_by: string;
+          created_by: string | null;
           id: string;
           media_id: number;
           name: string;
           tmdb_credit_id: string | null;
           tvdb_character_id: number | null;
           updated_at: string;
-          updated_by: string;
+          updated_by: string | null;
           wikidata_qid: string | null;
         };
         ComputedFields: never;
         Insert: {
           character_id?: string | null;
           created_at?: string;
-          created_by: string;
+          created_by?: string | null;
           id?: string;
           media_id: number;
           name: string;
           tmdb_credit_id?: string | null;
           tvdb_character_id?: number | null;
           updated_at?: string;
-          updated_by: string;
+          updated_by?: string | null;
           wikidata_qid?: string | null;
         };
         Update: {
           character_id?: string | null;
           created_at?: string;
-          created_by?: string;
+          created_by?: string | null;
           id?: string;
           media_id?: number;
           name?: string;
           tmdb_credit_id?: string | null;
           tvdb_character_id?: number | null;
           updated_at?: string;
-          updated_by?: string;
+          updated_by?: string | null;
           wikidata_qid?: string | null;
         };
         Relationships: [
@@ -1071,6 +1071,69 @@ export type Database = {
           },
         ];
       };
+      wikipedia_credit_review: {
+        Row: {
+          content_id: number;
+          content_type: string;
+          created_at: string;
+          evidence: NonNullable<Json>;
+          evidence_hash: string | null;
+          id: number;
+          language: string;
+          page_id: number;
+          reason: string;
+          resolution: string | null;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          revision_id: number;
+          wikipedia_language: string;
+          work_id: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          content_id: number;
+          content_type: string;
+          created_at?: string;
+          evidence: NonNullable<Json>;
+          evidence_hash?: never;
+          id?: never;
+          language: string;
+          page_id: number;
+          reason: string;
+          resolution?: string | null;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          revision_id: number;
+          wikipedia_language: string;
+          work_id?: number | null;
+        };
+        Update: {
+          content_id?: number;
+          content_type?: string;
+          created_at?: string;
+          evidence?: NonNullable<Json>;
+          evidence_hash?: never;
+          id?: never;
+          language?: string;
+          page_id?: number;
+          reason?: string;
+          resolution?: string | null;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          revision_id?: number;
+          wikipedia_language?: string;
+          work_id?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "wikipedia_credit_review_work_id_fkey";
+            columns: ["work_id"];
+            isOneToOne: false;
+            referencedRelation: "work";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       work: {
         Row: {
           actor_id: number | null;
@@ -1381,6 +1444,18 @@ export type Database = {
           p_reason: string;
           p_request_id: string;
           p_user_id: string;
+        };
+        Returns: Json;
+      };
+      apply_wikipedia_credits: {
+        Args: {
+          p_content_id: number;
+          p_content_type: string;
+          p_credits: Json;
+          p_language: string;
+          p_page_id: number;
+          p_revision_id: number;
+          p_wikipedia_language: string;
         };
         Returns: Json;
       };

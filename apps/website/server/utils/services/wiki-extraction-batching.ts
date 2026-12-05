@@ -1,4 +1,4 @@
-import type { ExtractedCredit } from "./voice-actor";
+import type { WikipediaCredit } from "./voice-actor";
 
 export interface WikipediaExtractionSection {
   index: number;
@@ -259,15 +259,16 @@ export function buildWikipediaExtractionBatches(
 }
 
 /** Drop repeated model rows while retaining distinct actors, people, or roles. */
-export function deduplicateExtractedCredits(credits: ExtractedCredit[]): ExtractedCredit[] {
+export function deduplicateWikipediaCredits(credits: WikipediaCredit[]): WikipediaCredit[] {
   const seen = new Set<string>();
   return credits.filter((credit) => {
     const key = [
       credit.actorId,
       credit.firstname.trim().toLowerCase(),
       credit.lastname.trim().toLowerCase(),
-      (credit.performance ?? "").trim().toLowerCase(),
-      (credit.characterName ?? "").trim().toLowerCase(),
+      credit.originalActor.trim().toLowerCase(),
+      (credit.sourceCharacterName ?? "").trim().toLowerCase(),
+      credit.role?.reference ?? "",
     ].join("\u001f");
     if (seen.has(key)) return false;
     seen.add(key);

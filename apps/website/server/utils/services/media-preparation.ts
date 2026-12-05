@@ -11,7 +11,7 @@ import {
   fetchMediaRequest,
   isRetryableMediaRequestError,
 } from "../retryable-request";
-import { applyExtractedCredits, type ExtractedCredit } from "./voice-actor";
+import { applyWikipediaCredits, type WikipediaCredit } from "./voice-actor";
 import { useWikipediaCache, useIgdbClient } from "../index";
 import type { SimpleCache } from "../cache";
 import { llmGenerateObject } from "../llm";
@@ -24,7 +24,7 @@ import {
 import { getValidatedExtractionSections } from "./wiki-extraction-sections";
 import {
   buildWikipediaExtractionBatches,
-  deduplicateExtractedCredits,
+  deduplicateWikipediaCredits,
   type WikipediaExtractionSection,
 } from "./wiki-extraction-batching";
 
@@ -43,6 +43,8 @@ interface TmdbCastMember {
   name?: string;
   original_name?: string;
   character?: string;
+  cast_id?: number;
+  credit_id?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -72,9 +74,13 @@ function isTmdbCastMember(value: unknown): value is TmdbCastMember {
   return (
     isRecord(value) &&
     typeof value.id === "number" &&
+    Number.isSafeInteger(value.id) &&
+    value.id > 0 &&
     (value.name === undefined || typeof value.name === "string") &&
     (value.original_name === undefined || typeof value.original_name === "string") &&
-    (value.character === undefined || typeof value.character === "string")
+    (value.character === undefined || typeof value.character === "string") &&
+    (value.cast_id === undefined || typeof value.cast_id === "number") &&
+    (value.credit_id === undefined || typeof value.credit_id === "string")
   );
 }
 
@@ -203,6 +209,7 @@ export interface ExtractCreditsResult {
   creditsAdded: number;
   creditsOverlapped?: number;
   creditsMismatched?: number;
+  creditsPending?: number;
   title?: string;
   imageUrl?: string;
   llmModel?: string;
@@ -518,15 +525,6 @@ export async function extractMediaDubbingCredits(options: {
     mediaTitle = options.scanMetadata?.title || mediaTitle;
     if (options.scanMetadata?.posterPath) imageUrl = options.scanMetadata.posterPath || imageUrl;
 
-    // Cache localized cast lookups per language edition
-    const langCastCache = new Map<string, TmdbCastMember[]>();
-    const getLangCast = async (l: string) => {
-      if (!langCastCache.has(l)) {
-        langCastCache.set(l, await fetchTmdbCredits(tmdbType, tmdbId, l));
-      }
-      return langCastCache.get(l)!;
-    };
-
     const wikipediaCache = useWikipediaCache(cache);
     const validated = await getValidatedExtractionSections({
       wikipedia: wikipediaCache,
@@ -545,82 +543,77 @@ export async function extractMediaDubbingCredits(options: {
         error: validated.error,
       };
     }
-    let totalNewVoiceActors = 0;
-    let totalNewCredits = 0;
-    const extractedCredits: ExtractedCredit[] = [];
     const llmResult = await extractWikipediaBatches({
       sections: validated.sections,
       mediaTitle,
       wikipediaLanguage,
       dubbingLanguage,
     });
+    const cast = llmResult.items.length
+      ? await fetchTmdbCredits(tmdbType, tmdbId, wikipediaLanguage)
+      : [];
+    const extractedCredits: WikipediaCredit[] = [];
     for (const entry of llmResult.items) {
-      const { actor } = entry;
       const credit = sanitizeExtractedCredit(entry);
+      if (!credit) continue;
 
-      if (actor && credit) {
-        const langCast = await getLangCast(wikipediaLanguage);
-        const castPool = langCast.length ? langCast : [];
-
-        const targetActorNorm = normalizeString(actor);
-        const targetPerfNorm = entry.performance ? normalizeString(entry.performance) : null;
-
-        const foundActor = castPool.find((cast) => {
-          if (cast.name === actor) return true;
-          if (normalizeString(cast.name) === targetActorNorm) return true;
-          if (cast.original_name && normalizeString(cast.original_name) === targetActorNorm)
-            return true;
-          if (
-            targetPerfNorm &&
-            cast.character &&
-            normalizeString(cast.character) === targetPerfNorm
-          )
-            return true;
-          if (cast.character && normalizeString(cast.character) === targetActorNorm) return true;
-          return false;
-        });
-
-        if (!foundActor) {
-          console.log(
-            `actor from wikitext "${actor}" not found in tmdb cast (lang ${wikipediaLanguage})`,
-          );
-          continue;
-        }
-
-        const { id: actorId } = foundActor;
-
-        extractedCredits.push({
-          firstname: credit.firstname,
-          lastname: credit.lastname,
-          actorId,
-          performance: credit.performance,
-        });
-      }
+      const actor = normalizeString(entry.actor);
+      const character = normalizeString(credit.performance);
+      const matches =
+        actor && character
+          ? cast.filter(
+              (person) =>
+                (normalizeString(person.name) === actor ||
+                  normalizeString(person.original_name) === actor) &&
+                normalizeString(person.character) === character,
+            )
+          : [];
+      const match = matches.length === 1 ? matches[0] : undefined;
+      const name = match?.character?.trim();
+      const castId = match?.cast_id;
+      const reference =
+        tmdbType === "movie"
+          ? castId !== undefined && Number.isSafeInteger(castId) && castId > 0
+            ? String(castId)
+            : null
+          : match?.credit_id && /^[0-9a-f]{24}$/.test(match.credit_id)
+            ? match.credit_id
+            : null;
+      extractedCredits.push({
+        firstname: credit.firstname,
+        lastname: credit.lastname,
+        originalActor: entry.actor,
+        sourceCharacterName: entry.performance,
+        actorId: match?.id ?? null,
+        role:
+          reference && reference.length <= 150 && name && name.length <= 300
+            ? { reference, name }
+            : null,
+      });
     }
 
-    const persistedCredits = await applyExtractedCredits(
+    const persistedCredits = await applyWikipediaCredits(
       tmdbId,
       tmdbType,
       dubbingLanguage,
-      deduplicateExtractedCredits(extractedCredits),
+      { language: wikipediaLanguage, pageId, revisionId: validated.revisionId },
+      deduplicateWikipediaCredits(extractedCredits),
     );
-    totalNewVoiceActors = persistedCredits.newVoiceActors;
-    totalNewCredits = persistedCredits.creditsAdded;
 
     return {
       ok: true,
-      changes: totalNewVoiceActors,
-      creditsAdded: totalNewCredits,
+      changes: persistedCredits.newVoiceActors,
+      creditsAdded: persistedCredits.creditsAdded,
       creditsOverlapped: persistedCredits.creditsOverlapped,
-      creditsMismatched: persistedCredits.creditsMismatched,
+      creditsPending: persistedCredits.creditsPending,
       title: mediaTitle,
       imageUrl,
       llmModel: llmResult.llmModel,
       llmQuota: llmResult.llmQuota,
       note:
-        totalNewCredits === 0 && persistedCredits.creditsOverlapped > 0
-          ? `No new roles were added; ${persistedCredits.creditsOverlapped} overlaps and ${persistedCredits.creditsMismatched} mismatches were found. Existing entries were kept.`
-          : totalNewCredits === 0
+        persistedCredits.creditsPending > 0
+          ? `${persistedCredits.creditsPending} credits need character or voice actor review.`
+          : persistedCredits.creditsAdded === 0 && persistedCredits.creditsOverlapped === 0
             ? `No dubbing entries matched (LLM: ${llmResult.llmModel || "unknown"}). Check if Wikipedia has dubbing tables for ${wikipediaLanguage}.`
             : undefined,
     };
@@ -689,10 +682,6 @@ export async function extractGameDubbingCredits(options: {
       imageUrl = resolveMediaImage(coverImageId, { igdbSize: "cover_big" }) || undefined;
     }
 
-    const characterMap = new Map(
-      characters.map((character) => [character.name?.toLowerCase(), character]),
-    );
-
     const wikipediaCache = useWikipediaCache(cache);
     const validated = await getValidatedExtractionSections({
       wikipedia: wikipediaCache,
@@ -711,63 +700,66 @@ export async function extractGameDubbingCredits(options: {
         error: validated.error,
       };
     }
-    let totalNewVoiceActors = 0;
-    let totalNewCredits = 0;
-    const extractedCredits: ExtractedCredit[] = [];
     const llmResult = await extractWikipediaBatches({
       sections: validated.sections,
       mediaTitle: gameTitle,
       wikipediaLanguage,
       dubbingLanguage,
     });
+    const extractedCredits: WikipediaCredit[] = [];
     for (const entry of llmResult.items) {
-      const { actor } = entry;
       const credit = sanitizeExtractedCredit(entry);
+      if (!credit) continue;
 
-      if (!actor || !credit) {
-        continue;
-      }
-
-      const igdbChar = characterMap.get(actor.toLowerCase());
-      const actorId = igdbChar
-        ? igdbChar.id
-        : Math.abs(
-            actor
-              .split("")
-              .reduce((hash: number, c: string) => (hash * 31 + c.charCodeAt(0)) | 0, 0),
-          ) + 8_000_000_000;
-
+      const character = normalizeString(credit.performance);
+      const matches = character
+        ? characters.filter((candidate) => normalizeString(candidate.name) === character)
+        : [];
+      const match = matches.length === 1 ? matches[0] : undefined;
+      const name = match?.name?.trim();
       extractedCredits.push({
         firstname: credit.firstname,
         lastname: credit.lastname,
-        actorId,
-        performance: credit.performance,
+        originalActor: entry.actor,
+        sourceCharacterName: entry.performance,
+        actorId: null,
+        // Older imports used a synthetic actor ID when the original performer
+        // text did not match an IGDB character. Keep it for duplicate detection.
+        legacyActorId:
+          Math.abs(
+            entry.actor
+              .split("")
+              .reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) | 0, 0),
+          ) + 8_000_000_000,
+        role:
+          match && Number.isSafeInteger(match.id) && match.id > 0 && name && name.length <= 300
+            ? { reference: String(match.id), name }
+            : null,
       });
     }
 
-    const persistedCredits = await applyExtractedCredits(
+    const persistedCredits = await applyWikipediaCredits(
       igdbId,
       "video_game",
       dubbingLanguage,
-      deduplicateExtractedCredits(extractedCredits),
+      { language: wikipediaLanguage, pageId, revisionId: validated.revisionId },
+      deduplicateWikipediaCredits(extractedCredits),
     );
-    totalNewVoiceActors = persistedCredits.newVoiceActors;
-    totalNewCredits = persistedCredits.creditsAdded;
 
     return {
       ok: true,
-      changes: totalNewVoiceActors,
-      creditsAdded: totalNewCredits,
+      changes: persistedCredits.newVoiceActors,
+      creditsAdded: persistedCredits.creditsAdded,
       creditsOverlapped: persistedCredits.creditsOverlapped,
-      creditsMismatched: persistedCredits.creditsMismatched,
+      creditsPending: persistedCredits.creditsPending,
       title: gameTitle,
       imageUrl,
       llmModel: llmResult.llmModel,
       llmQuota: llmResult.llmQuota,
       note:
-        totalNewCredits === 0 && persistedCredits.creditsOverlapped > 0
-          ? `No new roles were added; ${persistedCredits.creditsOverlapped} overlaps and ${persistedCredits.creditsMismatched} mismatches were found. Existing entries were kept.`
-          : totalNewCredits === 0
+        persistedCredits.creditsPending > 0
+          ? `${persistedCredits.creditsPending} credits need character or voice actor review.`
+          : persistedCredits.creditsAdded === 0 && persistedCredits.creditsOverlapped === 0
             ? `No dubbing entries matched (LLM: ${llmResult.llmModel || "unknown"}). Check if Wikipedia has dubbing tables for ${wikipediaLanguage}.`
             : undefined,
     };
