@@ -5,10 +5,15 @@ import {
   extractMediaDubbingCredits,
 } from "./media-preparation";
 import { SimpleCache } from "../cache";
-import type { ExtractedCredit } from "./voice-actor";
+import corpus from "../fixtures/wikipedia-dubbing/manifest.json";
+import type {
+  AppliedWikipediaCredits,
+  WikipediaCredit,
+  WikipediaCreditSource,
+} from "./voice-actor";
 import {
   buildWikipediaExtractionBatches,
-  deduplicateExtractedCredits,
+  deduplicateWikipediaCredits,
 } from "./wiki-extraction-batching";
 import {
   createMediaResponseError,
@@ -28,14 +33,15 @@ const extractionMocks = vi.hoisted(() => ({
       quota?: string;
     }>
   >(),
-  applyExtractedCredits:
+  applyWikipediaCredits:
     vi.fn<
       (
         contentId: number,
         contentType: "movie" | "tv" | "video_game",
         language: string,
-        credits: ExtractedCredit[],
-      ) => Promise<{ newVoiceActors: number; creditsAdded: number }>
+        source: WikipediaCreditSource,
+        credits: WikipediaCredit[],
+      ) => Promise<AppliedWikipediaCredits>
     >(),
 }));
 
@@ -43,7 +49,7 @@ vi.mock("../llm", () => ({
   llmGenerateObject: extractionMocks.llmGenerateObject,
 }));
 vi.mock("./voice-actor", () => ({
-  applyExtractedCredits: extractionMocks.applyExtractedCredits,
+  applyWikipediaCredits: extractionMocks.applyWikipediaCredits,
 }));
 
 describe("isRetryableMediaRequestError", () => {
@@ -220,10 +226,23 @@ describe("batched media credit extraction", () => {
       const url = String(input);
       requestedUrls.push(url);
       if (url.includes("api.themoviedb.org")) {
-        return new Response(JSON.stringify({ cast: [{ id: 700, name: "Target Actor" }] }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        });
+        return new Response(
+          JSON.stringify({
+            cast: [
+              {
+                id: 700,
+                name: "Target Actor",
+                character: "Role One",
+                cast_id: 17,
+                credit_id: "507f1f77bcf86cd799439011",
+              },
+            ],
+          }),
+          {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          },
+        );
       }
       if (url.includes("action=parse") && url.includes("prop=tocdata")) {
         return new Response(
@@ -297,9 +316,11 @@ describe("batched media credit extraction", () => {
       model: "fixture-model",
       quota: "fixture-quota",
     });
-    extractionMocks.applyExtractedCredits.mockResolvedValue({
+    extractionMocks.applyWikipediaCredits.mockResolvedValue({
       newVoiceActors: 1,
       creditsAdded: 1,
+      creditsOverlapped: 0,
+      creditsPending: 0,
     });
     return {
       requestedUrls,
@@ -360,11 +381,100 @@ describe("batched media credit extraction", () => {
       expect(requestedUrls.filter((url) => url.includes("prop=wikitext"))).toHaveLength(2);
       expect(requestedUrls.some((url) => url.includes("prop=tocdata"))).toBe(false);
       expect(extractionFetch.maxConcurrentSectionRequests).toBe(2);
-      expect(extractionMocks.applyExtractedCredits).toHaveBeenCalledWith(42, type, "fr-FR", [
-        expect.objectContaining({ actorId: 700, performance: "Role One" }),
-      ]);
+      expect(extractionMocks.applyWikipediaCredits).toHaveBeenCalledWith(
+        42,
+        type,
+        "fr-FR",
+        { language: "fr", pageId: 123, revisionId: 900 },
+        [
+          expect.objectContaining({
+            actorId: 700,
+            role: {
+              name: "Role One",
+              reference: type === "movie" ? "17" : "507f1f77bcf86cd799439011",
+            },
+          }),
+        ],
+      );
     },
   );
+
+  it("keeps the ambiguous Digger role pending while resolving Hannah from the same revision", async () => {
+    const page = corpus.pages.find((entry) => entry.id === "fr-digger");
+    const section = page?.sections[0];
+    if (!page || !section) throw new Error("Missing Digger corpus fixture");
+
+    setupExtractionFetch();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes("/credits?")
+          ? Response.json({
+              cast: [
+                { id: 17, name: "Sophie Wilde", character: "Hannah", cast_id: 1 },
+                { id: 18, name: "Tom Cruise", character: "Curtis Markson", cast_id: 2 },
+              ],
+            })
+          : Response.json({ parse: { revid: page.revisionId, wikitext: section.wikitext } }),
+      ),
+    );
+    extractionMocks.llmGenerateObject.mockResolvedValue({
+      data: {
+        items: [
+          {
+            actor: "Sophie Wilde",
+            voiceActorFirstname: "Mélissa",
+            voiceActorName: "Berard",
+            performance: "Hannah",
+          },
+          {
+            actor: "Tom Cruise",
+            voiceActorFirstname: "Jean-Philippe",
+            voiceActorName: "Puymartin",
+            performance: "Curtis Markson, interprétant Digger Rockwell",
+          },
+        ],
+      },
+      model: "fixture-model",
+    });
+    extractionMocks.applyWikipediaCredits.mockResolvedValue({
+      newVoiceActors: 1,
+      creditsAdded: 1,
+      creditsOverlapped: 0,
+      creditsPending: 1,
+    });
+
+    await expect(
+      extractMediaDubbingCredits({
+        tmdbId: 42,
+        type: "movie",
+        wikipediaLanguage: "fr",
+        dubbingLanguage: "fr-FR",
+        pageId: 123,
+        sectionIndexes: [section.index],
+        scanMetadata: {
+          title: page.title,
+          revisionId: page.revisionId,
+          sectionHeadings: [section.heading],
+        },
+        cache: new SimpleCache(() => null),
+      }),
+    ).resolves.toMatchObject({ ok: true, creditsAdded: 1, creditsPending: 1 });
+
+    expect(extractionMocks.applyWikipediaCredits).toHaveBeenCalledWith(
+      42,
+      "movie",
+      "fr-FR",
+      { language: "fr", pageId: 123, revisionId: page.revisionId },
+      [
+        expect.objectContaining({ actorId: 17, role: { reference: "1", name: "Hannah" } }),
+        expect.objectContaining({
+          role: null,
+          sourceCharacterName: "Curtis Markson, interprétant Digger Rockwell",
+        }),
+      ],
+    );
+  });
 
   it("refreshes the TOC only when the pinned revision cannot be fetched", async () => {
     const { requestedUrls } = setupExtractionFetch({
@@ -409,7 +519,7 @@ describe("batched media credit extraction", () => {
     });
     expect(requestedUrls.filter((url) => url.includes("prop=tocdata"))).toHaveLength(1);
     expect(extractionMocks.llmGenerateObject).not.toHaveBeenCalled();
-    expect(extractionMocks.applyExtractedCredits).not.toHaveBeenCalled();
+    expect(extractionMocks.applyWikipediaCredits).not.toHaveBeenCalled();
   });
 
   it("returns a retryable failure and persists nothing when one section fetch fails", async () => {
@@ -427,7 +537,7 @@ describe("batched media credit extraction", () => {
 
     expect(result).toMatchObject({ ok: false, retryable: true });
     expect(extractionMocks.llmGenerateObject).not.toHaveBeenCalled();
-    expect(extractionMocks.applyExtractedCredits).not.toHaveBeenCalled();
+    expect(extractionMocks.applyWikipediaCredits).not.toHaveBeenCalled();
   });
 
   it("does not persist earlier batch results when a later LLM batch fails", async () => {
@@ -461,7 +571,7 @@ describe("batched media credit extraction", () => {
 
     expect(result.ok).toBe(false);
     expect(extractionMocks.llmGenerateObject).toHaveBeenCalledTimes(2);
-    expect(extractionMocks.applyExtractedCredits).not.toHaveBeenCalled();
+    expect(extractionMocks.applyWikipediaCredits).not.toHaveBeenCalled();
   });
 
   it("preserves IGDB character mappings while using the shared batched extraction", async () => {
@@ -500,7 +610,7 @@ describe("batched media credit extraction", () => {
             actor: "Target Character",
             voiceActorFirstname: "Alex",
             voiceActorName: "Dubber",
-            performance: "Role One",
+            performance: "Target Character",
           },
         ],
       },
@@ -522,9 +632,18 @@ describe("batched media credit extraction", () => {
 
     expect(result).toMatchObject({ ok: true, title: "Fixture Film" });
     expect(extractionMocks.llmGenerateObject).toHaveBeenCalledTimes(1);
-    expect(extractionMocks.applyExtractedCredits).toHaveBeenCalledWith(42, "video_game", "fr-FR", [
-      expect.objectContaining({ actorId: 77, performance: "Role One" }),
-    ]);
+    expect(extractionMocks.applyWikipediaCredits).toHaveBeenCalledWith(
+      42,
+      "video_game",
+      "fr-FR",
+      { language: "fr", pageId: 123, revisionId: 900 },
+      [
+        expect.objectContaining({
+          actorId: null,
+          role: { name: "Target Character", reference: "77" },
+        }),
+      ],
+    );
   });
 });
 
@@ -746,19 +865,21 @@ describe("Wikipedia extraction prompt batching", () => {
   });
 
   it("removes duplicate rows while retaining a voice actor's distinct roles", () => {
-    const credit: ExtractedCredit = {
+    const credit: WikipediaCredit = {
       actorId: 700,
       firstname: "Alex",
       lastname: "Dubber",
-      performance: "Role One",
+      originalActor: "Original Actor",
+      sourceCharacterName: "Role One",
+      role: { name: "Role One", reference: "1" },
     };
 
     expect(
-      deduplicateExtractedCredits([
+      deduplicateWikipediaCredits([
         credit,
         { ...credit, firstname: "alex", lastname: "DUBBER" },
-        { ...credit, performance: "Role Two" },
+        { ...credit, sourceCharacterName: "Role Two" },
       ]),
-    ).toEqual([credit, { ...credit, performance: "Role Two" }]);
+    ).toEqual([credit, { ...credit, sourceCharacterName: "Role Two" }]);
   });
 });

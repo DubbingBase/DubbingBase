@@ -5,19 +5,27 @@ import type { DubbingLanguage } from "@app/shared-logic";
 import type { Json } from "@app/supabase/types";
 import { readProperty } from "@app/shared-logic";
 
-export interface ExtractedCredit {
+export interface WikipediaCredit {
   firstname: string;
   lastname: string;
-  actorId: number;
-  performance?: string;
-  characterName?: string | null;
+  originalActor: string;
+  sourceCharacterName: string | null;
+  actorId: number | null;
+  legacyActorId?: number;
+  role: { reference: string; name: string } | null;
 }
 
-export interface AppliedExtractedCredits {
+export interface WikipediaCreditSource {
+  language: string;
+  pageId: number;
+  revisionId: number;
+}
+
+export interface AppliedWikipediaCredits {
   newVoiceActors: number;
   creditsAdded: number;
   creditsOverlapped: number;
-  creditsMismatched: number;
+  creditsPending: number;
 }
 
 function readCount(value: unknown, key: string): number {
@@ -26,46 +34,47 @@ function readCount(value: unknown, key: string): number {
   return typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : 0;
 }
 
-/** Persist all credits from an extraction in a single database transaction/RPC. */
-export async function applyExtractedCredits(
+/** Persist the verified roles, their credits, and unresolved evidence in one transaction. */
+export async function applyWikipediaCredits(
   contentId: number,
   contentType: "movie" | "tv" | "video_game",
   dubbingLanguage: DubbingLanguage,
-  credits: ExtractedCredit[],
-): Promise<AppliedExtractedCredits> {
+  source: WikipediaCreditSource,
+  credits: WikipediaCredit[],
+): Promise<AppliedWikipediaCredits> {
   requireDubbingLanguage(dubbingLanguage);
   if (credits.length === 0) {
-    return {
-      newVoiceActors: 0,
-      creditsAdded: 0,
-      creditsOverlapped: 0,
-      creditsMismatched: 0,
-    };
+    return { newVoiceActors: 0, creditsAdded: 0, creditsOverlapped: 0, creditsPending: 0 };
   }
 
   const payload: Json = credits.map((credit) => ({
     firstname: credit.firstname,
     lastname: credit.lastname,
+    original_actor: credit.originalActor,
+    source_character_name: credit.sourceCharacterName,
     actor_id: credit.actorId,
-    performance: credit.performance ?? null,
-    character_name: credit.characterName ?? null,
+    ...(credit.legacyActorId !== undefined ? { legacy_actor_id: credit.legacyActorId } : {}),
+    role_reference: credit.role?.reference ?? null,
+    role_name: credit.role?.name ?? null,
   }));
   const supabase = useSupabaseAdmin();
-  const { data, error } = await supabase.rpc("apply_extracted_credits", {
+  const { data, error } = await supabase.rpc("apply_wikipedia_credits", {
     p_content_id: contentId,
     p_content_type: contentType,
-    p_dubbing_language: dubbingLanguage,
+    p_language: dubbingLanguage,
+    p_wikipedia_language: source.language,
+    p_page_id: source.pageId,
+    p_revision_id: source.revisionId,
     p_credits: payload,
   });
 
   if (error) throw error;
-  // The import may have created a media or the first credit of an actor.
   await invalidateKnownContentIds();
   return {
     newVoiceActors: readCount(data, "new_voice_actors"),
     creditsAdded: readCount(data, "credits_added"),
     creditsOverlapped: readCount(data, "credits_overlapped"),
-    creditsMismatched: readCount(data, "credits_mismatched"),
+    creditsPending: readCount(data, "credits_pending"),
   };
 }
 
