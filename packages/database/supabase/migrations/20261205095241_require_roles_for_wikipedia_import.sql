@@ -3,6 +3,22 @@ ALTER TABLE public.movie_characters ALTER COLUMN created_by DROP NOT NULL, ALTER
 ALTER TABLE public.show_characters ALTER COLUMN created_by DROP NOT NULL, ALTER COLUMN updated_by DROP NOT NULL;
 ALTER TABLE public.game_characters ALTER COLUMN created_by DROP NOT NULL, ALTER COLUMN updated_by DROP NOT NULL;
 
+-- A review decision belongs to the source credit. Provider metadata can
+-- change even when Wikipedia still serves the same revision.
+CREATE FUNCTION private.wikipedia_credit_source_hash(p_credit jsonb)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT md5(jsonb_build_array(
+    lower(btrim(p_credit->>'firstname')),
+    lower(btrim(p_credit->>'lastname')),
+    lower(btrim(p_credit->>'original_actor')),
+    lower(btrim(p_credit->>'source_character_name'))
+  )::text);
+$$;
+
 CREATE TABLE public.wikipedia_credit_review (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   content_type text NOT NULL CHECK (content_type IN ('movie', 'tv', 'video_game')),
@@ -12,7 +28,7 @@ CREATE TABLE public.wikipedia_credit_review (
   page_id bigint NOT NULL CHECK (page_id > 0),
   revision_id bigint NOT NULL CHECK (revision_id > 0),
   evidence jsonb NOT NULL,
-  evidence_hash text GENERATED ALWAYS AS (md5(evidence::text)) STORED,
+  evidence_hash text GENERATED ALWAYS AS (private.wikipedia_credit_source_hash(evidence)) STORED,
   reason text NOT NULL CHECK (reason IN ('cast_match', 'existing_role', 'existing_credit', 'voice_actor')),
   created_at timestamptz NOT NULL DEFAULT now(),
   resolved_at timestamptz,
@@ -114,7 +130,7 @@ BEGIN
       WHERE review.content_type = p_content_type AND review.content_id = p_content_id
         AND review.language = p_language
         AND review.wikipedia_language = p_wikipedia_language AND review.page_id = p_page_id
-        AND review.revision_id = p_revision_id AND review.evidence_hash = md5(v_credit::text)
+        AND review.revision_id = p_revision_id AND review.evidence_hash = private.wikipedia_credit_source_hash(v_credit)
         AND review.resolved_at IS NOT NULL
     ) THEN
       CONTINUE;
