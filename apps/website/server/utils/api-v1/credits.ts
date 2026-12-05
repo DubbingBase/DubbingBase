@@ -21,6 +21,7 @@ export const Credit = v.object({
   id: v.number(),
   path: v.string(),
   language: v.string(),
+  /** The credit's saved label, or the linked title role's name when the credit has no label. */
   character_name: v.nullable(v.string()),
   voice_actor: v.nullable(CreditActor),
   /** The provider's id for the on-screen cast member (TMDB person or IGDB character), if any. */
@@ -43,7 +44,7 @@ export const Credit = v.object({
 
 export type CreditOutput = v.InferOutput<typeof Credit>;
 
-export const CREDIT_SELECT = `id, dubbing_project_id, character_name, actor_id, game_character_id, movie_character_id, show_character_id, performance, note, reviewed_status, updated_at, voice_actors(id, firstname, lastname), game_character:game_characters(cast_order:game_cast_order_entries(position)), dubbing_projects(language, ${MEDIA_EMBED})`;
+export const CREDIT_SELECT = `id, dubbing_project_id, character_name, actor_id, game_character_id, movie_character_id, show_character_id, performance, note, reviewed_status, updated_at, voice_actors(id, firstname, lastname), game_character:game_characters(name, cast_order:game_cast_order_entries(position)), movie_character:movie_characters(name), show_character:show_characters(name), dubbing_projects(language, ${MEDIA_EMBED})`;
 
 const CreditRow = v.object({
   id: v.number(),
@@ -60,9 +61,16 @@ const CreditRow = v.object({
     v.object({ id: v.number(), firstname: v.string(), lastname: v.string() }),
   ),
   game_character: v.optional(
-    v.nullable(v.object({ cast_order: v.nullable(v.object({ position: v.number() })) })),
+    v.nullable(
+      v.object({
+        name: v.optional(v.string()),
+        cast_order: v.nullable(v.object({ position: v.number() })),
+      }),
+    ),
     null,
   ),
+  movie_character: v.optional(v.nullable(v.object({ name: v.string() })), null),
+  show_character: v.optional(v.nullable(v.object({ name: v.string() })), null),
   dubbing_projects: v.nullable(
     v.object({
       language: v.string(),
@@ -83,7 +91,7 @@ export function toCredit(
     id: row.id,
     path: `${apiMediaPath(segment, contentId)}/credits/${row.id}`,
     language: row.dubbing_projects?.language ?? "",
-    character_name: row.character_name,
+    character_name: creditCharacterName(row),
     voice_actor: row.voice_actors
       ? { ...row.voice_actors, path: `/api/v1/voice-actors/${row.voice_actors.id}` }
       : null,
@@ -97,6 +105,51 @@ export function toCredit(
     reviewed_status: row.reviewed_status,
     updated_at: row.updated_at,
   };
+}
+
+interface CreditCharacterNames {
+  character_name: string | null;
+  game_character?: { name?: string } | null;
+  movie_character?: { name: string } | null;
+  show_character?: { name: string } | null;
+}
+
+/** Preserve a credit-specific label. Role-only credits use the title role's name. */
+export function creditCharacterName(row: CreditCharacterNames): string | null {
+  return (
+    row.character_name ??
+    row.game_character?.name ??
+    row.movie_character?.name ??
+    row.show_character?.name ??
+    null
+  );
+}
+
+type CreditRoleIds = Pick<
+  v.InferOutput<typeof CreditRow>,
+  "game_character_id" | "movie_character_id" | "show_character_id"
+>;
+
+/** Resolve a role label before updating a credit's role link. */
+export async function findCreditRoleName(
+  event: H3Event,
+  role: CreditRoleIds,
+): Promise<string | null> {
+  const roleId = role.game_character_id ?? role.movie_character_id ?? role.show_character_id;
+  if (roleId === null) return null;
+  const table =
+    role.game_character_id !== null
+      ? "game_characters"
+      : role.movie_character_id !== null
+        ? "movie_characters"
+        : "show_characters";
+  const { data, error } = await useSupabaseAdmin(event)
+    .from(table)
+    .select("name")
+    .eq("id", roleId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.name ?? null;
 }
 
 /** The cast order position of a credit's game character, or null. */
