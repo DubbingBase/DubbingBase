@@ -42,8 +42,8 @@ BEGIN
 
   INSERT INTO public.dubbing_projects(media_id, language)
   VALUES (private.resolve_media('movie', 987654326), 'fr-FR') RETURNING id INTO project;
-  INSERT INTO public.work(dubbing_project_id, voice_actor_id, character_name)
-  VALUES (project, donor, 'New role');
+  INSERT INTO public.work(dubbing_project_id, voice_actor_id, character_label_id)
+  VALUES (project, donor, private.resolve_work_character_label(project, 'New role'));
 
   BEGIN
     PERFORM public.apply_voice_actor_merge(admin_id, request_id, survivor, ARRAY[donor, second_donor],

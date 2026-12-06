@@ -4,9 +4,17 @@
 BEGIN;
 SET LOCAL statement_timeout = '30s';
 
-ALTER TABLE public.work
-  ADD CONSTRAINT test_admin_credit_import_failure
-  CHECK (character_name IS DISTINCT FROM 'Injected failure') NOT VALID;
+CREATE FUNCTION pg_temp.reject_test_imported_label() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF public.saved_credit_character_name(NEW) = 'Injected failure' THEN
+    RAISE EXCEPTION 'Injected failure' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER test_admin_credit_import_failure BEFORE INSERT OR UPDATE ON public.work
+  FOR EACH ROW EXECUTE FUNCTION pg_temp.reject_test_imported_label();
 
 DO $$
 DECLARE
@@ -81,7 +89,7 @@ BEGIN
     RAISE EXCEPTION 'First import was unexpectedly reported as a replay';
   END IF;
 
-  SELECT work.* INTO STRICT v_replay
+  SELECT work.*, public.saved_credit_character_name(work) AS character_name INTO STRICT v_replay
   FROM public.work AS work
   WHERE work.id = v_first.work_id;
   IF v_replay.voice_actor_id IS DISTINCT FROM v_first.voice_actor_id
@@ -158,7 +166,7 @@ BEGIN
      OR NOT EXISTS (
        SELECT 1 FROM public.work AS work
        WHERE work.id = v_first.work_id
-         AND work.character_name = '  role one  '
+         AND public.saved_credit_character_name(work) = '  role one  '
          AND work.performance = 'dialogues'
          AND work.status = 'validated'
      ) THEN
@@ -201,9 +209,9 @@ BEGIN
   INSERT INTO public.dubbing_projects(media_id, language)
   VALUES (private.resolve_media('movie', 563684103), 'en-US');
   INSERT INTO public.work (
-    dubbing_project_id, character_name, performance, status
+    dubbing_project_id, character_label_id, performance, status
   )
-  SELECT project.id, 'Unrelated Existing', 'voice', 'validated'
+  SELECT project.id, private.resolve_work_character_label(project.id, 'Unrelated Existing'), 'voice', 'validated'
   FROM public.dubbing_projects AS project
   WHERE project.media_id = private.find_media_id('movie', 563684103)
     AND project.language = 'en-US'

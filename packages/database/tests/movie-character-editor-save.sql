@@ -99,7 +99,7 @@ BEGIN
     v_admin, '10000000-0000-4000-8000-000000563802', v_saved.project_id, v_saved.updated_at, v_project, '[]',
     (SELECT jsonb_build_array(
         jsonb_build_object('id', work.id, 'expected_updated_at', work.updated_at,
-          'expected', jsonb_build_object('actor_id', work.actor_id, 'character_name', work.character_name,
+          'expected', jsonb_build_object('actor_id', work.actor_id, 'character_name', public.saved_credit_character_name(work),
             'voice_actor_id', work.voice_actor_id, 'performance', work.performance, 'note', work.note,
             'status', work.status),
           'note', 'edited'),
@@ -121,7 +121,7 @@ BEGIN
     v_admin, '10000000-0000-4000-8000-000000563803', v_saved.project_id,
     (SELECT updated_at FROM public.dubbing_projects WHERE id = v_saved.project_id), v_project, '[]',
     jsonb_build_array(jsonb_build_object('id', v_work.id, 'expected_updated_at', v_work.updated_at,
-      'expected', jsonb_build_object('actor_id', v_work.actor_id, 'character_name', v_work.character_name,
+      'expected', jsonb_build_object('actor_id', v_work.actor_id, 'character_name', public.saved_credit_character_name(v_work),
         'voice_actor_id', v_work.voice_actor_id, 'performance', v_work.performance, 'note', v_work.note,
         'status', v_work.status),
       'note', 'saved without roles')));
@@ -136,7 +136,7 @@ BEGIN
       v_admin, '10000000-0000-4000-8000-000000563804', v_saved.project_id,
       (SELECT updated_at FROM public.dubbing_projects WHERE id = v_saved.project_id), v_project, '[]',
       jsonb_build_array(jsonb_build_object('id', v_work.id, 'expected_updated_at', v_work.updated_at,
-        'expected', jsonb_build_object('actor_id', v_work.actor_id, 'character_name', v_work.character_name,
+        'expected', jsonb_build_object('actor_id', v_work.actor_id, 'character_name', public.saved_credit_character_name(v_work),
           'voice_actor_id', v_work.voice_actor_id, 'performance', v_work.performance, 'note', v_work.note,
           'status', v_work.status, 'movie_character_id', NULL),
         'note', 'stale')));
@@ -147,7 +147,7 @@ BEGIN
     v_admin, '10000000-0000-4000-8000-000000563805', v_saved.project_id,
     (SELECT updated_at FROM public.dubbing_projects WHERE id = v_saved.project_id), v_project, '[]',
     jsonb_build_array(jsonb_build_object('id', v_work.id, 'expected_updated_at', v_work.updated_at,
-      'expected', jsonb_build_object('actor_id', v_work.actor_id, 'character_name', v_work.character_name,
+      'expected', jsonb_build_object('actor_id', v_work.actor_id, 'character_name', public.saved_credit_character_name(v_work),
         'voice_actor_id', v_work.voice_actor_id, 'performance', v_work.performance, 'note', v_work.note,
         'status', v_work.status, 'movie_character_id', v_role),
       'movie_character_id', NULL)));

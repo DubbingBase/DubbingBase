@@ -14,12 +14,12 @@ INSERT INTO public.dubbing_projects (id, media_id, language) OVERRIDING SYSTEM V
   VALUES (990001, 990001, 'fr-FR'), (990002, 990002, 'fr-FR');
 INSERT INTO public.voice_actors (id, firstname, lastname) OVERRIDING SYSTEM VALUE
   VALUES (990001, 'Jane', 'Doe');
-INSERT INTO public.work (id, dubbing_project_id, voice_actor_id, character_name, performance, note, reviewed_status, created_at)
+INSERT INTO public.work (id, dubbing_project_id, voice_actor_id, character_label_id, performance, note, reviewed_status, created_at)
   OVERRIDING SYSTEM VALUE VALUES
-  (990001, 990001, 990001, 'Kratos', NULL, NULL, 'waiting', now() - interval '3 day'),
-  (990002, 990001, 990001, ' KRATOS ', 'dialogues', 'curated', 'accepted', now() - interval '2 day'),
-  (990003, 990001, 990001, 'Kratos', 'chant', NULL, 'rejected', now() - interval '1 day'),
-  (990004, 990002, 990001, 'Kratos', 'dialogues', 'other project', NULL, now());
+  (990001, 990001, 990001, private.resolve_work_character_label(990001, 'Kratos'), NULL, NULL, 'waiting', now() - interval '3 day'),
+  (990002, 990001, 990001, private.resolve_work_character_label(990001, ' KRATOS '), 'dialogues', 'curated', 'accepted', now() - interval '2 day'),
+  (990003, 990001, 990001, private.resolve_work_character_label(990001, 'Kratos'), 'chant', NULL, 'rejected', now() - interval '1 day'),
+  (990004, 990002, 990001, private.resolve_work_character_label(990002, 'Kratos'), 'dialogues', 'other project', NULL, now());
 INSERT INTO public.votes (id, user_id, work_id, vote_type, created_at) OVERRIDING SYSTEM VALUE VALUES
   (990001, '00000000-0000-4000-8000-0000000000a1', 990001, 'up', now() - interval '3 day'),
   (990002, '00000000-0000-4000-8000-0000000000a1', 990002, 'down', now() - interval '1 day'),

@@ -84,7 +84,7 @@ same_role_b=$!
 wait "$same_role_a"
 wait "$same_role_b"
 
-same_role_rows=$(psql_local -At -c "SELECT count(*) FROM public.work AS work JOIN public.dubbing_projects AS project ON project.id = work.dubbing_project_id WHERE project.media_id = (SELECT id FROM public.media WHERE kind = 'movie' AND content_id = 563682101) AND work.voice_actor_id = 563682001 AND public.work_role_identity_key(work.character_id, work.character_name) = 'name:concurrent role';")
+same_role_rows=$(psql_local -At -c "SELECT count(*) FROM public.work AS work JOIN public.dubbing_projects AS project ON project.id = work.dubbing_project_id WHERE project.media_id = (SELECT id FROM public.media WHERE kind = 'movie' AND content_id = 563682101) AND work.voice_actor_id = 563682001 AND public.work_role_identity_key(work.character_id, public.saved_credit_character_name(work)) = 'name:concurrent role';")
 if [[ "$same_role_rows" != "1" ]]; then
   printf 'same-role concurrency persisted %s rows, expected 1\n' "$same_role_rows" >&2
   exit 1
@@ -134,7 +134,7 @@ DECLARE
 BEGIN
   SELECT work.* INTO v_work FROM public.work AS work
   JOIN public.dubbing_projects AS project ON project.id = work.dubbing_project_id
-  WHERE project.media_id = (SELECT id FROM public.media WHERE kind = 'movie' AND content_id = 563682101) AND work.character_name ILIKE '%concurrent role%'
+  WHERE project.media_id = (SELECT id FROM public.media WHERE kind = 'movie' AND content_id = 563682101) AND public.saved_credit_character_name(work) ILIKE '%concurrent role%'
   LIMIT 1;
   PERFORM pg_sleep(0.25);
   BEGIN
@@ -158,7 +158,7 @@ DECLARE
 BEGIN
   SELECT work.* INTO v_work FROM public.work AS work
   JOIN public.dubbing_projects AS project ON project.id = work.dubbing_project_id
-  WHERE project.media_id = (SELECT id FROM public.media WHERE kind = 'movie' AND content_id = 563682101) AND work.character_name ILIKE '%concurrent role%'
+  WHERE project.media_id = (SELECT id FROM public.media WHERE kind = 'movie' AND content_id = 563682101) AND public.saved_credit_character_name(work) ILIKE '%concurrent role%'
   LIMIT 1;
   PERFORM pg_sleep(0.25);
   BEGIN
@@ -197,7 +197,7 @@ DECLARE
 BEGIN
   SELECT work.* INTO v_work FROM public.work AS work
   JOIN public.dubbing_projects AS project ON project.id = work.dubbing_project_id
-  WHERE project.media_id = (SELECT id FROM public.media WHERE kind = 'movie' AND content_id = 563682102) AND work.character_name = 'Distinct Alpha';
+  WHERE project.media_id = (SELECT id FROM public.media WHERE kind = 'movie' AND content_id = 563682102) AND public.saved_credit_character_name(work) = 'Distinct Alpha';
   PERFORM * FROM public.update_voice_actor_work_performance(
     '00000000-0000-0000-0000-000056368201',
     '56368200-0000-4000-8000-000000000121', v_work.id, v_work.updated_at, 'chant'
@@ -242,7 +242,7 @@ DECLARE
 BEGIN
   SELECT work.* INTO v_work FROM public.work AS work
   JOIN public.dubbing_projects AS project ON project.id = work.dubbing_project_id
-  WHERE project.media_id = (SELECT id FROM public.media WHERE kind = 'movie' AND content_id = 563682102) AND work.character_name = 'Distinct Alpha';
+  WHERE project.media_id = (SELECT id FROM public.media WHERE kind = 'movie' AND content_id = 563682102) AND public.saved_credit_character_name(work) = 'Distinct Alpha';
   BEGIN
     PERFORM * FROM public.update_voice_actor_work_performance(
       '00000000-0000-0000-0000-000056368201',

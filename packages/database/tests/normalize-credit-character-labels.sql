@@ -2,8 +2,11 @@ BEGIN;
 
 -- Rehearse the additive migration against rows written before its bridge.
 DROP FUNCTION public.saved_credit_character_name(public.work);
-DROP TRIGGER sync_legacy_work_character_label ON public.work;
-DROP FUNCTION private.sync_legacy_work_character_label();
+DROP TRIGGER IF EXISTS sync_legacy_work_character_label ON public.work;
+DROP TRIGGER IF EXISTS check_work_character_label_scope ON public.work;
+DROP TRIGGER prevent_duplicate_work_assignment_trigger ON public.work;
+ALTER TABLE public.work ADD COLUMN IF NOT EXISTS character_name text;
+DROP FUNCTION IF EXISTS private.sync_legacy_work_character_label();
 DROP FUNCTION private.resolve_work_character_label(bigint, text);
 ALTER TABLE public.work DROP COLUMN character_label_id;
 DROP TABLE public.media_role_labels;

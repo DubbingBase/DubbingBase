@@ -29,7 +29,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.work JOIN public.dubbing_projects AS project ON project.id = work.dubbing_project_id
     WHERE project.media_id = v_media_id AND work.movie_character_id = v_role_id
-      AND work.character_name = 'Hannah' AND work.performance = 'dialogues' AND work.actor_id = 17
+      AND public.character_name(work) = 'Hannah' AND work.character_label_id IS NULL AND work.performance = 'dialogues' AND work.actor_id = 17
   ) THEN
     RAISE EXCEPTION 'The imported credit did not expose its linked role and legacy label';
   END IF;
@@ -84,13 +84,13 @@ END;
 $$;
 
 -- Force a failure at the final write after role insertion. The RPC must leave neither row.
-ALTER TABLE public.work ADD CONSTRAINT wikipedia_test_reject_fixture CHECK (character_name <> 'Rollback role');
+ALTER TABLE public.work ADD CONSTRAINT wikipedia_test_reject_fixture CHECK (actor_id <> 19);
 
 DO $$
 BEGIN
   BEGIN
     PERFORM public.apply_wikipedia_credits(991234563, 'movie', 'fr-FR', 'fr', 123, 900,
-      '[{"firstname":"Rolled","lastname":"Back","actor_id":17,"role_reference":"49","role_name":"Rollback role"}]');
+      '[{"firstname":"Rolled","lastname":"Back","actor_id":19,"role_reference":"49","role_name":"Rollback role"}]');
     RAISE EXCEPTION 'Expected the credit insert to fail';
   EXCEPTION WHEN check_violation THEN
     NULL;

@@ -43,7 +43,7 @@ BEGIN
   SELECT id INTO STRICT v_role FROM public.movie_characters WHERE media_id = v_media_id AND name = 'Character';
   IF v_work_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.work WHERE id = v_work_id AND movie_character_id = v_role
-      AND actor_id = 42 AND character_name = 'Character'
+      AND actor_id = 42 AND public.character_name(work) = 'Character' AND work.character_label_id IS NULL
   ) OR NOT EXISTS (
     SELECT 1 FROM public.wikipedia_credit_review WHERE id = v_review_id
       AND work_id = v_work_id AND resolution = 'published' AND resolved_by = v_admin
@@ -70,7 +70,7 @@ BEGIN
   END IF;
   IF NOT EXISTS (
       SELECT 1 FROM public.work WHERE id = v_work_id AND movie_character_id = v_role
-        AND character_name = 'Localized character'
+        AND public.saved_credit_character_name(work) = 'Localized character'
     ) THEN
     RAISE EXCEPTION 'Review changed a localized label or created a duplicate instead of linking';
   END IF;

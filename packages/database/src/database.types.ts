@@ -1165,7 +1165,6 @@ export type Database = {
         Row: {
           actor_id: number | null;
           character_label_id: number | null;
-          character_name: string | null;
           created_at: string | null;
           created_by: string | null;
           dubbing_project_id: number;
@@ -1180,13 +1179,14 @@ export type Database = {
           updated_at: string;
           updated_by: string | null;
           voice_actor_id: number | null;
+          character_name: string | null;
           saved_credit_character_name: string | null;
+          work_credit_json: Json | null;
         };
-        ComputedFields: "saved_credit_character_name";
+        ComputedFields: "character_name" | "saved_credit_character_name" | "work_credit_json";
         Insert: {
           actor_id?: number | null;
           character_label_id?: number | null;
-          character_name?: string | null;
           created_at?: string | null;
           created_by?: string | null;
           dubbing_project_id: number;
@@ -1205,7 +1205,6 @@ export type Database = {
         Update: {
           actor_id?: number | null;
           character_label_id?: number | null;
-          character_name?: string | null;
           created_at?: string | null;
           created_by?: string | null;
           dubbing_project_id?: number;
@@ -1539,6 +1538,15 @@ export type Database = {
           p_request_id: string;
           p_user_id: string;
           p_work_id: number;
+        };
+        Returns: string;
+      };
+      character_name: {
+        Args: {
+          credit: Omit<
+            Database["public"]["Tables"]["work"]["Row"],
+            Database["public"]["Tables"]["work"]["ComputedFields"]
+          >;
         };
         Returns: string;
       };
@@ -2372,6 +2380,15 @@ export type Database = {
       work_contribution_privilege: {
         Args: { p_user_id: string; p_voice_actor_id: number };
         Returns: boolean;
+      };
+      work_credit_json: {
+        Args: {
+          credit: Omit<
+            Database["public"]["Tables"]["work"]["Row"],
+            Database["public"]["Tables"]["work"]["ComputedFields"]
+          >;
+        };
+        Returns: Json;
       };
       work_credit_role_key: {
         Args: {

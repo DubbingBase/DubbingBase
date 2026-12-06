@@ -23,10 +23,10 @@ BEGIN
   VALUES (subscriber, first_donor), (subscriber, second_donor);
   INSERT INTO public.dubbing_project_crew(dubbing_project_id, job_id, person_id)
   VALUES (project, job, first_donor), (project, job, second_donor);
-  INSERT INTO public.work(dubbing_project_id, voice_actor_id, character_name, performance)
-  VALUES (project, first_donor, 'Same role', 'dialogues'), (project, first_donor, 'Distinct role', 'dialogues');
-  INSERT INTO public.work(dubbing_project_id, voice_actor_id, character_name, performance)
-  VALUES (project, second_donor, 'Same role', 'chant') RETURNING id INTO conflicting_credit;
+  INSERT INTO public.work(dubbing_project_id, voice_actor_id, character_label_id, performance)
+  VALUES (project, first_donor, private.resolve_work_character_label(project, 'Same role'), 'dialogues'), (project, first_donor, private.resolve_work_character_label(project, 'Distinct role'), 'dialogues');
+  INSERT INTO public.work(dubbing_project_id, voice_actor_id, character_label_id, performance)
+  VALUES (project, second_donor, private.resolve_work_character_label(project, 'Same role'), 'chant') RETURNING id INTO conflicting_credit;
 
   BEGIN
     PERFORM public.merge_voice_actor_duplicates_atomic(survivor, ARRAY[first_donor, second_donor]);
