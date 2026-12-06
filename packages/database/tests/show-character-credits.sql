@@ -144,25 +144,29 @@ BEGIN
     'character_name', 'Ratchet', 'actor_id', 19506, 'show_character_id', v_role_a)));
   IF (SELECT count(*) FROM public.work WHERE dubbing_project_id =
         (SELECT dubbing_project_id FROM public.work WHERE id = v_work_id)
-      AND actor_id = 19506 AND character_name = 'Ratchet') <> 2 THEN
+      AND actor_id = 19506 AND public.saved_credit_character_name(work) = 'Ratchet') <> 2 THEN
     RAISE EXCEPTION 'expected the same credit under two voice actors';
   END IF;
   -- A linked character does not make different curated credit names interchangeable.
-  UPDATE public.work SET character_name = 'Ratchet (credited name)' WHERE id = v_work_id;
+  PERFORM public.api_mutate_credits(v_admin, 'update', jsonb_build_array(jsonb_build_object(
+    'work_id', v_work_id, 'expected_updated_at', (SELECT updated_at FROM public.work WHERE id = v_work_id),
+    'character_name', 'Ratchet (credited name)')));
   BEGIN
     PERFORM public.merge_voice_actor_duplicates_atomic(563674002, ARRAY[563674001], '{}'::JSONB);
     RAISE EXCEPTION 'discarded a different linked credit display name';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
   END;
-  UPDATE public.work SET character_name = 'Ratchet' WHERE id = v_work_id;
+  PERFORM public.api_mutate_credits(v_admin, 'update', jsonb_build_array(jsonb_build_object(
+    'work_id', v_work_id, 'expected_updated_at', (SELECT updated_at FROM public.work WHERE id = v_work_id),
+    'character_name', 'Ratchet')));
 
   PERFORM public.merge_voice_actor_duplicates_atomic(563674002, ARRAY[563674001], '{}'::JSONB);
   SELECT work.show_character_id INTO v_linked FROM public.work AS work
-  WHERE work.voice_actor_id = 563674002 AND work.character_name = 'Ratchet';
+  WHERE work.voice_actor_id = 563674002 AND public.saved_credit_character_name(work) = 'Ratchet';
   IF v_linked IS DISTINCT FROM v_role_a THEN
     RAISE EXCEPTION 'the merge lost the show character link: %', v_linked;
   END IF;
-  IF (SELECT count(*) FROM public.work WHERE character_name = 'Ratchet' AND actor_id = 19506) <> 1 THEN
+  IF (SELECT count(*) FROM public.work WHERE public.saved_credit_character_name(work) = 'Ratchet' AND actor_id = 19506) <> 1 THEN
     RAISE EXCEPTION 'the duplicate credit was not merged';
   END IF;
 END;

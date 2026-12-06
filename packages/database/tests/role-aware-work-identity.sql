@@ -56,22 +56,22 @@ BEGIN
   VALUES (private.resolve_media('movie', 987654321), 'fr-FR') RETURNING id INTO project_id;
   INSERT INTO auth.users(id) VALUES (admin_id), (voter_id);
 
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, NULL, 'Alice') RETURNING id INTO alice_id;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, NULL, 'Bob') RETURNING id INTO bob_id;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, NULL, '  ') RETURNING id INTO blank_id;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, NULL, E'\t') RETURNING id INTO tab_only_id;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, NULL, E'\n\r') RETURNING id INTO newline_only_id;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, NULL, private.resolve_work_character_label(project_id, 'Alice')) RETURNING id INTO alice_id;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, NULL, private.resolve_work_character_label(project_id, 'Bob')) RETURNING id INTO bob_id;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, NULL, private.resolve_work_character_label(project_id, '  ')) RETURNING id INTO blank_id;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, NULL, private.resolve_work_character_label(project_id, E'\t')) RETURNING id INTO tab_only_id;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, NULL, private.resolve_work_character_label(project_id, E'\n\r')) RETURNING id INTO newline_only_id;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
   VALUES (project_id, NULL, NULL, NULL) RETURNING id INTO null_id;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, NULL, 'ΟΣ') RETURNING id INTO sigma_id;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, NULL, 'İ') RETURNING id INTO dotted_i_id;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, NULL, private.resolve_work_character_label(project_id, 'ΟΣ')) RETURNING id INTO sigma_id;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, NULL, private.resolve_work_character_label(project_id, 'İ')) RETURNING id INTO dotted_i_id;
 
   IF public.find_work_role_identity_matches(
       ARRAY[alice_id, bob_id], NULL, E'\t ALICE \n'
@@ -87,21 +87,21 @@ BEGIN
   END IF;
 
   BEGIN
-    INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-    VALUES (project_id, NULL, NULL, ' alice ');
+    INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+    VALUES (project_id, NULL, NULL, private.resolve_work_character_label(project_id, ' alice '));
     RAISE EXCEPTION 'same normalized role was accepted';
   EXCEPTION WHEN unique_violation THEN
     NULL;
   END;
 
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, NULL, '');
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, NULL, private.resolve_work_character_label(project_id, ''));
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
   VALUES (project_id, NULL, NULL, NULL);
 
   ALTER TABLE public.work DISABLE TRIGGER prevent_duplicate_work_assignment_trigger;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, NULL, ' alice ') RETURNING id INTO alice_duplicate_id;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, NULL, private.resolve_work_character_label(project_id, ' alice ')) RETURNING id INTO alice_duplicate_id;
   ALTER TABLE public.work ENABLE TRIGGER prevent_duplicate_work_assignment_trigger;
 
   scan_result := public.find_duplicate_work_groups(0, 20);
@@ -141,8 +141,8 @@ BEGIN
     OR (SELECT count(*) FROM public.audit_logs WHERE entity_id = alice_id::text AND action = 'merge_duplicate') <> 1 THEN
     RAISE EXCEPTION 'vote, data, or audit preservation failed';
   END IF;
-  IF (SELECT work_role_identity_key(NULL, character_name) FROM public.work WHERE id = alice_id) IS DISTINCT FROM 'name:alice'
-    OR (SELECT character_name FROM public.work WHERE id = bob_id) <> 'Bob'
+  IF (SELECT work_role_identity_key(NULL, public.saved_credit_character_name(work)) FROM public.work WHERE id = alice_id) IS DISTINCT FROM 'name:alice'
+    OR (SELECT public.saved_credit_character_name(work) FROM public.work WHERE id = bob_id) <> 'Bob'
     OR NOT EXISTS (SELECT 1 FROM public.work WHERE id = blank_id)
     OR NOT EXISTS (SELECT 1 FROM public.work WHERE id = tab_only_id)
     OR NOT EXISTS (SELECT 1 FROM public.work WHERE id = newline_only_id)
@@ -191,10 +191,10 @@ BEGIN
   VALUES ('MergeDestination', 'ExistingKeeper') RETURNING id INTO keep_destination;
   INSERT INTO public.voice_actors(firstname, lastname)
   VALUES ('MergeSource', 'ExistingKeeper') RETURNING id INTO source_destination;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, keep_destination, 'Destination keeper') RETURNING id INTO destination_work;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, source_destination, 'Destination keeper') RETURNING id INTO source_work;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, keep_destination, private.resolve_work_character_label(project_id, 'Destination keeper')) RETURNING id INTO destination_work;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, source_destination, private.resolve_work_character_label(project_id, 'Destination keeper')) RETURNING id INTO source_work;
   INSERT INTO public.votes(user_id, work_id, vote_type, created_at)
   VALUES
     (voter_one, destination_work, 'up', '2026-01-01T00:00:00Z'),
@@ -205,7 +205,7 @@ BEGIN
     keep_destination, ARRAY[source_destination], '{}'::jsonb
   );
   IF (SELECT count(*) FROM public.work
-      WHERE dubbing_project_id = project_id AND character_name = 'Destination keeper'
+      WHERE dubbing_project_id = project_id AND public.saved_credit_character_name(work) = 'Destination keeper'
         AND voice_actor_id = keep_destination) <> 1
     OR EXISTS (SELECT 1 FROM public.work WHERE id = source_work)
     OR (SELECT count(*) FROM public.votes WHERE work_id = destination_work) <> 2
@@ -222,10 +222,10 @@ BEGIN
   VALUES ('MergeSourceA', 'TwoSources') RETURNING id INTO source_two_a;
   INSERT INTO public.voice_actors(firstname, lastname)
   VALUES ('MergeSourceB', 'TwoSources') RETURNING id INTO source_two_b;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, source_two_a, 'Two source role') RETURNING id INTO source_two_work_a;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, source_two_b, 'Two source role') RETURNING id INTO source_two_work_b;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, source_two_a, private.resolve_work_character_label(project_id, 'Two source role')) RETURNING id INTO source_two_work_a;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, source_two_b, private.resolve_work_character_label(project_id, 'Two source role')) RETURNING id INTO source_two_work_b;
   INSERT INTO public.votes(user_id, work_id, vote_type, created_at)
   VALUES
     (voter_one, source_two_work_a, 'up', '2026-02-01T00:00:00Z'),
@@ -236,7 +236,7 @@ BEGIN
     keep_two_sources, ARRAY[source_two_a, source_two_b], '{}'::jsonb
   );
   IF (SELECT count(*) FROM public.work
-      WHERE dubbing_project_id = project_id AND character_name = 'Two source role'
+      WHERE dubbing_project_id = project_id AND public.saved_credit_character_name(work) = 'Two source role'
         AND voice_actor_id = keep_two_sources) <> 1
     OR (SELECT count(*) FROM public.votes
         WHERE work_id = source_two_work_a) <> 2
@@ -256,12 +256,12 @@ BEGIN
   VALUES ('MergeSourceB', 'ThreeSources') RETURNING id INTO source_three_b;
   INSERT INTO public.voice_actors(firstname, lastname)
   VALUES ('MergeSourceC', 'ThreeSources') RETURNING id INTO source_three_c;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, source_three_a, 'Three source role') RETURNING id INTO source_three_work_a;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, source_three_b, 'Three source role') RETURNING id INTO source_three_work_b;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, source_three_c, 'Three source role') RETURNING id INTO source_three_work_c;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, source_three_a, private.resolve_work_character_label(project_id, 'Three source role')) RETURNING id INTO source_three_work_a;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, source_three_b, private.resolve_work_character_label(project_id, 'Three source role')) RETURNING id INTO source_three_work_b;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, source_three_c, private.resolve_work_character_label(project_id, 'Three source role')) RETURNING id INTO source_three_work_c;
   INSERT INTO public.votes(user_id, work_id, vote_type, created_at)
   VALUES
     (voter_one, source_three_work_a, 'up', '2026-03-01T00:00:00Z'),
@@ -273,7 +273,7 @@ BEGIN
     keep_three_sources, ARRAY[source_three_a, source_three_b, source_three_c], '{}'::jsonb
   );
   IF (SELECT count(*) FROM public.work
-      WHERE dubbing_project_id = project_id AND character_name = 'Three source role'
+      WHERE dubbing_project_id = project_id AND public.saved_credit_character_name(work) = 'Three source role'
         AND voice_actor_id = keep_three_sources) <> 1
     OR (SELECT count(*) FROM public.votes
         WHERE work_id = source_three_work_a) <> 2
@@ -292,10 +292,10 @@ BEGIN
   VALUES ('MergeSourceA', 'AmbiguousRoles') RETURNING id INTO source_ambiguous_a;
   INSERT INTO public.voice_actors(firstname, lastname)
   VALUES ('MergeSourceB', 'AmbiguousRoles') RETURNING id INTO source_ambiguous_b;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, source_ambiguous_a, E'\t') RETURNING id INTO ambiguous_work_a;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, source_ambiguous_b, E'\n') RETURNING id INTO ambiguous_work_b;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, source_ambiguous_a, private.resolve_work_character_label(project_id, E'\t')) RETURNING id INTO ambiguous_work_a;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, source_ambiguous_b, private.resolve_work_character_label(project_id, E'\n')) RETURNING id INTO ambiguous_work_b;
   INSERT INTO public.votes(user_id, work_id, vote_type, created_at)
   VALUES
     (voter_one, ambiguous_work_a, 'up', '2026-03-05T00:00:00Z'),
@@ -307,7 +307,7 @@ BEGIN
   IF (SELECT count(*) FROM public.work
       WHERE id IN (ambiguous_work_a, ambiguous_work_b)
         AND voice_actor_id = keep_ambiguous
-        AND public.work_role_identity_key(NULL, character_name) IS NULL) <> 2
+        AND public.work_role_identity_key(NULL, public.saved_credit_character_name(work)) IS NULL) <> 2
     OR (SELECT count(*) FROM public.votes
         WHERE work_id IN (ambiguous_work_a, ambiguous_work_b)) <> 2
     OR (SELECT vote_type FROM public.votes
@@ -338,10 +338,10 @@ BEGIN
     VALUES ('MergeDestination', 'GameRoles') RETURNING id INTO keep_game;
     INSERT INTO public.voice_actors(firstname, lastname)
     VALUES ('MergeSource', 'GameRoles') RETURNING id INTO source_game;
-    INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, game_character_id, character_name)
-    VALUES (game_project_id, NULL, keep_game, guard_one, 'Guard') RETURNING id INTO guard_work_one;
-    INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, game_character_id, character_name)
-    VALUES (game_project_id, NULL, source_game, guard_two, 'Guard') RETURNING id INTO guard_work_two;
+    INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, game_character_id, character_label_id)
+    VALUES (game_project_id, NULL, keep_game, guard_one, private.resolve_work_character_label(game_project_id, 'Guard')) RETURNING id INTO guard_work_one;
+    INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, game_character_id, character_label_id)
+    VALUES (game_project_id, NULL, source_game, guard_two, private.resolve_work_character_label(game_project_id, 'Guard')) RETURNING id INTO guard_work_two;
     INSERT INTO public.votes(user_id, work_id, vote_type, created_at)
     VALUES (voter_one, guard_work_one, 'up', '2026-03-07T00:00:00Z'),
       (voter_one, guard_work_two, 'down', '2026-03-08T00:00:00Z');
@@ -359,8 +359,8 @@ BEGIN
   VALUES ('MergeDestination', 'Rollback') RETURNING id INTO keep_error;
   INSERT INTO public.voice_actors(firstname, lastname)
   VALUES ('MergeSource', 'Rollback') RETURNING id INTO source_error;
-  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_name)
-  VALUES (project_id, NULL, source_error, 'Rollback role') RETURNING id INTO error_work;
+  INSERT INTO public.work(dubbing_project_id, actor_id, voice_actor_id, character_label_id)
+  VALUES (project_id, NULL, source_error, private.resolve_work_character_label(project_id, 'Rollback role')) RETURNING id INTO error_work;
   INSERT INTO public.votes(user_id, work_id, vote_type, created_at)
   VALUES (voter_one, error_work, 'up', '2026-04-01T00:00:00Z');
 

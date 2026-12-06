@@ -1,5 +1,8 @@
 BEGIN;
 
+-- Reconstruct the prior schema only in this rolled-back migration fixture.
+ALTER TABLE public.work ADD COLUMN IF NOT EXISTS character_name text;
+
 DO $$
 DECLARE
   v_movie bigint := private.resolve_media('movie', 991234572);

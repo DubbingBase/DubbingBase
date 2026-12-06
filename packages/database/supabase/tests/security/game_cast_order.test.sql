@@ -58,15 +58,15 @@ SELECT 'e8810009-0000-4000-8000-000000000001', id, 'Other game hero',
   'd1111111-1111-4111-8111-111111111111', 'd1111111-1111-4111-8111-111111111111'
 FROM public.media WHERE kind = 'video_game' AND content_id = 881009;
 INSERT INTO public.work (
-  id, dubbing_project_id, voice_actor_id, character_name, game_character_id, actor_id, reviewed_status
+  id, dubbing_project_id, voice_actor_id, character_label_id, game_character_id, actor_id, reviewed_status
 ) OVERRIDING SYSTEM VALUE VALUES
-  (881301, 881201, 881101, 'Peter Parker', 'e8810001-0000-4000-8000-000000000001', NULL, 'waiting'),
-  (881302, 881202, 881101, 'Peter Parker', 'e8810001-0000-4000-8000-000000000001', NULL, 'waiting'),
-  (881303, 881201, 881102, 'Aunt May', 'e8810001-0000-4000-8000-000000000002', NULL, 'accepted'),
-  (881304, 881201, 881103, 'Martin Li', 'e8810001-0000-4000-8000-000000000003', NULL, 'waiting'),
+  (881301, 881201, 881101, private.resolve_work_character_label(881201, 'Peter Parker'), 'e8810001-0000-4000-8000-000000000001', NULL, 'waiting'),
+  (881302, 881202, 881101, private.resolve_work_character_label(881202, 'Peter Parker'), 'e8810001-0000-4000-8000-000000000001', NULL, 'waiting'),
+  (881303, 881201, 881102, private.resolve_work_character_label(881201, 'Aunt May'), 'e8810001-0000-4000-8000-000000000002', NULL, 'accepted'),
+  (881304, 881201, 881103, private.resolve_work_character_label(881201, 'Martin Li'), 'e8810001-0000-4000-8000-000000000003', NULL, 'waiting'),
   -- Legacy credit: no game character, so it cannot be ranked.
-  (881305, 881202, 881102, 'Mary Jane', NULL, 7001, 'waiting'),
-  (881306, 881203, 881101, 'Hero', NULL, 42, 'waiting');
+  (881305, 881202, 881102, private.resolve_work_character_label(881202, 'Mary Jane'), NULL, 7001, 'waiting'),
+  (881306, 881203, 881101, private.resolve_work_character_label(881203, 'Hero'), NULL, 42, 'waiting');
 
 CREATE TEMP TABLE before_credits AS
 SELECT pg_catalog.to_jsonb(work) AS row FROM public.work AS work WHERE work.id BETWEEN 881301 AND 881306;
