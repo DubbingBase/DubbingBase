@@ -36,6 +36,9 @@ export type DubbingProjectCrewSaveRow = Pick<
   "job_id" | "person_id"
 >;
 
+export const EDITOR_CREDIT_SELECT =
+  "id, actor_id, voice_actor_id, character_name:saved_credit_character_name, game_character_id, movie_character_id, show_character_id, performance, note, status, updated_at";
+
 export type DubbingProjectCastSaveRow = Partial<
   Pick<
     TablesInsert<"work">,
@@ -43,13 +46,13 @@ export type DubbingProjectCastSaveRow = Partial<
     | "game_character_id"
     | "movie_character_id"
     | "show_character_id"
-    | "character_name"
     | "voice_actor_id"
     | "performance"
     | "note"
   >
 > & {
   id?: number;
+  character_name?: string | null;
   expected_updated_at?: string | null;
   expected?: WorkExpectedValues;
   remove?: true;

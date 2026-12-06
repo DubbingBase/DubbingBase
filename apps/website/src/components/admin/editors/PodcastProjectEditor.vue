@@ -142,6 +142,7 @@ import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Loader2 as Loader2Icon } from "lucide-vue-next";
 import {
+  EDITOR_CREDIT_SELECT,
   createDubbingProjectSaveClient,
   getEditableDubbingProjectStatus,
   type DubbingProjectStatus,
@@ -328,7 +329,7 @@ onMounted(async () => {
       const { data: project } = await supabase
         .from("dubbing_projects")
         .select(
-          "*, studios(id, name), work(*, voice_actors(id, firstname, lastname, profile_picture))",
+          `*, studios(id, name), work(${EDITOR_CREDIT_SELECT}, voice_actors(id, firstname, lastname, profile_picture))`,
         )
         .eq("id", projectId)
         .single();

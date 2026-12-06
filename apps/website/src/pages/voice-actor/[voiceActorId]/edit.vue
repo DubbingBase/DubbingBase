@@ -960,7 +960,7 @@ import { useMediaImage } from "~/composables/useMediaImage";
 
 const mediaImage = useMediaImage();
 
-type LinkedWork = Tables<"work"> & {
+type LinkedWork = Omit<Tables<"work">, "saved_credit_character_name" | "work_credit_json"> & {
   /** Project with its provider reference resolved from the embedded media. */
   dubbing_projects: { id: number; content_id: number; content_type: string } | null;
 };
@@ -968,13 +968,14 @@ type LinkedWork = Tables<"work"> & {
 async function fetchLinkedWorks(voiceActorId: number): Promise<LinkedWork[]> {
   const { data, error } = await supabase
     .from("work")
-    .select(`*, dubbing_projects(id, ${MEDIA_EMBED})`)
+    .select(`*, display_character_name:character_name, dubbing_projects(id, ${MEDIA_EMBED})`)
     .eq("voice_actor_id", voiceActorId);
   if (error) throw error;
-  return data.map(({ dubbing_projects: project, ...work }) => {
+  return data.map(({ dubbing_projects: project, display_character_name, ...work }) => {
     const ref = mediaRefFromEmbed(project?.media);
     return {
       ...work,
+      character_name: display_character_name,
       dubbing_projects:
         project && ref
           ? { id: project.id, content_id: ref.contentId, content_type: ref.contentType }
