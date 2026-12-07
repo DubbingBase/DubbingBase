@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   createApp,
   createError,
@@ -174,10 +175,12 @@ describe("global search response", () => {
       });
       const cachedSearch = await request(`${path}&type=${type}`);
       expect(await cachedSearch.json()).toEqual(preloaded);
-      expect(mocks.tmdbSearchByType.mock.calls).toEqual([
-        [type, "The Witcher", 1, "fr-FR"],
-        [type, "The Witcher", 2, "fr-FR"],
-      ]);
+      expect(mocks.tmdbSearchByType).toHaveBeenCalledExactlyOnceWith(
+        type,
+        "The Witcher",
+        1,
+        "fr-FR",
+      );
       expect(mocks.tmdbSearch).not.toHaveBeenCalled();
       expect(mocks.igdbSearch).toHaveBeenCalledExactlyOnceWith("The Witcher", undefined);
       expect(mocks.useSupabaseAdmin).not.toHaveBeenCalled();
@@ -198,30 +201,30 @@ describe("global search response", () => {
     expect(await response.json()).toEqual([
       expect.objectContaining({ id: 12, media_type: "voice_actor", profile_path: "/alex.jpg" }),
     ]);
-    expect(mocks.tmdbSearchByType).toHaveBeenCalledWith("person", "Alex", 1, "en-US");
+    expect(mocks.tmdbSearchByType).toHaveBeenCalledExactlyOnceWith("person", "Alex", 1, "en-US");
     expect(mocks.igdbSearch).not.toHaveBeenCalled();
     expect(mocks.tmdbSearch).not.toHaveBeenCalled();
   });
 
   it("forwards the trimmed query and locale, then keeps TMDB's own order", async () => {
-    mocks.tmdbSearch.mockImplementation(async (_q: string, page: number) =>
-      page === 1
-        ? {
-            results: [
-              { id: 30, media_type: "person", name: "C#", popularity: 100_000 },
-              { id: 12, media_type: "person", name: "C++", popularity: 1 },
-              { id: 11, media_type: "person", name: "C++", popularity: 0 },
-            ],
-          }
-        : { results: [] },
-    );
+    mocks.tmdbSearch.mockResolvedValue({
+      results: [
+        { id: 30, media_type: "person", name: "C#", popularity: 100_000 },
+        { id: 12, media_type: "person", name: "C++", popularity: 1 },
+        { id: 11, media_type: "person", name: "C++", popularity: 0 },
+      ],
+    });
 
     const response = await request("/?query=%20C%2B%2B%20&locale=fr");
     const results: unknown = await response.json();
 
     expect(response.status).toBe(200);
-    expect(mocks.tmdbSearch).toHaveBeenCalledWith("C++", 1, "fr-FR", expect.any(AbortSignal));
-    expect(mocks.tmdbSearch).toHaveBeenCalledWith("C++", 2, "fr-FR", expect.any(AbortSignal));
+    expect(mocks.tmdbSearch).toHaveBeenCalledExactlyOnceWith(
+      "C++",
+      1,
+      "fr-FR",
+      expect.any(AbortSignal),
+    );
     expect(results).toEqual([
       expect.objectContaining({ id: 30 }),
       expect.objectContaining({ id: 12 }),
@@ -275,6 +278,11 @@ describe("global search response", () => {
     const totalFailure = await request("/?query=Example");
 
     expect(totalFailure.status).toBe(503);
+
+    mocks.tmdbSearch.mockResolvedValue({ results: [] });
+    const emptyMatch = await request("/?query=Example");
+    expect(emptyMatch.status).toBe(200);
+    expect(await emptyMatch.json()).toEqual([]);
   });
 
   it("keeps provider results when the voice actor database client cannot initialize", async () => {
@@ -328,20 +336,17 @@ describe("global search response", () => {
     }
   });
 
-  it("meets the All deadline with completed matches even if a provider or page ignores cancellation", async () => {
+  it("meets the All deadline with completed matches even if a provider ignores cancellation", async () => {
     const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
     const database = new DatabaseSync(":memory:");
     onTestFinished(() => database.close());
     vi.mocked(getSqliteCache).mockReturnValue(new SqliteCache(database));
     const lateBooks = Promise.withResolvers<Array<Record<string, unknown>>>();
-    const pendingPage = new Promise<never>(() => {});
     const capturedSignals: AbortSignal[] = [];
     mocks.tmdbSearch.mockImplementation(
-      async (_query: string, page: number, _locale: string, signal: AbortSignal) => {
+      async (_query: string, _page: number, _locale: string, signal: AbortSignal) => {
         capturedSignals.push(signal);
-        return page === 1
-          ? { results: [{ id: 21, media_type: "movie", title: "Deadline fixture" }] }
-          : pendingPage;
+        return { results: [{ id: 21, media_type: "movie", title: "Deadline fixture" }] };
       },
     );
     mocks.openLibrarySearch.mockImplementationOnce(async (_query: string, signal: AbortSignal) => {
@@ -366,7 +371,7 @@ describe("global search response", () => {
         ],
         timedOut: true,
       });
-      expect(capturedSignals).toHaveLength(3);
+      expect(capturedSignals).toHaveLength(2);
       expect(capturedSignals.every((signal) => signal.aborted)).toBe(true);
 
       lateBooks.resolve([{ id: 23, title: "Late audiobook" }]);
@@ -377,57 +382,50 @@ describe("global search response", () => {
     }
   });
 
-  it.each([1, 2])(
-    "keeps the other TMDB page when page %i fails and retries on the next search",
-    async (failedPage) => {
-      const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
-      const database = new DatabaseSync(":memory:");
-      onTestFinished(() => database.close());
-      vi.mocked(getSqliteCache).mockReturnValue(new SqliteCache(database));
-      let recover = false;
-      mocks.tmdbSearch.mockImplementation(async (_query: string, page: number) => {
-        if (page === failedPage && !recover) throw new Error("Page unavailable");
-        return { results: [{ id: page, media_type: "person", name: `Person ${page}` }] };
-      });
+  it("ignores older TMDB cache entries and caches a successful first page", async () => {
+    const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+    const database = new DatabaseSync(":memory:");
+    onTestFinished(() => database.close());
+    const cache = new SqliteCache(database);
+    vi.mocked(getSqliteCache).mockReturnValue(cache);
+    const queryHash = createHash("sha256").update("Example").digest("hex");
+    cache.search.put(
+      `v1:en-US:multi:${queryHash}`,
+      JSON.stringify([
+        { id: 99, media_type: "person", name: "Old TMDB result", provider_rank: 21 },
+      ]),
+    );
+    mocks.tmdbSearch.mockRejectedValueOnce(new Error("Page unavailable"));
+    mocks.tmdbSearch.mockResolvedValue({
+      results: [{ id: 1, media_type: "person", name: "First page match" }],
+    });
 
-      const path = "/?query=Example&locale=en&type=all";
-      const partial = await request(path);
-      expect(partial.status).toBe(200);
-      expect(await partial.json()).toEqual([expect.objectContaining({ id: 3 - failedPage })]);
-      const timings = partial.headers.get("server-timing");
-      for (const source of [
-        "tmdb",
-        "tmdb-page-1",
-        "tmdb-page-2",
-        "voice-actors",
-        "igdb",
-        "open-library",
-        "itunes",
-        "advertisements",
-        "toys",
-        "characters",
-        "total",
-      ]) {
-        expect(timings).toMatch(new RegExp(`(?:^|, )${source};dur=\\d+`));
-      }
-      expect(timings).not.toContain("Example");
+    const path = "/?query=Example&locale=en&type=all";
+    const partial = await request(path);
+    expect(partial.status).toBe(200);
+    expect(await partial.json()).toEqual([]);
+    const timings = partial.headers.get("server-timing");
+    for (const source of [
+      "tmdb",
+      "voice-actors",
+      "igdb",
+      "open-library",
+      "itunes",
+      "advertisements",
+      "toys",
+      "characters",
+      "total",
+    ]) {
+      expect(timings).toMatch(new RegExp(`(?:^|, )${source};dur=\\d+`));
+    }
+    expect(timings).not.toContain("Example");
 
-      recover = true;
-      const complete = await request(path);
-      expect(await complete.json()).toEqual([
-        expect.objectContaining({ id: 1 }),
-        expect.objectContaining({ id: 2 }),
-      ]);
-
-      const cached = await request(path);
-      expect(await cached.json()).toEqual([
-        expect.objectContaining({ id: 1 }),
-        expect.objectContaining({ id: 2 }),
-      ]);
-      expect(cached.headers.get("server-timing")).not.toContain("tmdb-page-");
-      expect(mocks.tmdbSearch).toHaveBeenCalledTimes(4);
-    },
-  );
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await request(path);
+      expect(await response.json()).toEqual([expect.objectContaining({ id: 1 })]);
+    }
+    expect(mocks.tmdbSearch).toHaveBeenCalledTimes(2);
+  });
 
   // Recorded 2026-11-08: search/multi returns movie 406994 first for "Watch Out".
   const tmdbWatchOut = () => ({
@@ -464,9 +462,7 @@ describe("global search response", () => {
   });
 
   it("ranks the provider's first hit first even when its title is an alias", async () => {
-    mocks.tmdbSearch.mockImplementation(async (_q: string, page: number) =>
-      page === 1 ? tmdbWatchOut() : { results: [] },
-    );
+    mocks.tmdbSearch.mockResolvedValue(tmdbWatchOut());
     mocks.openLibrarySearch.mockResolvedValue([book(1, "Watch Out"), book(2, "Watch Out Again")]);
 
     const results: Array<Record<string, unknown>> = await (
@@ -484,29 +480,23 @@ describe("global search response", () => {
   });
 
   it("makes no extra provider calls and never returns the internal position", async () => {
-    mocks.tmdbSearch.mockImplementation(async (_q: string, page: number) =>
-      page === 1 ? tmdbWatchOut() : { results: [] },
-    );
+    mocks.tmdbSearch.mockResolvedValue(tmdbWatchOut());
 
     for (const path of ["/?query=Watch%20Out", "/?query=Watch%20Out&projection=search-page"]) {
       const results: Array<Record<string, unknown>> = await (await request(path)).json();
       expect(results.every((entry) => !("provider_rank" in entry))).toBe(true);
       expect(results.every((entry) => typeof entry.score === "number")).toBe(true);
     }
-    expect(mocks.tmdbSearch).toHaveBeenCalledTimes(4);
+    expect(mocks.tmdbSearch).toHaveBeenCalledTimes(2);
   });
 
   it("weights media types: voice actors, then movies and shows, games, people, books", async () => {
-    mocks.tmdbSearch.mockImplementation(async (_q: string, page: number) =>
-      page === 1
-        ? {
-            results: [
-              { id: 1, media_type: "movie", title: "Example" },
-              { id: 2, media_type: "person", name: "Example" },
-            ],
-          }
-        : { results: [] },
-    );
+    mocks.tmdbSearch.mockResolvedValue({
+      results: [
+        { id: 1, media_type: "movie", title: "Example" },
+        { id: 2, media_type: "person", name: "Example" },
+      ],
+    });
     mocks.igdbSearch.mockResolvedValue([{ id: 5, name: "Example" }]);
     mocks.openLibrarySearch.mockResolvedValue([book(7, "Example")]);
     mocks.voiceActors = [
@@ -527,15 +517,12 @@ describe("global search response", () => {
   it.each(["", "&projection=search-page"])(
     "returns raw image identifiers %s",
     async (projection) => {
-      mocks.tmdbSearch.mockImplementation(async (_query, page) => ({
-        results:
-          page === 1
-            ? [
-                { id: 10, media_type: "person", name: "First Actor", profile_path: "/first.jpg" },
-                { id: 11, media_type: "person", name: "Second Actor", profile_path: "/second.jpg" },
-              ]
-            : [],
-      }));
+      mocks.tmdbSearch.mockResolvedValue({
+        results: [
+          { id: 10, media_type: "person", name: "First Actor", profile_path: "/first.jpg" },
+          { id: 11, media_type: "person", name: "Second Actor", profile_path: "/second.jpg" },
+        ],
+      });
       mocks.igdbSearch.mockResolvedValue([
         {
           id: 20,
@@ -565,12 +552,10 @@ describe("global search response", () => {
     },
   );
 
-  it("keeps the best TMDB position when the same movie is returned on both pages", async () => {
+  it("keeps the best TMDB position when TMDB returns duplicate movies", async () => {
     const hit = { id: 406994, media_type: "movie", title: "Better Watch Out" };
     const other = { id: 2, media_type: "movie", title: "Other" };
-    mocks.tmdbSearch.mockImplementation(async (_q: string, page: number) =>
-      page === 1 ? { results: [{ ...other }, { ...hit }] } : { results: [{ ...hit }] },
-    );
+    mocks.tmdbSearch.mockResolvedValue({ results: [other, hit, hit] });
 
     const results: Array<Record<string, unknown>> = await (
       await request("/?query=Watch%20Out")

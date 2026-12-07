@@ -24,6 +24,7 @@ import { getSqliteCache } from "../../utils/cache/sqlite-store";
 
 const ALL_SEARCH_BUDGET_MS = 750;
 const searchDeadlineReached = Symbol("search deadline reached");
+const tmdbSearchTracks: readonly string[] = ["multi", "movie", "tv", "person"];
 
 // Preloads contain provider data only.
 const preloadTypes: readonly ("movie" | "tv" | "video_game" | "audiobook" | "podcast")[] = [
@@ -188,7 +189,11 @@ export default defineEventHandler(async (event) => {
     const tmdbLocale = getTmdbLocale(locale);
     const searchStore = getSqliteCache()?.search;
     const queryHash = searchStore ? createHash("sha256").update(providerQuery).digest("hex") : "";
-    const cacheKey = (track: string): string => `v1:${tmdbLocale}:${track}:${queryHash}`;
+    const cacheKey = (track: string): string => {
+      // Older TMDB entries may include a second page.
+      const version = tmdbSearchTracks.includes(track) ? "v2" : "v1";
+      return `${version}:${tmdbLocale}:${track}:${queryHash}`;
+    };
 
     const readSearchCache = (track: string) => {
       try {
@@ -204,16 +209,6 @@ export default defineEventHandler(async (event) => {
       }
     };
 
-    const writeSearchCache = (track: string, results: SearchItem[]): void => {
-      // Some providers return an empty array after a failure. Only store confirmed matches.
-      if (!searchStore || results.length === 0 || searchSignal?.aborted) return;
-      try {
-        searchStore.put(cacheKey(track), JSON.stringify(results));
-      } catch (error) {
-        console.warn("Search SQLite write failed:", error);
-      }
-    };
-
     const searchProvider = async (
       track: string,
       search: () => Promise<SearchItem[]>,
@@ -221,7 +216,14 @@ export default defineEventHandler(async (event) => {
       const cached = readSearchCache(track);
       if (cached) return cached.results;
       const results = await search();
-      writeSearchCache(track, results);
+      // Some providers return an empty array after a failure. Only store confirmed matches.
+      if (searchStore && results.length > 0 && !searchSignal?.aborted) {
+        try {
+          searchStore.put(cacheKey(track), JSON.stringify(results));
+        } catch (error) {
+          console.warn("Search SQLite write failed:", error);
+        }
+      }
       return results;
     };
     const tmdbType =
@@ -232,64 +234,32 @@ export default defineEventHandler(async (event) => {
           : undefined;
 
     // 1. TMDB search
-    const tmdbSearchPromise = timeSearch(
-      "tmdb",
-      async () => {
-        if (type && !tmdbType) return [];
-        try {
-          const track = tmdbType ?? "multi";
-          const cached = readSearchCache(track);
-          let results = cached?.results;
-          if (!results) {
-            const tmdbClient = useTmdbClient();
-            const pages = await Promise.allSettled(
-              [1, 2].map((page) =>
-                timeSearch(`tmdb-page-${page}`, async () => {
-                  const response = tmdbType
-                    ? await tmdbClient.searchByType(tmdbType, providerQuery, page, tmdbLocale)
-                    : await tmdbClient.searchMulti(providerQuery, page, tmdbLocale, searchSignal);
-                  if (!Array.isArray(response.results))
-                    throw new Error("Invalid TMDB search results");
+    const tmdbSearchPromise = timeSearch("tmdb", async () => {
+      if (type && !tmdbType) return [];
+      try {
+        const results = await searchProvider(tmdbType ?? "multi", async () => {
+          const tmdbClient = useTmdbClient();
+          const response = tmdbType
+            ? await tmdbClient.searchByType(tmdbType, providerQuery, 1, tmdbLocale)
+            : await tmdbClient.searchMulti(providerQuery, 1, tmdbLocale, searchSignal);
+          if (!Array.isArray(response.results)) throw new Error("Invalid TMDB search results");
 
-                  const items: SearchItem[] = [];
-                  for (const item of response.results.filter(isSearchItem)) {
-                    const processed = processMedia(
-                      tmdbType ? { ...item, media_type: tmdbType } : item,
-                    );
-                    if (isSearchItem(processed) && processed.id != null) items.push(processed);
-                  }
-                  return items;
-                }),
-              ),
-            );
-
-            results = [];
-            let complete = true;
-            for (const [index, page] of pages.entries()) {
-              if (page.status === "rejected") {
-                complete = false;
-                console.error(`TMDB search page ${index + 1} failed:`, page.reason);
-                continue;
-              }
-              if (!page.value) {
-                complete = false;
-                continue;
-              }
-              for (const item of page.value)
-                results.push({ ...item, provider_rank: results.length });
+          const items: SearchItem[] = [];
+          for (const item of response.results.filter(isSearchItem)) {
+            const processed = processMedia(tmdbType ? { ...item, media_type: tmdbType } : item);
+            if (isSearchItem(processed) && processed.id != null) {
+              items.push({ ...processed, provider_rank: items.length });
             }
-            if (complete) writeSearchCache(track, results);
-            else if (results.length === 0) return [];
           }
-          if (type !== "voice_actor") successfulTracks += 1;
-          return results;
-        } catch (e) {
-          console.error("TMDB fetch error:", e);
-          return [];
-        }
-      },
-      false,
-    );
+          return items;
+        });
+        if (type !== "voice_actor") countSuccessfulTrack();
+        return results;
+      } catch (error) {
+        if (!searchSignal?.aborted) console.error("TMDB fetch error:", error);
+        return [];
+      }
+    });
 
     // 2. Voice actor DB search. Keep either lookup that has finished at the deadline.
     const voiceActorSearchPromise = timeSearch(

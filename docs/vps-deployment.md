@@ -32,9 +32,8 @@ editable records from Supabase. Search API responses use `Cache-Control: no-stor
 
 All searches expose per-source and total durations in the `Server-Timing` response header. The
 Node service also logs a 5% sample as `search_all_timing`, with durations in milliseconds and no
-search text. Sources run concurrently, so compare durations rather than adding them. TMDB page
-timings appear when it is called. If one TMDB page fails, search uses matches from the other page
-and leaves the partial result out of SQLite.
+search text. Sources run concurrently, so compare durations rather than adding them. Search
+fetches only the first TMDB page for both All and dedicated categories.
 
 All has a shared 750 ms search budget. It returns one ranked list with the matches that finished
 within that budget and tells users when to try a specific category. Its browser input debounce is
