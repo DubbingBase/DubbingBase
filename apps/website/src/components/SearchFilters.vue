@@ -1,6 +1,7 @@
 <template>
   <div class="relative pr-5 sm:pr-0">
     <div
+      ref="rail"
       class="flex gap-1.5 overflow-x-auto no-scrollbar rounded-xl py-1 outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-color-focus)] sm:gap-2 sm:pr-5"
       role="group"
       tabindex="0"
@@ -10,7 +11,8 @@
         v-for="filter in filters"
         :key="filter.value"
         type="button"
-        class="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-transparent px-3 text-xs font-semibold leading-none transition theme-focus cursor-pointer sm:gap-2 sm:px-4 sm:text-sm"
+        :data-filter="filter.value"
+        class="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-transparent px-3 text-xs font-semibold leading-none transition theme-focus cursor-pointer sm:h-10 sm:gap-2 sm:px-4 sm:text-sm"
         :class="
           modelValue === filter.value
             ? 'theme-selected'
@@ -43,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, type Component } from "vue";
+import { computed, ref, watchPostEffect, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 import { ChevronRight as ChevronRightIcon, Layers as LayersIcon } from "lucide-vue-next";
 import type { SearchFilter } from "../utils/search-routes";
@@ -54,7 +56,7 @@ import {
   searchTypeOptions,
 } from "../utils/search-type-display";
 
-defineProps<{
+const props = defineProps<{
   modelValue: SearchFilter;
 }>();
 
@@ -63,6 +65,16 @@ defineEmits<{
 }>();
 
 const { t } = useI18n();
+const rail = ref<HTMLElement | null>(null);
+
+watchPostEffect(() => {
+  const active = rail.value?.querySelector(`[data-filter="${props.modelValue}"]`);
+  if (!rail.value || !active || !window.matchMedia("(width < 640px)").matches) return;
+  const bounds = rail.value.getBoundingClientRect();
+  const chip = active.getBoundingClientRect();
+  if (chip.left < bounds.left) rail.value.scrollLeft += chip.left - bounds.left;
+  else if (chip.right > bounds.right) rail.value.scrollLeft += chip.right - bounds.right;
+});
 
 /** Keep the text input focused when a touch user selects a filter. */
 const keepTouchFocus = (event: PointerEvent): void => {

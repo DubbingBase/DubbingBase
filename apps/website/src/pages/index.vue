@@ -2,23 +2,23 @@
   <div class="min-h-screen overflow-x-hidden">
     <!-- Hero Search Section (Full Width) -->
     <section
-      class="relative theme-surface-raised py-16 md:py-24 px-4 flex flex-col items-center justify-center text-center z-20 border-b theme-border-subtle"
+      class="relative theme-surface-raised py-8 sm:py-16 md:py-24 px-4 flex flex-col items-center justify-center text-center z-20 border-b theme-border-subtle"
     >
-      <div class="relative z-10 max-w-3xl w-full">
+      <div class="relative z-10 flex w-full max-w-3xl flex-col sm:block">
         <h1
-          class="text-4xl sm:text-5xl md:text-6xl font-extrabold mb-4 md:mb-6 tracking-tight theme-text"
+          class="text-3xl text-balance sm:text-wrap sm:text-5xl md:text-6xl font-extrabold mb-3 sm:mb-4 md:mb-6 tracking-tight theme-text"
         >
           {{ $t("home.hero.title") }}
         </h1>
-        <p class="text-lg md:text-xl theme-text-secondary mb-8 font-medium">
+        <p class="text-base sm:text-lg md:text-xl theme-text-secondary mb-5 sm:mb-8 font-medium">
           {{ $t("home.hero.subtitle") }}
         </p>
 
         <!-- Subtle Interactive Stats Pill -->
         <div
           data-testid="home-stats"
-          class="flex flex-wrap justify-center mb-8"
-          :class="{ invisible: !showHomeStats }"
+          class="order-last mt-4 flex-wrap justify-center sm:order-none sm:mt-0 sm:mb-8"
+          :class="showHomeStats ? 'flex' : 'hidden sm:invisible sm:flex'"
         >
           <div
             class="grid w-full max-w-sm grid-cols-3 items-center gap-1 px-3 py-1.5 sm:inline-flex sm:w-auto sm:max-w-none md:gap-2 md:px-4 md:py-2 theme-surface-muted backdrop-blur-md border theme-border-subtle theme-border rounded-full shadow-sm text-xs md:text-sm font-medium theme-text-muted transition-all hover:bg-white/60 theme-hover-surface-muted hover:shadow-md theme-hover-border-strong"
@@ -55,39 +55,64 @@
         <form
           role="search"
           data-testid="home-search-form"
-          class="home-search-form mx-auto flex w-full max-w-2xl items-center rounded-full theme-surface p-1 text-left text-base shadow-xl md:p-1.5 md:text-lg"
+          class="home-search-form mx-auto flex w-full max-w-2xl flex-col rounded-2xl border text-left text-base theme-border-subtle theme-surface sm:flex-row sm:items-center sm:rounded-full sm:border-0 sm:p-1 sm:shadow-xl md:p-1.5 md:text-lg"
           @submit.prevent="submitHomeSearch"
         >
-          <HomeSearchTypeSelect v-model="homeSearchType" />
-          <span class="mx-1 h-6 w-px shrink-0 theme-surface-muted" aria-hidden="true"></span>
+          <HomeSearchTypeSelect v-model="homeSearchType" class="hidden sm:block" />
+          <span
+            class="mx-1 hidden h-6 w-px shrink-0 theme-surface-muted sm:block"
+            aria-hidden="true"
+          ></span>
           <label class="sr-only" for="home-search-input">
             {{ $t("home.hero.searchPlaceholder") }}
           </label>
-          <input
-            id="home-search-input"
-            ref="homeSearchInput"
-            v-model="homeSearchQuery"
-            type="search"
-            minlength="2"
-            required
-            data-testid="home-search-input"
-            :placeholder="$t('home.hero.searchPlaceholder')"
-            class="min-w-0 flex-1 bg-transparent py-2 pl-2 pr-2 text-base outline-none theme-text theme-placeholder md:py-3 md:pl-5 md:text-lg"
-          />
-          <button
-            type="submit"
-            data-testid="home-search-submit"
-            :disabled="!canSubmitHomeSearch"
-            class="shrink-0 rounded-full px-4 py-2 font-bold theme-primary-bg transition-all hover:bg-[var(--app-color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 md:px-6 md:py-2.5"
+          <div class="relative min-w-0 flex-1">
+            <SearchIcon
+              class="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 theme-text-muted sm:hidden"
+              aria-hidden="true"
+            />
+            <input
+              id="home-search-input"
+              ref="homeSearchInput"
+              v-model="homeSearchQuery"
+              type="search"
+              enterkeyhint="search"
+              minlength="2"
+              required
+              data-testid="home-search-input"
+              :placeholder="$t('home.hero.searchPlaceholder')"
+              class="peer min-h-13 w-full bg-transparent py-2 pr-4 pl-12 text-base outline-none theme-text theme-placeholder sm:min-h-0 sm:pl-2 sm:pr-2 md:py-3 md:pl-5 md:text-lg"
+            />
+            <span
+              aria-hidden="true"
+              class="pointer-events-none absolute inset-y-0 left-12 right-4 hidden items-center text-[var(--app-color-text-placeholder)] max-sm:peer-placeholder-shown:flex"
+            >
+              {{ $t("search.placeholder") }}
+            </span>
+          </div>
+          <div
+            class="flex items-center justify-between gap-2 border-t px-2 py-1 theme-border-subtle sm:contents"
           >
-            {{ $t("home.hero.searchButton") }}
-          </button>
+            <HomeSearchTypeSelect
+              v-model="homeSearchType"
+              control-id="home-search-mobile-type"
+              class="sm:hidden"
+            />
+            <button
+              type="submit"
+              data-testid="home-search-submit"
+              :disabled="!canSubmitHomeSearch"
+              class="home-search-submit inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-4 py-2 text-sm font-bold theme-primary-bg theme-focus transition-all hover:bg-[var(--app-color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:text-base md:px-6 md:py-2.5 md:text-lg"
+            >
+              {{ $t("home.hero.searchButton") }}
+            </button>
+          </div>
         </form>
       </div>
     </section>
 
     <!-- Main Content -->
-    <div class="max-w-7xl mx-auto p-4 md:p-6 mt-4">
+    <div class="max-w-7xl mx-auto p-4 md:p-6 sm:mt-4">
       <div class="space-y-8 md:space-y-12">
         <!-- Trending Movies -->
         <!-- Card links use document navigation so the browser can restore Home on Back. -->
@@ -95,18 +120,21 @@
           <h2 class="text-xl md:text-2xl font-bold mb-4 md:mb-6 theme-text tracking-wide">
             {{ $t("home.trendingMovies") }}
           </h2>
-          <div v-if="isLoadingMovies" class="home-card-rail flex gap-4 overflow-x-auto pb-4">
+          <div
+            v-if="isLoadingMovies"
+            class="home-card-rail flex gap-3 overflow-x-auto pb-4 sm:gap-4"
+          >
             <div
               v-for="i in 4"
               :key="i"
-              class="w-48 h-72 theme-surface-muted animate-pulse rounded-xl flex-shrink-0"
+              class="h-54 w-36 theme-surface-muted animate-pulse rounded-xl flex-shrink-0 sm:h-72 sm:w-48"
             ></div>
           </div>
           <HomeScrollRail v-else id="home-movies" :label="$t('home.trendingMovies')">
             <div
               v-for="(movie, index) in trendingMovies"
               :key="movie.id"
-              class="w-48 flex-shrink-0 snap-start"
+              class="w-36 flex-shrink-0 snap-start sm:w-48"
             >
               <NuxtLink
                 external
@@ -114,7 +142,7 @@
                 class="group transition-transform hover:-translate-y-1 block"
               >
                 <div
-                  class="relative w-full h-72 rounded-xl overflow-hidden mb-3 theme-surface-muted"
+                  class="relative h-54 w-full rounded-xl overflow-hidden mb-3 theme-surface-muted sm:h-72"
                 >
                   <NuxtImg
                     v-if="movie.poster_path"
@@ -143,18 +171,21 @@
           <h2 class="text-xl md:text-2xl font-bold mb-4 md:mb-6 theme-text tracking-wide">
             {{ $t("home.trendingSeries") }}
           </h2>
-          <div v-if="isLoadingSeries" class="home-card-rail flex gap-4 overflow-x-auto pb-4">
+          <div
+            v-if="isLoadingSeries"
+            class="home-card-rail flex gap-3 overflow-x-auto pb-4 sm:gap-4"
+          >
             <div
               v-for="i in 4"
               :key="i"
-              class="w-48 h-72 theme-surface-muted animate-pulse rounded-xl flex-shrink-0"
+              class="h-54 w-36 theme-surface-muted animate-pulse rounded-xl flex-shrink-0 sm:h-72 sm:w-48"
             ></div>
           </div>
           <HomeScrollRail v-else id="home-series" :label="$t('home.trendingSeries')">
             <div
               v-for="show in trendingSeries"
               :key="show.id"
-              class="w-48 flex-shrink-0 snap-start"
+              class="w-36 flex-shrink-0 snap-start sm:w-48"
             >
               <NuxtLink
                 external
@@ -162,7 +193,7 @@
                 class="group transition-transform hover:-translate-y-1 block"
               >
                 <div
-                  class="relative w-full h-72 rounded-xl overflow-hidden mb-3 theme-surface-muted"
+                  class="relative h-54 w-full rounded-xl overflow-hidden mb-3 theme-surface-muted sm:h-72"
                 >
                   <NuxtImg
                     v-if="show.poster_path"
@@ -274,6 +305,7 @@
 <script setup lang="ts">
 import { resolveMediaImage, getTmdbImagePath, resolveLocaleLanguage } from "@app/shared-logic";
 import type { HomeDataPayload } from "@app/shared-logic";
+import { SearchIcon } from "lucide-vue-next";
 import HomeSearchTypeSelect from "../components/HomeSearchTypeSelect.vue";
 import type { SearchMediaType as HomeSearchType } from "../utils/search-type-display";
 import {
@@ -580,9 +612,27 @@ const errorTopContributors = computed(() => topContributorsData.error.value?.mes
   outline: none;
 }
 
+@media (width < 640px) {
+  .home-search-form input::placeholder {
+    color: transparent;
+  }
+
+  .home-search-submit:disabled {
+    background: var(--app-color-surface-muted);
+    color: var(--app-color-text-placeholder);
+    opacity: 1;
+  }
+}
+
 .home-card-rail {
   content-visibility: auto;
-  contain-intrinsic-size: auto 22rem;
+  contain-intrinsic-size: auto 17rem;
+}
+
+@media (min-width: 640px) {
+  .home-card-rail {
+    contain-intrinsic-size: auto 22rem;
+  }
 }
 
 .home-actor-rail {

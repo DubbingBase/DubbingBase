@@ -1695,7 +1695,16 @@ export default defineEventHandler(async (event) => {
 
   // 9. Search API
   if (path.startsWith("/api/search")) {
-    return send(event, JSON.stringify(MOCK_SEARCH_RESULTS), "application/json");
+    const type = url.searchParams.get("type");
+    const results =
+      type && type !== "all"
+        ? MOCK_SEARCH_RESULTS.filter((item) => item.media_type === type)
+        : MOCK_SEARCH_RESULTS;
+    const response =
+      url.searchParams.get("projection") === "search-page-with-cached"
+        ? { results, cached: [] }
+        : results;
+    return send(event, JSON.stringify(response), "application/json");
   }
 
   // 10. Trending & Home APIs

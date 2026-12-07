@@ -407,11 +407,18 @@ export async function setupMockApi(page: Page, options: MockApiOptions = {}) {
       if (status && status !== 200) {
         return route.fulfill({ status, contentType: "application/json", body: "{}" });
       }
-      const results = options.searchResults || MOCK_SEARCH_RESULTS;
+      const type = url.searchParams.get("type");
+      const matches = options.searchResults || MOCK_SEARCH_RESULTS;
+      const results =
+        type && type !== "all" ? matches.filter((item) => item.media_type === type) : matches;
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(results),
+        body: JSON.stringify(
+          url.searchParams.get("projection") === "search-page-with-cached"
+            ? { results, cached: [] }
+            : results,
+        ),
       });
     }
 

@@ -1,13 +1,14 @@
 <template>
-  <div ref="root" class="relative shrink-0">
+  <div ref="root" class="relative min-w-0 sm:shrink-0">
     <button
-      id="home-search-type"
+      :id="controlId"
       type="button"
-      data-testid="home-search-type"
+      :data-testid="controlId"
       :aria-expanded="open"
-      aria-controls="home-search-type-list"
-      :aria-label="t('home.hero.searchTypeLabel')"
-      class="flex cursor-pointer items-center gap-2 rounded-full py-2 pl-3 pr-2 text-sm font-semibold theme-text transition theme-hover-surface-muted theme-focus md:py-2.5 md:pl-4 md:text-base"
+      :aria-controls="`${controlId}-list`"
+      :aria-label="`${t('home.hero.searchTypeLabel')}, ${labelFor(modelValue)}`"
+      :title="labelFor(modelValue)"
+      class="flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-full py-2 pl-3 pr-2 text-sm font-semibold theme-text transition theme-hover-surface-muted theme-focus sm:min-h-0 md:py-2.5 md:pl-4 md:text-base"
       @click="open = !open"
       @keydown.down.prevent="move(1)"
       @keydown.up.prevent="move(-1)"
@@ -15,27 +16,27 @@
     >
       <component
         :is="searchTypeIcons[modelValue]"
-        class="h-4 w-4 md:h-5 md:w-5"
+        class="h-4 w-4 shrink-0 md:h-5 md:w-5"
         :class="searchTypeColors[modelValue]"
         aria-hidden="true"
       />
-      <span class="whitespace-nowrap">{{ labelFor(modelValue) }}</span>
+      <span class="truncate">{{ labelFor(modelValue) }}</span>
       <ChevronDownIcon
-        class="h-4 w-4 theme-text-muted transition-transform"
+        class="size-4 shrink-0 theme-text-muted transition-transform"
         :class="open ? 'rotate-180' : ''"
         aria-hidden="true"
       />
     </button>
     <ul
       v-show="open"
-      id="home-search-type-list"
-      class="absolute left-0 top-full z-20 mt-2 min-w-48 rounded-2xl border p-1 shadow-xl theme-surface-raised theme-border"
+      :id="`${controlId}-list`"
+      class="absolute left-0 top-full z-20 mt-2 max-h-60 min-w-48 overflow-y-auto overscroll-contain rounded-2xl border p-1 shadow-xl theme-surface-raised theme-border sm:max-h-none"
     >
       <li v-for="option in searchTypeOptions" :key="option">
         <button
           type="button"
           :aria-current="option === modelValue ? 'true' : undefined"
-          class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition theme-hover-surface-muted theme-focus"
+          class="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition theme-hover-surface-muted theme-focus sm:min-h-0"
           :class="option === modelValue ? 'theme-selected' : 'theme-text-secondary'"
           @click="select(option)"
         >
@@ -64,7 +65,9 @@ import {
   type SearchMediaType,
 } from "../utils/search-type-display";
 
-const props = defineProps<{ modelValue: SearchMediaType }>();
+const props = withDefaults(defineProps<{ modelValue: SearchMediaType; controlId?: string }>(), {
+  controlId: "home-search-type",
+});
 const emit = defineEmits<{ "update:modelValue": [value: SearchMediaType] }>();
 
 const { t } = useI18n();
