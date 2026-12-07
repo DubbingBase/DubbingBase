@@ -59,6 +59,9 @@ test.describe("Global Search Page", () => {
     const homeSearchInput = page.getByTestId("home-search-input");
     const submitButton = page.getByTestId("home-search-submit");
 
+    await page.getByTestId("home-search-type").focus();
+    await page.keyboard.press("Tab");
+    await expect(homeSearchInput).toBeFocused();
     await expect(submitButton).toBeDisabled();
     await homeSearchInput.fill("A");
     await expect(submitButton).toBeDisabled();
@@ -110,6 +113,63 @@ test.describe("Global Search Page", () => {
     await expect(page.getByTestId("search-input")).toHaveValue("Raiders");
   });
 
+  test("gives mobile typing room and keeps the selected category visible on arrival", async ({
+    page,
+  }) => {
+    await setupMockApi(page);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForVueHydration(page);
+
+    const form = page.getByTestId("home-search-form");
+    const input = page.getByTestId("home-search-input");
+    const submit = page.getByTestId("home-search-submit");
+    const category = page.getByTestId("home-search-mobile-type");
+    const verticalCenter = (element: HTMLElement) => {
+      const { top, height } = element.getBoundingClientRect();
+      return top + height / 2;
+    };
+    expect(
+      await input.evaluate((element) => element.getBoundingClientRect().width),
+    ).toBeGreaterThanOrEqual(280);
+    expect(await category.evaluate(verticalCenter)).toBeGreaterThan(
+      await input.evaluate(verticalCenter),
+    );
+    expect(await submit.evaluate(verticalCenter)).toBe(await category.evaluate(verticalCenter));
+    await expect(category).toHaveText("Movies");
+    expect(await submit.evaluate((element) => element.clientHeight)).toBeGreaterThanOrEqual(44);
+    expect(await form.evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThan(
+      480,
+    );
+
+    await expect(category).toHaveAccessibleName("Media type, Movies");
+    await input.focus();
+    await page.keyboard.press("Tab");
+    await expect(category).toBeFocused();
+    await category.click();
+    await page.getByRole("button", { name: "Audiobooks", exact: true }).click();
+    await expect(category).toHaveAccessibleName("Media type, Audiobooks");
+    await input.fill("Dune");
+    await submit.click();
+
+    const resultsInput = page.getByTestId("search-input");
+    await expect(resultsInput).toHaveValue("Dune");
+    await expect(resultsInput).not.toBeFocused();
+    await expect(page.getByRole("option", { name: /Dune.*Audiobooks/ })).toBeVisible();
+    const selected = page.getByRole("button", { name: "Audiobooks", exact: true });
+    await expect(selected).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(() =>
+        selected.evaluate((button) => {
+          const rail = button.parentElement?.getBoundingClientRect();
+          const chip = button.getBoundingClientRect();
+          return rail !== undefined && chip.left >= rail.left - 1 && chip.right <= rail.right + 1;
+        }),
+      )
+      .toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
+
   test("navigates from keyboard shortcuts and focuses the input", async ({ page }) => {
     await setupMockApi(page);
     for (const shortcut of ["/", "Control+k"]) {
@@ -149,7 +209,7 @@ test.describe("Global Search Page", () => {
         return route.fulfill({
           status: 200,
           contentType: "application/json",
-          body: JSON.stringify(previousResults),
+          body: JSON.stringify({ results: previousResults, cached: [] }),
         });
       }
 
@@ -157,13 +217,10 @@ test.describe("Global Search Page", () => {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify([
-          {
-            id: 501,
-            title: "Alpine",
-            media_type: "movie",
-          },
-        ]),
+        body: JSON.stringify({
+          results: [{ id: 501, title: "Alpine", media_type: "movie" }],
+          cached: [],
+        }),
       });
     });
 
@@ -200,7 +257,7 @@ test.describe("Global Search Page", () => {
   }) => {
     await setupMockApi(page, {
       searchResults: [{ id: 42, media_type: "movie", title: "Example Result" }],
-      searchStatus: (_query, attempt) => (attempt < 2 ? 503 : undefined),
+      searchStatus: (_query, attempt) => (attempt === 0 ? 503 : undefined),
     });
 
     await page.setViewportSize({ width: 375, height: 720 });

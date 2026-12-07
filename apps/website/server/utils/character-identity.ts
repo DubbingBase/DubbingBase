@@ -67,8 +67,9 @@ export async function findCharacters(
   text: string,
   locale: string | undefined,
   limit: number,
+  signal?: AbortSignal,
 ): Promise<CharacterSearchHit[]> {
-  const { data, error } = await supabase
+  const search = supabase
     .from("characters")
     .select(
       "id, name, localized_names, roles:game_characters(count), movieRoles:movie_characters(count), showRoles:show_characters(count)",
@@ -76,6 +77,8 @@ export async function findCharacters(
     .or(characterSearchFilters(text, locale).join(","))
     .order("name")
     .limit(limit);
+  if (signal) search.abortSignal(signal);
+  const { data, error } = await search;
   if (error) throw new Error("Characters could not be searched");
   return data.map((character) => ({
     id: character.id,

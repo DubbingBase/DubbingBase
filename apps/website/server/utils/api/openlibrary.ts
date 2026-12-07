@@ -138,19 +138,25 @@ export class OpenLibraryClient {
     this.cache = cache;
   }
 
-  async searchBooks(query: string): Promise<Audiobook[]> {
+  async searchBooks(query: string, signal?: AbortSignal): Promise<Audiobook[]> {
     // Search results are low-reuse and do not use persistent KV.
     const trimmed = query.trim();
     if (!trimmed || trimmed.length < 2) return [];
 
     try {
-      const url = `${this.baseUrl}/search.json?q=${encodeURIComponent(trimmed)}&limit=20`;
+      const params = new URLSearchParams({
+        q: trimmed,
+        limit: "20",
+        fields:
+          "key,title,author_name,first_publish_year,cover_i,isbn,edition_count,ratings_average,ratings_count",
+      });
+      const url = `${this.baseUrl}/search.json?${params}`;
       const res = await fetch(url, {
         headers: {
           "User-Agent": this.userAgent,
           Accept: "application/json",
         },
-        signal: AbortSignal.timeout(8000),
+        signal: signal ?? AbortSignal.timeout(8000),
       });
 
       if (!res.ok) {
@@ -210,7 +216,7 @@ export class OpenLibraryClient {
 
       return books;
     } catch (err) {
-      console.error("OpenLibrary search error:", err);
+      if (!signal?.aborted) console.error("OpenLibrary search error:", err);
       throw err;
     }
   }

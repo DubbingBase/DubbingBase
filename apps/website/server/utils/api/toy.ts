@@ -28,7 +28,7 @@ function mapToy(row: ToyMetadataRow): Toy {
 }
 
 export class ToyClient {
-  async searchToys(query: string, limit = 15): Promise<Toy[]> {
+  async searchToys(query: string, limit = 15, signal?: AbortSignal): Promise<Toy[]> {
     const trimmedQuery = query.trim();
     if (trimmedQuery.length < 2) return [];
 
@@ -40,7 +40,7 @@ export class ToyClient {
 
     try {
       const supabase = useSupabaseAdmin();
-      const { data, error } = await supabase
+      const search = supabase
         .from("toy_metadata")
         .select(
           "media_id, name, manufacturer, product_line, release_year, cover_url, description, updated_at",
@@ -49,11 +49,13 @@ export class ToyClient {
           `name.ilike.${ilikePattern},manufacturer.ilike.${ilikePattern},product_line.ilike.${ilikePattern}`,
         )
         .limit(limit);
+      if (signal) search.abortSignal(signal);
+      const { data, error } = await search;
 
       if (error) throw error;
       return (data || []).map(mapToy);
     } catch (err) {
-      console.error("Toy search failed:", err);
+      if (!signal?.aborted) console.error("Toy search failed:", err);
       throw err;
     }
   }

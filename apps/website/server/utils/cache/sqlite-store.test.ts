@@ -52,4 +52,32 @@ describe("SqliteCache", () => {
     expect(cache.blob.get("image-0")).toBeNull();
     expect(cache.blob.get("image-2004")).not.toBeNull();
   });
+
+  it("limits search payload size and expires results after 24 hours", () => {
+    vi.useFakeTimers();
+    const cache = createCache();
+    cache.search.put("games", '[{"id":21}]');
+    cache.search.put("large", "🎮".repeat(40_000));
+    expect(cache.search.get("games")).toEqual({
+      value: '[{"id":21}]',
+      expiresAt: Date.now() + 86_400_000,
+    });
+    expect(cache.search.get("large")).toBeNull();
+
+    vi.advanceTimersByTime(86_399_999);
+    expect(cache.search.get("games")).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(cache.search.get("games")).toBeNull();
+  });
+
+  it("keeps search storage bounded", () => {
+    vi.useFakeTimers();
+    const cache = createCache();
+    for (let i = 0; i < 2001; i++) {
+      cache.search.put(`search-${i}`, "[]");
+      vi.advanceTimersByTime(1);
+    }
+    expect(cache.search.get("search-0")).toBeNull();
+    expect(cache.search.get("search-2000")?.value).toBe("[]");
+  });
 });

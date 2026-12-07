@@ -14,7 +14,6 @@ export type SearchItem = {
   release_date?: string | null;
   first_air_date?: string | null;
   first_release_date?: number | null;
-  studio_names?: string[];
   /** 0-based position in the item's own provider list (provider relevance order). Never returned. */
   provider_rank?: number;
   tmdb_id?: number | null;
@@ -99,7 +98,6 @@ export function projectSearchResult(item: SearchItem): SearchItem {
     first_release_date: item.first_release_date,
     original_title: item.original_title,
     original_name: item.original_name,
-    studio_names: item.studio_names,
     ...(typeof coverImageId === "string"
       ? { cover: { image_id: coverImageId } }
       : typeof coverUrl === "string"

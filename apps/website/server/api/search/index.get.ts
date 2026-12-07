@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { setResponseHeader } from "h3";
 import {
   useTmdbClient,
   useIgdbClient,
@@ -9,7 +11,7 @@ import {
 import { normalizeString } from "../../utils/normalize";
 import { processMedia } from "../../utils/urls/tmdb";
 import { useSupabaseAdmin } from "../../utils/db/client";
-import { mediaRefFromEmbed, readProperty } from "@app/shared-logic";
+import { readProperty, searchMediaTypes } from "@app/shared-logic";
 import {
   getTmdbLocale,
   orderCharacterHits,
@@ -18,6 +20,20 @@ import {
   type SearchItem,
 } from "../../utils/search-ranking";
 import { findCharacters, parseLocaleQuery } from "../../utils/character-identity";
+import { getSqliteCache } from "../../utils/cache/sqlite-store";
+
+const ALL_SEARCH_BUDGET_MS = 750;
+const searchDeadlineReached = Symbol("search deadline reached");
+const tmdbSearchTracks: readonly string[] = ["multi", "movie", "tv", "person"];
+
+// Preloads contain provider data only.
+const preloadTypes: readonly ("movie" | "tv" | "video_game" | "audiobook" | "podcast")[] = [
+  "movie",
+  "tv",
+  "video_game",
+  "audiobook",
+  "podcast",
+];
 
 function isSearchItem(value: unknown): value is SearchItem {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
@@ -77,278 +93,379 @@ function buildTextSearchQuery(query: string): string {
   return words.join(" | ");
 }
 
+function deduplicateProviderResults(items: SearchItem[]): SearchItem[] {
+  const unique = new Map<SearchItem["id"], SearchItem>();
+  items.forEach((item, index) => {
+    if (item.id != null && !unique.has(item.id)) {
+      unique.set(item.id, { ...item, provider_rank: index });
+    }
+  });
+  return [...unique.values()];
+}
+
+function mergeSearchResults(items: SearchItem[]): SearchItem[] {
+  const uniqueResults = new Map<string, SearchItem>();
+  for (const item of items) {
+    if (item.id == null) continue;
+    const key = `${item.media_type ?? "unknown"}:${item.id}`;
+    const previous = uniqueResults.get(key);
+    const ranks = [previous?.provider_rank, item.provider_rank].filter(
+      (rank): rank is number => typeof rank === "number",
+    );
+    uniqueResults.set(key, {
+      ...previous,
+      ...item,
+      ...(ranks.length > 0 ? { provider_rank: Math.min(...ranks) } : {}),
+    });
+  }
+  return [...uniqueResults.values()];
+}
+
 export default defineEventHandler(async (event) => {
+  const startedAt = performance.now();
+  let allTimings: Map<string, number> | undefined;
+  let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+  const timedOutSources = new Set<string>();
   try {
-    const rawQuery = getQuery(event).query;
+    const { query: rawQuery, type: rawType, locale, projection } = getQuery(event);
+    const includeCached = projection === "search-page-with-cached";
+    const type = searchMediaTypes.find((mediaType) => mediaType === rawType);
+    if (rawType !== undefined && rawType !== "all" && !type) {
+      throw createError({ statusCode: 400, statusMessage: "Invalid search type" });
+    }
+
     const query = typeof rawQuery === "string" ? rawQuery.trim().slice(0, 100) : undefined;
 
     if (!query) {
-      return [];
+      return includeCached ? { results: [], cached: [] } : [];
     }
 
     const providerQuery = query;
     const trimmedQuery = normalizeString(query);
 
     if (!trimmedQuery || providerQuery.length < 2) {
-      return [];
+      return includeCached ? { results: [], cached: [] } : [];
     }
 
-    const tmdbClient = useTmdbClient();
-    const igdbClient = useIgdbClient();
-    const openLibraryClient = useOpenLibraryClient();
-    const podcastClient = usePodcastClient();
-    const adClient = useAdvertisementClient();
-    const toyClient = useToyClient();
-    const supabase = useSupabaseAdmin();
+    const timings = type ? undefined : new Map<string, number>();
+    allTimings = timings;
+    const deadlineController = type ? undefined : new AbortController();
+    const searchSignal = deadlineController?.signal;
+    const deadline = deadlineController
+      ? new Promise<typeof searchDeadlineReached>((resolve) => {
+          deadlineTimer = setTimeout(
+            () => {
+              resolve(searchDeadlineReached);
+              deadlineController.abort();
+            },
+            Math.max(0, ALL_SEARCH_BUDGET_MS - (performance.now() - startedAt)),
+          );
+        })
+      : undefined;
+    const timeSearch = async <T>(
+      source: string,
+      search: () => Promise<T>,
+      bounded = true,
+    ): Promise<T | undefined> => {
+      if (!timings) return search();
+      const sourceStartedAt = performance.now();
+      try {
+        const request = search();
+        const value = bounded && deadline ? await Promise.race([request, deadline]) : await request;
+        if (value === searchDeadlineReached) {
+          timedOutSources.add(source);
+          return undefined;
+        }
+        return value;
+      } finally {
+        timings.set(source, Math.round(performance.now() - sourceStartedAt));
+      }
+    };
+
     let successfulTracks = 0;
-    const tmdbLocale = getTmdbLocale(getQuery(event).locale);
+    const countSuccessfulTrack = (): void => {
+      if (!searchSignal?.aborted) successfulTracks += 1;
+    };
+    const tmdbLocale = getTmdbLocale(locale);
+    const searchStore = getSqliteCache()?.search;
+    const queryHash = searchStore ? createHash("sha256").update(providerQuery).digest("hex") : "";
+    const cacheKey = (track: string): string => {
+      // Older TMDB entries may include a second page.
+      const version = tmdbSearchTracks.includes(track) ? "v2" : "v1";
+      return `${version}:${tmdbLocale}:${track}:${queryHash}`;
+    };
 
-    // 1. TMDB multi-search
-    const tmdbSearchPromise = (async () => {
-      const results: SearchItem[] = [];
+    const readSearchCache = (track: string) => {
       try {
-        const pageResponses = await Promise.all(
-          [1, 2].map((page) => tmdbClient.searchMulti(providerQuery, page, tmdbLocale)),
-        );
-
-        let rank = 0;
-        for (const response of pageResponses) {
-          if (response.results && Array.isArray(response.results)) {
-            for (const item of response.results.filter(isSearchItem)) {
-              const processed = processMedia(item);
-              if (!isSearchItem(processed)) continue;
-              results.push({ ...processed, provider_rank: rank++ });
-            }
-          }
-        }
-        successfulTracks += 1;
-      } catch (e) {
-        console.error("TMDB fetch error:", e);
+        const entry = searchStore?.get(cacheKey(track));
+        if (!entry) return null;
+        const results: unknown = JSON.parse(entry.value);
+        return Array.isArray(results) && results.every(isSearchItem)
+          ? { results, expiresAt: entry.expiresAt }
+          : null;
+      } catch (error) {
+        console.warn("Search SQLite read failed:", error);
+        return null;
       }
-      return results;
-    })();
+    };
 
-    // 2. Voice actor DB search
-    const voiceActorSearchPromise = (async () => {
-      const results: SearchItem[] = [];
-      let trackSucceeded = false;
-      const searchQuery = buildTextSearchQuery(trimmedQuery);
-      if (searchQuery) {
+    const searchProvider = async (
+      track: string,
+      search: () => Promise<SearchItem[]>,
+    ): Promise<SearchItem[]> => {
+      const cached = readSearchCache(track);
+      if (cached) return cached.results;
+      const results = await search();
+      // Some providers return an empty array after a failure. Only store confirmed matches.
+      if (searchStore && results.length > 0 && !searchSignal?.aborted) {
         try {
-          const { data: ftsData, error: ftsError } = await supabase
-            .from("voice_actors")
-            .select("*")
-            .textSearch("voice_actor_name", searchQuery)
-            .limit(20);
-          if (ftsError) throw ftsError;
-
-          if (ftsData && Array.isArray(ftsData)) {
-            results.push(...ftsData);
-          }
-          trackSucceeded = true;
-        } catch (e) {
-          console.error("Voice actor full-text search error:", e);
+          searchStore.put(cacheKey(track), JSON.stringify(results));
+        } catch (error) {
+          console.warn("Search SQLite write failed:", error);
         }
-      }
-
-      // Also try ILIKE for partial matches, even when full-text search fails.
-      try {
-        const { data: ilikeData, error: ilikeError } = await supabase
-          .from("voice_actors")
-          .select("*")
-          .or(`firstname.ilike.%${trimmedQuery}%,lastname.ilike.%${trimmedQuery}%`)
-          .limit(20);
-        if (ilikeError) throw ilikeError;
-
-        if (ilikeData && Array.isArray(ilikeData)) {
-          const seenIds = new Set(results.map((va) => va.id));
-          for (const va of ilikeData) {
-            if (!seenIds.has(va.id)) {
-              results.push(va);
-              seenIds.add(va.id);
-            }
-          }
-        }
-        trackSucceeded = true;
-      } catch (e) {
-        console.error("Voice actor partial search error:", e);
-      }
-
-      if (trackSucceeded) {
-        successfulTracks += 1;
       }
       return results;
-    })();
+    };
+    const tmdbType =
+      type === "voice_actor"
+        ? "person" // A matching TMDB person can supply the voice actor's portrait.
+        : type === "movie" || type === "tv" || type === "person"
+          ? type
+          : undefined;
+
+    // 1. TMDB search
+    const tmdbSearchPromise = timeSearch("tmdb", async () => {
+      if (type && !tmdbType) return [];
+      try {
+        const results = await searchProvider(tmdbType ?? "multi", async () => {
+          const tmdbClient = useTmdbClient();
+          const response = tmdbType
+            ? await tmdbClient.searchByType(tmdbType, providerQuery, 1, tmdbLocale)
+            : await tmdbClient.searchMulti(providerQuery, 1, tmdbLocale, searchSignal);
+          if (!Array.isArray(response.results)) throw new Error("Invalid TMDB search results");
+
+          const items: SearchItem[] = [];
+          for (const item of response.results.filter(isSearchItem)) {
+            const processed = processMedia(tmdbType ? { ...item, media_type: tmdbType } : item);
+            if (isSearchItem(processed) && processed.id != null) {
+              items.push({ ...processed, provider_rank: items.length });
+            }
+          }
+          return items;
+        });
+        if (type !== "voice_actor") countSuccessfulTrack();
+        return results;
+      } catch (error) {
+        if (!searchSignal?.aborted) console.error("TMDB fetch error:", error);
+        return [];
+      }
+    });
+
+    // 2. Voice actor DB search. Keep either lookup that has finished at the deadline.
+    const voiceActorSearchPromise = timeSearch(
+      "voice-actors",
+      async () => {
+        if (type && type !== "voice_actor") return [];
+        let supabase: ReturnType<typeof useSupabaseAdmin>;
+        try {
+          supabase = useSupabaseAdmin();
+        } catch (error) {
+          console.error("Voice actor search unavailable:", error);
+          return [];
+        }
+        const searchQuery = buildTextSearchQuery(trimmedQuery);
+        const fullText = searchQuery
+          ? timeSearch("voice-actors-full-text", async () => {
+              try {
+                const lookup = supabase
+                  .from("voice_actors")
+                  .select("*")
+                  .textSearch("voice_actor_name", searchQuery)
+                  .limit(20);
+                if (searchSignal) lookup.abortSignal(searchSignal);
+                const { data, error } = await lookup;
+                if (error) throw error;
+                return data ?? [];
+              } catch (error) {
+                if (!searchSignal?.aborted)
+                  console.error("Voice actor full-text search error:", error);
+                return undefined;
+              }
+            })
+          : undefined;
+        const partial = timeSearch("voice-actors-partial", async () => {
+          try {
+            const lookup = supabase
+              .from("voice_actors")
+              .select("*")
+              .or(`firstname.ilike.%${trimmedQuery}%,lastname.ilike.%${trimmedQuery}%`)
+              .limit(20);
+            if (searchSignal) lookup.abortSignal(searchSignal);
+            const { data, error } = await lookup;
+            if (error) throw error;
+            return data ?? [];
+          } catch (error) {
+            if (!searchSignal?.aborted) console.error("Voice actor partial search error:", error);
+            return undefined;
+          }
+        });
+
+        const [fullTextResults, partialResults] = await Promise.all([fullText, partial]);
+        if (fullTextResults === undefined && partialResults === undefined) return [];
+        successfulTracks += 1;
+
+        const results: SearchItem[] = [...(fullTextResults ?? [])];
+        const seenIds = new Set(results.map((voiceActor) => voiceActor.id));
+        for (const voiceActor of partialResults ?? []) {
+          if (seenIds.has(voiceActor.id)) continue;
+          results.push(voiceActor);
+          seenIds.add(voiceActor.id);
+        }
+        return results;
+      },
+      false,
+    );
 
     // 3. IGDB game search
-    const igdbSearchPromise = (async () => {
-      const results: SearchItem[] = [];
+    const igdbSearchPromise = timeSearch("igdb", async () => {
+      if (type && type !== "video_game") return [];
       try {
-        const igdbGames = await igdbClient.searchGames(providerQuery);
-        for (const game of igdbGames) {
-          results.push({
-            ...game,
-            media_type: "video_game",
-            cover: game.cover ? { image_id: game.cover.image_id } : undefined,
-            popularity: Math.sqrt((game.rating_count ?? 0) + 1) * 10,
-            vote_average: (game.rating ?? 0) / 10,
-            vote_count: game.rating_count ?? 0,
-          });
-        }
-        successfulTracks += 1;
+        const results = await searchProvider("video_game", async () => {
+          const games = await useIgdbClient().searchGames(providerQuery, searchSignal);
+          return deduplicateProviderResults(
+            games.map((game) => ({
+              ...game,
+              media_type: "video_game",
+              cover: game.cover ? { image_id: game.cover.image_id } : undefined,
+              popularity: Math.sqrt((game.rating_count ?? 0) + 1) * 10,
+              vote_average: (game.rating ?? 0) / 10,
+              vote_count: game.rating_count ?? 0,
+            })),
+          );
+        });
+        countSuccessfulTrack();
+        return results;
       } catch (e) {
-        console.error("IGDB search error:", e);
+        if (!searchSignal?.aborted) console.error("IGDB search error:", e);
+        return [];
       }
-      return results;
-    })();
+    });
 
     // 4. OpenLibrary audiobook search
-    const openLibrarySearchPromise = (async () => {
+    const openLibrarySearchPromise = timeSearch("open-library", async () => {
+      if (type && type !== "audiobook") return [];
       try {
-        const books = await openLibraryClient.searchBooks(providerQuery);
-        successfulTracks += 1;
-        return books.map((book) => ({
-          ...book,
-          poster_path: book.cover_url,
-          media_type: "audiobook" as const,
-        }));
+        const results = await searchProvider("audiobook", async () => {
+          const books = await useOpenLibraryClient().searchBooks(providerQuery, searchSignal);
+          return deduplicateProviderResults(
+            books.map((book) => ({
+              ...book,
+              poster_path: book.cover_url,
+              media_type: "audiobook",
+            })),
+          );
+        });
+        countSuccessfulTrack();
+        return results;
       } catch (e) {
-        console.error("OpenLibrary search error:", e);
+        if (!searchSignal?.aborted) console.error("OpenLibrary search error:", e);
         return [];
       }
-    })();
+    });
 
     // 5. iTunes Podcast search
-    const podcastSearchPromise = (async () => {
+    const podcastSearchPromise = timeSearch("itunes", async () => {
+      if (type && type !== "podcast") return [];
       try {
-        const podcasts = await podcastClient.searchPodcasts(providerQuery);
-        successfulTracks += 1;
-        return podcasts.map((p) => ({
-          ...p,
-          poster_path: p.cover_url,
-          media_type: "podcast" as const,
-        }));
+        const results = await searchProvider("podcast", async () => {
+          const podcasts = await usePodcastClient().searchPodcasts(
+            providerQuery,
+            undefined,
+            searchSignal,
+          );
+          return deduplicateProviderResults(
+            podcasts.map((p) => ({
+              ...p,
+              poster_path: p.cover_url,
+              media_type: "podcast",
+            })),
+          );
+        });
+        countSuccessfulTrack();
+        return results;
       } catch (e) {
-        console.error("Podcast search error:", e);
+        if (!searchSignal?.aborted) console.error("Podcast search error:", e);
         return [];
       }
-    })();
+    });
 
     // 6. Advertisement search
-    const adSearchPromise = (async () => {
+    const adSearchPromise = timeSearch("advertisements", async () => {
+      if (type && type !== "advertisement") return [];
       try {
-        const ads = await adClient.searchAdvertisements(providerQuery);
-        successfulTracks += 1;
+        const ads = await useAdvertisementClient().searchAdvertisements(
+          providerQuery,
+          undefined,
+          searchSignal,
+        );
+        countSuccessfulTrack();
         return ads.map((ad) => ({
           ...ad,
           media_type: "advertisement" as const,
         }));
       } catch (e) {
-        console.error("Advertisement search error:", e);
+        if (!searchSignal?.aborted) console.error("Advertisement search error:", e);
         return [];
       }
-    })();
+    });
 
     // 7. Toy search
-    const toySearchPromise = (async () => {
+    const toySearchPromise = timeSearch("toys", async () => {
+      if (type && type !== "toy") return [];
       try {
-        const toys = await toyClient.searchToys(providerQuery);
-        successfulTracks += 1;
+        const toys = await useToyClient().searchToys(providerQuery, undefined, searchSignal);
+        countSuccessfulTrack();
         return toys.map((toy) => ({
           ...toy,
           media_type: "toy" as const,
         }));
       } catch (e) {
-        console.error("Toy search error:", e);
+        if (!searchSignal?.aborted) console.error("Toy search error:", e);
         return [];
       }
-    })();
+    });
 
     // 8. DubbingBase characters (a name or a label in the visitor's locale), read only from our database
-    const characterSearchPromise = (async () => {
+    const characterSearchPromise = timeSearch("characters", async () => {
+      if (type && type !== "character") return [];
       try {
         const hits = await findCharacters(
-          supabase,
+          useSupabaseAdmin(),
           providerQuery,
-          parseLocaleQuery(getQuery(event).locale),
+          parseLocaleQuery(locale),
           20,
+          searchSignal,
         );
-        successfulTracks += 1;
+        countSuccessfulTrack();
         return orderCharacterHits(hits, providerQuery);
       } catch (e) {
-        console.error("Character search error:", e);
+        if (!searchSignal?.aborted) console.error("Character search error:", e);
         return [];
-      }
-    })();
-
-    const enrichedTmdbSearchPromise = tmdbSearchPromise.then(async (tmdbResults) => {
-      const tmdbIds = [
-        ...new Set(
-          tmdbResults
-            .filter(
-              (item) =>
-                (item.media_type === "movie" || item.media_type === "tv") &&
-                typeof item.id === "number",
-            )
-            .map((item) => Number(item.id)),
-        ),
-      ];
-      if (tmdbIds.length === 0) return tmdbResults;
-
-      try {
-        const studioNamesByMedia = new Map<string, Set<string>>();
-        const pageSize = 500;
-        for (let from = 0; ; from += pageSize) {
-          const { data: projects, error } = await supabase
-            .from("dubbing_projects")
-            .select("id, studios(name), media:media_id!inner(id,kind,content_id)")
-            .in("media.kind", ["movie", "tv"])
-            .in("media.content_id", tmdbIds)
-            .order("id", { ascending: true })
-            .range(from, from + pageSize - 1);
-          if (error) throw error;
-
-          for (const project of projects ?? []) {
-            const studioName = project.studios?.name;
-            if (!studioName) continue;
-            const ref = mediaRefFromEmbed(project.media);
-            if (!ref) continue;
-            const key = `${ref.contentType}:${ref.contentId}`;
-            const names = studioNamesByMedia.get(key) ?? new Set<string>();
-            names.add(studioName);
-            studioNamesByMedia.set(key, names);
-          }
-
-          if (!projects || projects.length < pageSize) break;
-        }
-        return tmdbResults.map((item) => {
-          if (item.media_type !== "movie" && item.media_type !== "tv") return item;
-          const names = studioNamesByMedia.get(`${item.media_type}:${item.id}`);
-          return names
-            ? {
-                ...item,
-                studio_names: [...names].sort((a, b) => a.localeCompare(b)),
-              }
-            : item;
-        });
-      } catch (error) {
-        console.error("DubbingBase studio enrichment failed:", error);
-        return tmdbResults;
       }
     });
 
     // Execute all tracks concurrently
     const [
-      tmdbResults,
-      dbVoiceActorResults,
-      igdbResults,
-      openLibraryResults,
-      podcastResults,
-      adResults,
-      toyResults,
-      characterResults,
+      tmdbResults = [],
+      dbVoiceActorResults = [],
+      igdbResults = [],
+      openLibraryResults = [],
+      podcastResults = [],
+      adResults = [],
+      toyResults = [],
+      characterResults = [],
     ] = await Promise.all([
-      enrichedTmdbSearchPromise,
+      tmdbSearchPromise,
       voiceActorSearchPromise,
       igdbSearchPromise,
       openLibrarySearchPromise,
@@ -358,44 +475,15 @@ export default defineEventHandler(async (event) => {
       characterSearchPromise,
     ]);
 
-    if (successfulTracks === 0) {
+    const timedOut = timedOutSources.size > 0;
+    if (successfulTracks === 0 && !(includeCached && timedOut)) {
       throw createError({
         statusCode: 503,
         statusMessage: "Search providers unavailable",
       });
     }
 
-    let resp: SearchItem[] = [...tmdbResults];
-
-    // Deduplicate IGDB games
-    const igdbKeySet = new Set<string>();
-    igdbResults.forEach((game, index) => {
-      const key = `video_game:${game.id}`;
-      if (!igdbKeySet.has(key)) {
-        igdbKeySet.add(key);
-        resp.push({ ...game, provider_rank: index });
-      }
-    });
-
-    // Deduplicate OpenLibrary audiobooks
-    const bookKeySet = new Set<string>();
-    openLibraryResults.forEach((book, index) => {
-      const key = `audiobook:${book.id}`;
-      if (!bookKeySet.has(key)) {
-        bookKeySet.add(key);
-        resp.push({ ...book, provider_rank: index });
-      }
-    });
-
-    // Deduplicate Podcasts
-    const podcastKeySet = new Set<string>();
-    podcastResults.forEach((pod, index) => {
-      const key = `podcast:${pod.id}`;
-      if (!podcastKeySet.has(key)) {
-        podcastKeySet.add(key);
-        resp.push({ ...pod, provider_rank: index });
-      }
-    });
+    let resp = [...tmdbResults, ...igdbResults, ...openLibraryResults, ...podcastResults];
 
     // Deduplicate Advertisements
     adResults.forEach((ad, index) => resp.push({ ...ad, provider_rank: index }));
@@ -464,41 +552,50 @@ export default defineEventHandler(async (event) => {
       resp = Array.from(respMap.values());
     }
 
-    const uniqueResults = new Map<string, SearchItem>();
-    for (const item of resp) {
-      if (item.id == null) continue;
-      const key = `${item.media_type ?? "unknown"}:${item.id}`;
-      const previous = uniqueResults.get(key);
-      const studioNames = new Set([
-        ...(previous?.studio_names ?? []),
-        ...(item.studio_names ?? []),
-      ]);
-      const ranks = [previous?.provider_rank, item.provider_rank].filter(
-        (rank): rank is number => typeof rank === "number",
-      );
-      uniqueResults.set(key, {
-        ...previous,
-        ...item,
-        ...(ranks.length > 0 ? { provider_rank: Math.min(...ranks) } : {}),
-        ...(studioNames.size > 0
-          ? {
-              studio_names: [...studioNames].sort((a, b) => a.localeCompare(b)),
-            }
-          : {}),
-      });
-    }
-    resp = [...uniqueResults.values()];
-
     // Merge the providers' own orders with weighted Reciprocal Rank Fusion.
-    const results = rankSearchResults(resp);
-    return getQuery(event).projection === "search-page"
-      ? results.map(projectSearchResult)
-      : results;
+    const scopedResults = type ? resp.filter((item) => item.media_type === type) : resp;
+    const results = rankSearchResults(mergeSearchResults(scopedResults));
+    if (includeCached) {
+      const cached = preloadTypes.flatMap((cachedType) => {
+        const entry = readSearchCache(cachedType);
+        const maxAgeMs = entry ? entry.expiresAt - Date.now() : 0;
+        if (!entry || maxAgeMs <= 0) return [];
+        return [
+          {
+            type: cachedType,
+            maxAgeMs,
+            results: rankSearchResults(mergeSearchResults(entry.results)).map(projectSearchResult),
+          },
+        ];
+      });
+      return {
+        results: results.map(projectSearchResult),
+        cached,
+        ...(timedOut ? { timedOut: true } : {}),
+      };
+    }
+    return projection === "search-page" ? results.map(projectSearchResult) : results;
   } catch (error) {
     console.error("Error in search function:", error);
     if (typeof error === "object" && error !== null && "statusCode" in error) {
       throw error;
     }
     throw createError({ statusCode: 500, message: "Internal server error" });
+  } finally {
+    if (deadlineTimer) clearTimeout(deadlineTimer);
+    if (allTimings) {
+      allTimings.set("total", Math.round(performance.now() - startedAt));
+      setResponseHeader(
+        event,
+        "Server-Timing",
+        [...allTimings].map(([source, duration]) => `${source};dur=${duration}`).join(", "),
+      );
+      if (!import.meta.dev && Math.random() < 0.05) {
+        console.info(
+          "search_all_timing",
+          JSON.stringify({ ...Object.fromEntries(allTimings), timedOut: [...timedOutSources] }),
+        );
+      }
+    }
   }
 });

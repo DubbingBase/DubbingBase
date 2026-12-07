@@ -6,6 +6,36 @@ import { OpenLibraryClient } from "./openlibrary";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("OpenLibrary persistence policy", () => {
+  it("requests only the search fields used by the mapper and accepts a shared deadline", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn(
+      async (_input: string, _init: RequestInit) =>
+        new Response(
+          JSON.stringify({ docs: [{ key: "/works/OL42W", title: "Book", cover_i: 7 }] }),
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new OpenLibraryClient(new SimpleCache(() => null));
+
+    await expect(client.searchBooks("A & B", controller.signal)).resolves.toMatchObject([
+      { id: 42, title: "Book", cover_id: 7 },
+    ]);
+
+    const [url, options] = fetchMock.mock.calls[0] ?? [];
+    expect(new URL(url ?? "").searchParams.get("q")).toBe("A & B");
+    expect(new URL(url ?? "").searchParams.get("fields")?.split(",")).toEqual([
+      "key",
+      "title",
+      "author_name",
+      "first_publish_year",
+      "cover_i",
+      "isbn",
+      "edition_count",
+      "ratings_average",
+      "ratings_count",
+    ]);
+    expect(options?.signal).toBe(controller.signal);
+  });
   it("does not read or write KV for search results", async () => {
     let reads = 0;
     let writes = 0;

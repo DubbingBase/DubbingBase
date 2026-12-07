@@ -46,10 +46,16 @@ Key design: cache at the unit that costs one write. The voice-actor page keeps o
 
 ## Persistent provider values
 
-- Cloudflare KV is the only persistent server-side value cache. Do not add Redis, in-memory value caches, other Nitro caches, or purge-after-write logic.
+- The production Node deployment uses the local SQLite store. The Worker preset uses Cloudflare KV for stable provider values. Do not add Redis, server-side in-memory value caches, other Nitro caches, or purge-after-write logic.
 - Every raw `getOrFetch` call must use its discriminated policy: `persistent` requires an explicit `ttl`; `read-only` and `none` reject TTLs. There is no implicit TTL.
 - `persistent` reads and writes KV, `read-only` reads without writing, and `none` bypasses KV. In-flight request coalescing does not make a response value cache.
 - Stable metadata and mappings use the explicit `STABLE` lifetime. Provider auth tokens declare their lifetime at the call site.
-- Do not persist searches, trending data, volatile Wikipedia content, or queue state.
+- Do not persist trending data, volatile Wikipedia content, or queue state.
+
+### Search results on Node
+
+- Provider matches from TMDB, IGDB, Open Library and iTunes can use the dedicated SQLite search table. Store only nonempty successful matches for 24 hours, with a 2,000-entry cap and a 128 KiB per-entry limit. Keys include the hashed query, locale, and search category. Keep TMDB's All and dedicated category searches distinct.
+- Do not store mixed search responses or DubbingBase records. Search HTTP responses stay `no-store`. Keep search results out of Cloudflare KV and the HTTP cache.
+- The search page may reuse fresh cached movie, show, game, audiobook and podcast results for the current term and locale. Include only existing matches while serving the requested category. A switch on a miss runs the usual scoped request. The All view ranks completed matches at the shared 750 ms deadline or when all sources finish, whichever comes first. Never cache unfinished results.
 
 Keep provider-only caching separate from Supabase or authenticated data paths, and preserve the default response when adding a page-specific projection.

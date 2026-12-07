@@ -6,21 +6,27 @@
       <h2 class="text-xl md:text-2xl font-bold mb-4 md:mb-6 theme-text tracking-wide">
         {{ $t("game.trendingGames", "Jeux du moment") }}
       </h2>
-      <div v-if="isLoadingGames" class="home-card-rail flex gap-4 overflow-x-auto pb-4">
+      <div v-if="isLoadingGames" class="home-card-rail flex gap-3 overflow-x-auto pb-4 sm:gap-4">
         <div
           v-for="i in 4"
           :key="i"
-          class="w-48 h-72 theme-surface-muted animate-pulse rounded-xl flex-shrink-0"
+          class="h-54 w-36 theme-surface-muted animate-pulse rounded-xl flex-shrink-0 sm:h-72 sm:w-48"
         ></div>
       </div>
       <HomeScrollRail v-else id="home-games" :label="$t('game.trendingGames')">
-        <div v-for="game in trendingGames" :key="game.id" class="w-48 flex-shrink-0 snap-start">
+        <div
+          v-for="game in trendingGames"
+          :key="game.id"
+          class="w-36 flex-shrink-0 snap-start sm:w-48"
+        >
           <NuxtLink
             external
             :to="localePath('/game/' + game.id)"
             class="group transition-transform hover:-translate-y-1 block"
           >
-            <div class="relative w-full h-72 rounded-xl overflow-hidden mb-3 theme-surface-muted">
+            <div
+              class="relative h-54 w-full rounded-xl overflow-hidden mb-3 theme-surface-muted sm:h-72"
+            >
               <NuxtImg
                 v-if="game.cover?.image_id || game.cover?.url"
                 :src="
@@ -197,7 +203,13 @@ const {
 <style scoped>
 .home-card-rail {
   content-visibility: auto;
-  contain-intrinsic-size: auto 22rem;
+  contain-intrinsic-size: auto 17rem;
+}
+
+@media (min-width: 640px) {
+  .home-card-rail {
+    contain-intrinsic-size: auto 22rem;
+  }
 }
 
 .home-actor-rail {

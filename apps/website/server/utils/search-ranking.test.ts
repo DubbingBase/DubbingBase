@@ -264,7 +264,6 @@ describe("search locale and projection", () => {
       first_release_date: 1_700_000_000,
       original_title: undefined,
       original_name: undefined,
-      studio_names: undefined,
       cover: { image_id: "co7" },
       author_name: undefined,
       brand: undefined,

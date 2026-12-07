@@ -24,7 +24,7 @@ describe("SearchResultItem", () => {
     expect(wrapper.find("img").attributes("src")).toContain("witcher3.jpg");
   });
 
-  it("shows the release year for games and includes category context in its label", () => {
+  it("renders the release year and category context for games", () => {
     const wrapper = mount(SearchResultItem, {
       props: {
         result: {
@@ -40,7 +40,7 @@ describe("SearchResultItem", () => {
     });
 
     expect(wrapper.text()).toContain("2015");
-    expect(wrapper.text()).not.toContain("Video Game");
+    expect(wrapper.text()).toContain("Video Game");
     expect(wrapper.find('[title="Video Game"] svg').classes()).toContain(
       "text-[var(--app-color-search-video-game)]",
     );

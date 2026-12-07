@@ -1597,7 +1597,7 @@ async function executeMediaSearch(requestId: number) {
   mediaSearchLoading.value = true;
   try {
     const results = await $fetch<MediaSearchItem[]>("/api/search", {
-      query: { query: q },
+      query: { query: q, type: selectedMediaType.value },
     });
     if (requestId !== mediaSearchRequestId) return;
     mediaSearchResults.value = results

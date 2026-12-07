@@ -20,14 +20,16 @@ function scrollPage(direction: number) {
     :class="
       variant === 'actor'
         ? '[contain-intrinsic-size:auto_12rem]'
-        : '[contain-intrinsic-size:auto_22rem]'
+        : '[contain-intrinsic-size:auto_17rem] sm:[contain-intrinsic-size:auto_22rem]'
     "
   >
     <div
       :id="id"
       ref="rail"
       class="flex snap-x snap-mandatory overflow-x-auto pb-4 motion-safe:scroll-smooth"
-      :class="variant === 'actor' ? 'gap-6 pt-4 px-2 [scroll-padding-inline:0.5rem]' : 'gap-4'"
+      :class="
+        variant === 'actor' ? 'gap-6 pt-4 px-2 [scroll-padding-inline:0.5rem]' : 'gap-3 sm:gap-4'
+      "
     >
       <slot />
     </div>
