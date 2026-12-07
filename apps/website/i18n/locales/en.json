@@ -477,6 +477,7 @@
     "clear": "Clear search",
     "noResults": "No results found",
     "noResultsHint": "Try a different title, name, or category.",
+    "incompleteResults": "Some sources took too long. Choose a category to search it directly.",
     "emptyState": "Start typing to search…",
     "emptyStateHint": "Search movies, series, voice actors, and more.",
     "all": "All",

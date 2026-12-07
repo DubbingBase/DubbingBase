@@ -2,17 +2,23 @@ import type { Advertisement } from "@app/shared-logic";
 import { useSupabaseAdmin } from "../db/client";
 
 export class AdvertisementClient {
-  async searchAdvertisements(query: string, limit = 15): Promise<Advertisement[]> {
+  async searchAdvertisements(
+    query: string,
+    limit = 15,
+    signal?: AbortSignal,
+  ): Promise<Advertisement[]> {
     if (!query || query.trim().length < 2) return [];
 
     try {
       const supabase = useSupabaseAdmin();
       // Search in dubbing projects or custom ads stored in the database
-      const { data, error } = await supabase
+      const search = supabase
         .from("dubbing_projects")
         .select("media_id, created_at, studios(name), media:media_id!inner(kind)")
         .eq("media.kind", "advertisement")
         .limit(limit);
+      if (signal) search.abortSignal(signal);
+      const { data, error } = await search;
       if (error) throw error;
 
       if (!data) return [];
@@ -24,7 +30,7 @@ export class AdvertisementClient {
         media_type: "advertisement",
       }));
     } catch (err) {
-      console.error("Advertisement search failed:", err);
+      if (!signal?.aborted) console.error("Advertisement search failed:", err);
       throw err;
     }
   }

@@ -11,9 +11,9 @@ import {
   Tv as TvIcon,
   User as UserIcon,
 } from "lucide-vue-next";
-import type { SearchResult } from "@app/shared-logic";
+import { searchMediaTypes, type SearchMediaType } from "@app/shared-logic";
 
-export type SearchMediaType = SearchResult["media_type"];
+export type { SearchMediaType } from "@app/shared-logic";
 
 export const searchTypeIcons: Record<SearchMediaType, Component> = {
   movie: FilmIcon,
@@ -42,18 +42,7 @@ export const searchTypeColors: Record<SearchMediaType, string> = {
 };
 
 /** Display order shared by the search filter chips and the home search dropdown. */
-export const searchTypeOptions: SearchMediaType[] = [
-  "movie",
-  "tv",
-  "person",
-  "voice_actor",
-  "character",
-  "video_game",
-  "audiobook",
-  "podcast",
-  "advertisement",
-  "toy",
-];
+export const searchTypeOptions = searchMediaTypes;
 
 export const searchTypeLabelKeys: Record<SearchMediaType, string> = {
   movie: "search.movie",

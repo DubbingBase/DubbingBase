@@ -476,6 +476,7 @@
     "clear": "Effacer la recherche",
     "noResults": "Aucun résultat trouvé",
     "noResultsHint": "Essayez un autre titre, nom ou catégorie.",
+    "incompleteResults": "Certaines sources ont mis trop de temps à répondre. Choisissez une catégorie pour y chercher directement.",
     "emptyState": "Commencez à taper pour rechercher…",
     "emptyStateHint": "Recherchez des films, séries, comédiens et plus.",
     "all": "Tous",

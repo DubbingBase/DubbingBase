@@ -54,6 +54,7 @@ export class TMDBClient {
     endpoint: string,
     params?: Record<string, string>,
     language?: string,
+    signal?: AbortSignal,
   ): Promise<TmdbResponse> {
     const url = new URL(`${this.baseUrl}/${endpoint}`);
     const preferredLang = ((language || "fr-FR").split(",")[0] || "fr-FR").trim();
@@ -80,16 +81,25 @@ export class TMDBClient {
       // complete results.
       let response: Response | null = null;
       let attempts = 0;
-      for (let attempt = 0; attempt < 2; attempt++) {
+      const maxAttempts = signal ? 1 : 2;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
-          attempts = attempt + 1;
-          response = await fetch(url.toString(), { ...init, signal: AbortSignal.timeout(5000) });
+          attempts = attempt;
+          response = await fetch(url.toString(), {
+            ...init,
+            signal: signal ?? AbortSignal.timeout(5000),
+          });
         } catch (e: unknown) {
-          if (attempt === 1) throw e;
+          if (attempt === maxAttempts) throw e;
           await new Promise((resolve) => setTimeout(resolve, retryDelayMs(null)));
           continue;
         }
-        if (response.ok || !isRetryableMediaRequestStatus(response.status) || attempt === 1) break;
+        if (
+          response.ok ||
+          !isRetryableMediaRequestStatus(response.status) ||
+          attempt === maxAttempts
+        )
+          break;
         await new Promise((resolve) => setTimeout(resolve, retryDelayMs(response)));
       }
       if (!response) throw new Error(`TMDB API error: no response for ${endpoint}`);
@@ -123,6 +133,7 @@ export class TMDBClient {
       }
       return data;
     } catch (e: unknown) {
+      if (signal?.aborted) throw e;
       if (tmdbEdgeCacheTtl(endpoint) > 0 && isOutage(e)) {
         const stale = await recallStale(url.toString());
         const staleData: unknown = stale ? await stale.json().catch(() => null) : null;
@@ -222,8 +233,17 @@ export class TMDBClient {
     return this.get(`trending/${mediaType}/${timeWindow}`, undefined, language);
   }
 
-  async searchMulti(query: string, page = 1, language = "fr-FR") {
-    return this.get("search/multi", { query, page: String(page) }, language);
+  async searchMulti(query: string, page = 1, language = "fr-FR", signal?: AbortSignal) {
+    return this.get("search/multi", { query, page: String(page) }, language, signal);
+  }
+
+  async searchByType(
+    type: "movie" | "tv" | "person",
+    query: string,
+    page: number,
+    language: string,
+  ) {
+    return this.get(`search/${type}`, { query, page: String(page) }, language);
   }
 
   async getCollection(collectionId: number) {

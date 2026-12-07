@@ -1,7 +1,7 @@
 <template>
   <a
     :href="href"
-    class="group flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left no-underline transition theme-surface theme-border-subtle theme-focus theme-hover-surface-muted theme-hover-border-strong sm:gap-4 sm:p-4"
+    class="group flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-2.5 text-left no-underline transition theme-surface theme-border-subtle theme-focus theme-hover-surface-muted theme-hover-border-strong sm:gap-4 sm:p-4"
     :class="selected ? 'theme-selected theme-border-strong' : ''"
     :aria-label="accessibleLabel"
     :aria-disabled="disabled || undefined"
@@ -30,7 +30,7 @@
     <div class="min-w-0 flex-1">
       <div class="flex items-center gap-2">
         <span
-          class="min-w-0 flex-1 truncate text-sm font-semibold tracking-[0.01em] theme-text transition group-hover:text-[var(--app-color-primary)] sm:text-base"
+          class="min-w-0 flex-1 line-clamp-2 text-sm font-semibold tracking-[0.01em] theme-text transition group-hover:text-[var(--app-color-primary)] sm:line-clamp-1 sm:truncate sm:text-base"
         >
           {{ displayName }}
         </span>
@@ -43,14 +43,20 @@
         </span>
       </div>
 
-      <div class="mt-1.5 flex min-w-0 items-center gap-2 truncate text-xs theme-text-muted">
-        <span v-if="releaseYear">
+      <div class="mt-1 flex min-w-0 items-center gap-2 truncate text-xs theme-text-muted sm:mt-1.5">
+        <span class="shrink-0 sm:hidden">{{ mediaTypeLabel }}</span>
+        <span v-if="releaseYear || relatedCompany" class="sm:hidden">&bull;</span>
+        <span v-if="releaseYear" class="shrink-0">
           {{ releaseYear }}
         </span>
-        <span v-if="releaseYear && (relatedCompany || result.overview)">&bull;</span>
+        <span
+          v-if="releaseYear && (relatedCompany || result.overview)"
+          :class="{ 'hidden sm:inline': !relatedCompany }"
+          >&bull;</span
+        >
         <span v-if="relatedCompany" class="truncate">{{ relatedCompany }}</span>
-        <span v-if="relatedCompany && result.overview">&bull;</span>
-        <span v-if="result.overview" class="truncate">
+        <span v-if="relatedCompany && result.overview" class="hidden sm:inline">&bull;</span>
+        <span v-if="result.overview" class="hidden truncate sm:inline">
           {{ result.overview }}
         </span>
       </div>
@@ -165,9 +171,7 @@ const releaseYear = computed(() => {
     ? new Date(props.result.first_release_date * 1000).getFullYear().toString()
     : undefined;
 });
-const relatedCompany = computed(
-  () => props.result.studio_names?.join(", ") || props.result.manufacturer || props.result.brand,
-);
+const relatedCompany = computed(() => props.result.manufacturer || props.result.brand);
 const accessibleLabel = computed(() =>
   [displayName.value, props.mediaTypeLabel, releaseYear.value, relatedCompany.value]
     .filter(Boolean)

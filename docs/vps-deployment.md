@@ -1,8 +1,7 @@
-# VPS deployment (side by side with the Cloudflare Worker)
+# VPS deployment
 
-The VPS runs the same website with the Nitro `node-server` preset on a separate, noindexed
-hostname, next to the Worker, against the same Supabase project. The VPS owns the scheduled
-tasks (the Worker has no cron triggers); the Worker keeps production web traffic until cutover.
+The VPS serves the production website with the Nitro `node-server` preset and runs the scheduled
+tasks. Cloudflare Tunnel routes `dubbingbase.com` to the Node process.
 
 ## How it fits together
 
@@ -16,8 +15,31 @@ tasks (the Worker has no cron triggers); the Worker keeps production web traffic
   `http://127.0.0.1:3000/api/health` answers `ok` on the server (it retries for 60 seconds, so keep
   `PORT=3000`); otherwise it reports the failure and the job fails. A notification problem never
   fails the deploy.
-- A Cloudflare Tunnel (`cloudflared`) sends the test hostname to Node on `127.0.0.1:3000`.
+- A Cloudflare Tunnel (`cloudflared`) sends the production hostname to Node on `127.0.0.1:3000`.
   TLS ends at Cloudflare, so the server needs no public web port and no reverse proxy.
+
+## Search cache
+
+`CACHE_SQLITE_PATH` points to the local SQLite file shared by requests on the VPS. Successful,
+nonempty TMDB, IGDB, Open Library and iTunes search results are stored for 24 hours, keyed by
+a hash of the trimmed query, locale and search category. The search table holds up to 2,000 entries
+of up to 128 KiB each. A cache miss or unavailable SQLite store falls back to the provider.
+
+The search page receives fresh cached movie, show, game, audiobook and podcast matches for the
+same query and locale. These categories can open immediately. Switching to an uncached category
+sends its normal scoped request. Voice actors, characters, advertisements and toys read their
+editable records from Supabase. Search API responses use `Cache-Control: no-store`.
+
+All searches expose per-source and total durations in the `Server-Timing` response header. The
+Node service also logs a 5% sample as `search_all_timing`, with durations in milliseconds and no
+search text. Sources run concurrently, so compare durations rather than adding them. TMDB page
+timings appear when it is called. If one TMDB page fails, search uses matches from the other page
+and leaves the partial result out of SQLite.
+
+All has a shared 750 ms search budget. It returns one ranked list with the matches that finished
+within that budget and tells users when to try a specific category. Its browser input debounce is
+125 ms. Scoped searches keep their provider timeouts. Open Library requests only the fields used
+by the audiobook mapper. The sampled log includes the source names that hit the deadline.
 
 ## Preview images (Open Graph)
 
@@ -121,12 +143,12 @@ runners must be able to reach its SSH port.
    ```
 
 5. Install `cloudflared` as a service and create a tunnel. For a token-managed tunnel, add the
-   route in Zero Trust (Networks, Tunnels, the tunnel, Public Hostname): the test hostname to
-   `http://localhost:3000`, which also creates the DNS record. Keep the web ports closed.
-6. In Cloudflare, add a Transform Rule that sets `X-Robots-Tag: noindex` on the test hostname.
-   Remove it at cutover. An optional Cache Rule ("eligible for cache, respect origin headers")
-   lets Cloudflare cache the public pages like the Worker does.
-7. Point an uptime check at `https://<test hostname>/api/health`.
+   public hostname in Zero Trust (Networks, Tunnels, the tunnel, Public Hostname) and route it
+   to `http://localhost:3000`. Keep the web ports closed.
+6. For a separate staging hostname, add a Transform Rule that sets `X-Robots-Tag: noindex`.
+   An optional Cache Rule ("eligible for cache, respect origin headers") lets Cloudflare cache
+   eligible public pages.
+7. Point an uptime check at `https://dubbingbase.com/api/health`.
 
 ## Scheduled tasks
 
@@ -146,19 +168,6 @@ project (staging, a second instance) must set `DISABLE_SCHEDULED_TASKS=true`.
 
 To pause the crons, set `DISABLE_SCHEDULED_TASKS=true` in `/etc/dubbingbase.env` and run
 `sudo systemctl restart dubbingbase`. Remove the line and restart to resume.
-
-### Cutover order
-
-The first deploy of this change removes the Worker's cron triggers. Do the switch in this order so
-the queue is never without a dispatcher for long:
-
-1. Merge the change. The Worker deploy stops its crons; the VPS deploy ships the same build.
-2. Right after the merge, remove `DISABLE_SCHEDULED_TASKS=true` from `/etc/dubbingbase.env` and
-   restart the service. Avoid doing this at 06:00 UTC.
-3. Confirm `[Dispatcher]` lines and the next daily trending enqueue in the log.
-
-If the VPS env is changed first, both deployments run the dispatcher until the Worker deploy
-finishes. That is safe for the queue (messages are popped with a visibility timeout), only wasteful.
 
 ## Checks after the first deploy
 

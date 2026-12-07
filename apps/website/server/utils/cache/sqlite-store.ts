@@ -12,6 +12,9 @@ export interface HttpCacheStore {
 }
 
 const MAX_BLOB_ROWS = 2000;
+const MAX_SEARCH_ROWS = 2000;
+const MAX_SEARCH_BYTES = 128 * 1024;
+const SEARCH_TTL_MS = 24 * 60 * 60 * 1000;
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
 /**
@@ -27,6 +30,8 @@ export class SqliteCache {
       CREATE TABLE IF NOT EXISTS kv_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS http_cache (key TEXT PRIMARY KEY, content_type TEXT NOT NULL, body TEXT NOT NULL, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS blob_cache (key TEXT PRIMARY KEY, value BLOB NOT NULL, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS search_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS search_cache_expiry ON search_cache (expires_at, key);
     `);
   }
 
@@ -103,11 +108,34 @@ export class SqliteCache {
     },
   };
 
+  readonly search = {
+    get: (key: string): { value: string; expiresAt: number } | null => {
+      const row = this.db
+        .prepare("SELECT value, expires_at FROM search_cache WHERE key = ? AND expires_at > ?")
+        .get(key, Date.now());
+      const value = asString(readProperty(row, "value"));
+      const expiresAt = readProperty(row, "expires_at");
+      return value !== undefined && typeof expiresAt === "number" ? { value, expiresAt } : null;
+    },
+    put: (key: string, value: string): void => {
+      if (Buffer.byteLength(value, "utf8") > MAX_SEARCH_BYTES) return;
+      this.db
+        .prepare("INSERT OR REPLACE INTO search_cache (key, value, expires_at) VALUES (?, ?, ?)")
+        .run(key, value, Date.now() + SEARCH_TTL_MS);
+      this.db
+        .prepare(
+          "DELETE FROM search_cache WHERE key IN (SELECT key FROM search_cache ORDER BY expires_at DESC, key DESC LIMIT -1 OFFSET ?)",
+        )
+        .run(MAX_SEARCH_ROWS);
+    },
+  };
+
   sweep(): void {
     const now = Date.now();
     this.db.prepare("DELETE FROM kv_cache WHERE expires_at <= ?").run(now);
     this.db.prepare("DELETE FROM http_cache WHERE expires_at <= ?").run(now);
     this.db.prepare("DELETE FROM blob_cache WHERE expires_at <= ?").run(now);
+    this.db.prepare("DELETE FROM search_cache WHERE expires_at <= ?").run(now);
   }
 }
 

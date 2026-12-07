@@ -1,17 +1,17 @@
 <template>
   <div class="min-h-screen theme-bg theme-text">
-    <div class="mx-auto max-w-5xl px-4 py-6 sm:py-8 md:px-6 md:py-12">
-      <header class="mb-4 md:mb-8">
-        <h1 class="text-3xl font-bold tracking-tight md:text-4xl">
+    <div class="mx-auto max-w-5xl px-4 py-4 sm:py-8 md:px-6 md:py-12">
+      <header class="mb-2 sm:mb-4 md:mb-8">
+        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl">
           {{ t("search.title") }}
         </h1>
-        <p class="mt-2 theme-text-secondary">
+        <p class="mt-2 hidden theme-text-secondary sm:block">
           {{ t("search.description") }}
         </p>
       </header>
 
       <div
-        class="sticky top-[68px] z-10 -mx-4 mb-4 space-y-3 border-b px-4 pb-3 backdrop-blur-xl theme-bg theme-border-subtle md:-mx-6 md:mb-6 md:space-y-4 md:px-6 md:pb-4"
+        class="sticky top-[68px] z-10 -mx-4 mb-3 space-y-2 border-b px-4 pt-1 pb-2 backdrop-blur-xl theme-bg theme-border-subtle sm:mb-4 sm:space-y-3 sm:pt-0 sm:pb-3 md:-mx-6 md:mb-6 md:space-y-4 md:px-6 md:pb-4"
       >
         <label class="sr-only" for="search-page-input">
           {{ t("search.placeholder") }}
@@ -25,13 +25,13 @@
             ref="searchInput"
             v-model="query"
             type="search"
+            enterkeyhint="search"
             role="combobox"
             data-testid="search-input"
-            autofocus
             :placeholder="t('search.placeholder')"
             class="w-full rounded-full border py-3 pl-12 pr-12 text-base shadow-sm outline-none theme-border theme-surface-raised theme-text theme-placeholder theme-focus"
-            :aria-expanded="!loading && filteredResults.length > 0"
-            :aria-controls="filteredResults.length > 0 ? 'search-results-listbox' : undefined"
+            :aria-expanded="!loading && results.length > 0"
+            :aria-controls="results.length > 0 ? 'search-results-listbox' : undefined"
             :aria-activedescendant="activeResultId"
             @keydown.down.prevent="navigateResults(1)"
             @keydown.up.prevent="navigateResults(-1)"
@@ -40,7 +40,7 @@
           <button
             v-if="query"
             type="button"
-            class="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full theme-text-muted theme-hover-surface-muted theme-focus"
+            class="absolute right-1 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full theme-text-muted theme-hover-surface-muted theme-focus sm:right-2 sm:size-9"
             :aria-label="t('search.clear')"
             @pointerdown="keepInputFocus"
             @click="clearSearch"
@@ -52,11 +52,17 @@
       </div>
 
       <section id="search-results" aria-live="polite" aria-atomic="false" :aria-busy="loading">
-        <div v-if="loading && filteredResults.length > 0" role="status" class="sr-only">
+        <p
+          v-if="timedOut && !loading"
+          class="mb-3 rounded-xl px-4 py-3 text-sm theme-surface-muted theme-text-secondary"
+        >
+          {{ t("search.incompleteResults") }}
+        </p>
+        <div v-if="loading && results.length > 0" role="status" class="sr-only">
           {{ t("common.searching") }}
         </div>
         <div
-          v-if="loading && filteredResults.length === 0"
+          v-if="loading && results.length === 0"
           role="status"
           aria-busy="true"
           class="flex flex-col items-center justify-center gap-3 py-8 theme-text-muted md:py-16"
@@ -66,14 +72,14 @@
         </div>
 
         <div
-          v-else-if="filteredResults.length > 0"
+          v-else-if="results.length > 0"
           id="search-results-listbox"
           role="listbox"
           :aria-label="t('search.results')"
-          :class="['flex flex-col gap-3', loading ? 'pointer-events-none opacity-60' : '']"
+          :class="['flex flex-col gap-2 sm:gap-3', loading ? 'pointer-events-none opacity-60' : '']"
         >
           <SearchResultItem
-            v-for="(item, index) in filteredResults"
+            v-for="(item, index) in results"
             :key="`${item.media_type}-${item.id}`"
             :result="item"
             :href="localePath(getSearchResultRoute(item))"
@@ -107,7 +113,7 @@
           </button>
         </div>
         <div
-          v-else-if="!loading && queryReady"
+          v-else-if="!loading && queryReady && !timedOut"
           class="flex w-full flex-col items-center rounded-2xl border px-6 py-8 text-center theme-border-subtle theme-surface-raised sm:py-10"
         >
           <span
@@ -119,7 +125,7 @@
           <p class="mt-1 text-sm theme-text-muted">{{ t("search.noResultsHint") }}</p>
         </div>
         <div
-          v-else-if="!loading"
+          v-else-if="!loading && !queryReady"
           class="flex w-full flex-col items-center rounded-2xl border px-6 py-8 text-center theme-border-subtle theme-surface-raised sm:py-10"
         >
           <span
@@ -142,7 +148,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { Loader2Icon, SearchIcon, XIcon } from "lucide-vue-next";
-import { fetchSearchData, type SearchResult } from "@app/shared-logic";
+import { fetchSearchPageData, type SearchMediaType, type SearchResult } from "@app/shared-logic";
 import SearchFilters from "../components/SearchFilters.vue";
 import SearchResultItem from "../components/SearchResultItem.vue";
 import type { SearchFilter } from "../utils/search-routes";
@@ -160,21 +166,21 @@ const query = ref(queryFromRoute(route.query.q));
 const results = ref<SearchResult[]>([]);
 const loading = ref(false);
 const error = ref(false);
-const searchFilterValues: SearchFilter[] = ["all", ...searchTypeOptions];
+const timedOut = ref(false);
 const filterFromRoute = (value: unknown): SearchFilter =>
-  searchFilterValues.find((filter) => filter === value) ?? "all";
+  searchTypeOptions.find((filter) => filter === value) ?? "all";
 const selectedFilter = ref<SearchFilter>(filterFromRoute(route.query.type));
 const selectedIndex = ref(-1);
 const searchInput = ref<HTMLInputElement | null>(null);
 let activeController: AbortController | null = null;
+let cachedSearch: {
+  term: string;
+  language: string;
+  categories: Array<{ type: SearchMediaType; expiresAt: number; results: SearchResult[] }>;
+} | null = null;
 
 const hasQuery = computed(() => query.value.trim().length > 0);
 const queryReady = computed(() => query.value.trim().length >= 2);
-const filteredResults = computed(() => {
-  if (selectedFilter.value === "all") return results.value;
-  return results.value.filter((item) => item.media_type === selectedFilter.value);
-});
-
 const mediaTypeLabelKeys: Record<SearchResult["media_type"], string> = {
   movie: "search.movie",
   tv: "search.tv",
@@ -191,7 +197,7 @@ const mediaTypeLabelKeys: Record<SearchResult["media_type"], string> = {
 const getMediaTypeLabel = (type: SearchResult["media_type"]): string => t(mediaTypeLabelKeys[type]);
 const resultId = (item: SearchResult): string => `search-result-${item.media_type}-${item.id}`;
 const activeResultId = computed(() => {
-  const item = filteredResults.value[selectedIndex.value];
+  const item = results.value[selectedIndex.value];
   return item ? resultId(item) : undefined;
 });
 
@@ -212,25 +218,48 @@ const markPointerModality = (event: PointerEvent): void => {
   document.documentElement.dataset.inputModality = event.pointerType;
 };
 
-const syncQueryToUrl = (value: string): void => {
+const syncSearchToUrl = (value: string, filter: SearchFilter): void => {
   const currentQuery = queryFromRoute(route.query.q);
-  if (currentQuery === value) return;
+  const currentFilter = filterFromRoute(route.query.type);
+  if (currentQuery === value && currentFilter === filter) return;
 
   void router.replace({
     query: {
       ...route.query,
       q: value || undefined,
+      type: filter === "all" ? undefined : filter,
     },
   });
 };
 
-const performSearch = async (searchTerm: string, version: number): Promise<void> => {
+const performSearch = async (
+  searchTerm: string,
+  filter: SearchFilter,
+  version: number,
+): Promise<void> => {
   const controller = new AbortController();
   activeController = controller;
+  const language = String(locale.value);
+  const startedAt = Date.now();
   try {
-    const data = await fetchSearchData(searchTerm, controller.signal, String(locale.value));
+    const data = await fetchSearchPageData(
+      searchTerm,
+      controller.signal,
+      language,
+      filter === "all" ? undefined : filter,
+    );
     if (version === searchVersion) {
-      results.value = data;
+      results.value = data.results;
+      timedOut.value = data.timedOut ?? false;
+      cachedSearch = {
+        term: searchTerm,
+        language,
+        categories: data.cached.map(({ type, maxAgeMs, results }) => ({
+          type,
+          expiresAt: startedAt + maxAgeMs,
+          results,
+        })),
+      };
       error.value = false;
     }
   } catch {
@@ -244,29 +273,55 @@ const performSearch = async (searchTerm: string, version: number): Promise<void>
   }
 };
 
-const scheduleSearch = (value: string): void => {
+const scheduleSearch = (value: string, debounce: boolean): void => {
   const trimmed = value.trim();
+  const filter = selectedFilter.value;
   searchVersion += 1;
   activeController?.abort();
   const version = searchVersion;
   selectedIndex.value = -1;
-  syncQueryToUrl(trimmed);
+  timedOut.value = false;
+  syncSearchToUrl(trimmed, filter);
 
-  if (debounceTimeout) clearTimeout(debounceTimeout);
+  if (debounceTimeout) {
+    clearTimeout(debounceTimeout);
+    debounceTimeout = null;
+  }
   if (trimmed.length < 2) {
+    cachedSearch = null;
     results.value = [];
     loading.value = false;
     error.value = false;
     return;
   }
 
+  if (cachedSearch?.term === trimmed && cachedSearch.language === String(locale.value)) {
+    const cached = cachedSearch.categories.find(
+      (entry) => entry.type === filter && entry.expiresAt > Date.now(),
+    );
+    if (cached) {
+      results.value = cached.results;
+      loading.value = false;
+      error.value = false;
+      return;
+    }
+  }
+
   loading.value = true;
-  debounceTimeout = setTimeout(() => {
-    void performSearch(trimmed, version);
-  }, 300);
+  if (debounce) {
+    debounceTimeout = setTimeout(
+      () => {
+        debounceTimeout = null;
+        void performSearch(trimmed, filter, version);
+      },
+      filter === "all" ? 125 : 300,
+    );
+  } else {
+    void performSearch(trimmed, filter, version);
+  }
 };
 
-const retrySearch = (): void => scheduleSearch(query.value);
+const retrySearch = (): void => scheduleSearch(query.value, false);
 /** Clear the current query and return focus to the search field. */
 const clearSearch = (): void => {
   query.value = "";
@@ -285,29 +340,31 @@ const handleSelect = (item: SearchResult): void => {
 const selectCurrent = (): void => {
   if (loading.value) return;
 
-  const item = filteredResults.value[selectedIndex.value] ?? filteredResults.value[0];
+  const item = results.value[selectedIndex.value] ?? results.value[0];
   if (item) handleSelect(item);
 };
 
 const navigateResults = (direction: number): void => {
-  if (loading.value || filteredResults.value.length === 0) return;
+  if (loading.value || results.value.length === 0) return;
   selectedIndex.value = Math.min(
     Math.max(selectedIndex.value + direction, 0),
-    filteredResults.value.length - 1,
+    results.value.length - 1,
   );
 };
 
-watch(query, scheduleSearch);
-watch(selectedFilter, () => {
-  selectedIndex.value = -1;
-});
 watch(
-  () => route.query.q,
-  (value) => {
-    const nextQuery = queryFromRoute(value);
-    if (nextQuery !== query.value.trim()) query.value = nextQuery;
+  [query, selectedFilter, locale],
+  ([value, filter, language], [, previousFilter, previousLanguage]) => {
+    const scopeChanged = filter !== previousFilter || language !== previousLanguage;
+    if (scopeChanged) results.value = [];
+    scheduleSearch(value, !scopeChanged);
   },
 );
+watch([() => route.query.q, () => route.query.type], ([value, type]) => {
+  const nextQuery = queryFromRoute(value);
+  if (nextQuery !== query.value.trim()) query.value = nextQuery;
+  selectedFilter.value = filterFromRoute(type);
+});
 
 useHead({
   title: computed(() => t("search.title")),
@@ -327,8 +384,10 @@ useSeoMeta({
 onMounted(() => {
   document.addEventListener("keydown", markKeyboardModality, true);
   document.addEventListener("pointerdown", markPointerModality, true);
-  void nextTick(() => searchInput.value?.focus());
-  scheduleSearch(query.value);
+  if (!hasQuery.value || window.matchMedia("(min-width: 640px) and (pointer: fine)").matches) {
+    void nextTick(() => searchInput.value?.focus());
+  }
+  scheduleSearch(query.value, false);
 });
 
 onUnmounted(() => {

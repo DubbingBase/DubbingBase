@@ -198,11 +198,12 @@ export class IgdbClient {
     body: string,
     isRow: (value: unknown) => value is T,
     // Only stable lookups opt in; searches and trending queries are never cached.
-    options: { edgeTtl?: number } = {},
+    options: { edgeTtl?: number; signal?: AbortSignal } = {},
   ): Promise<T[]> {
     let token = await this.authenticate();
 
     try {
+      options.signal?.throwIfAborted();
       let response = await fetchWithEdgePostCache(
         `igdb:${endpoint}:${hashCacheValue(body)}`,
         options.edgeTtl ?? 0,
@@ -216,11 +217,12 @@ export class IgdbClient {
               "Content-Type": "text/plain",
             },
             body,
-            signal: AbortSignal.timeout(8000),
+            signal: options.signal ?? AbortSignal.timeout(8000),
           }),
       );
 
       if (response.status === 401) {
+        options.signal?.throwIfAborted();
         debugLog(`IGDB 401 on /${endpoint}. Retrying.`);
         this.token = null;
         this.tokenExpiry = null;
@@ -228,6 +230,7 @@ export class IgdbClient {
         // so authenticate() obtains a replacement before retrying the request.
         await this.cache.del("igdb:auth_token");
         token = await this.authenticate();
+        options.signal?.throwIfAborted();
 
         response = await fetchMediaRequest(`${this.baseUrl}/${endpoint}`, {
           method: "POST",
@@ -238,7 +241,7 @@ export class IgdbClient {
             "Content-Type": "text/plain",
           },
           body,
-          signal: AbortSignal.timeout(8000),
+          signal: options.signal ?? AbortSignal.timeout(8000),
         });
       }
 
@@ -296,7 +299,7 @@ export class IgdbClient {
   }
 
   /** Search full games only: main games, remakes and remasters (no DLC, bundles, packs, ports). */
-  async searchGames(queryText: string): Promise<IgdbGame[]> {
+  async searchGames(queryText: string, signal?: AbortSignal): Promise<IgdbGame[]> {
     const escapedQuery = queryText.replace(/"/g, '\\"');
     const results = await this.query(
       "games",
@@ -306,6 +309,7 @@ export class IgdbClient {
        where version_parent = null & game_type = (0, 8, 9);
        limit 10;`,
       isIgdbGame,
+      { signal },
     );
 
     return results;

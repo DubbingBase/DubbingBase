@@ -6,10 +6,14 @@ import {
   toWebHandler,
   type EventHandler,
 } from "h3";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { getSqliteCache, SqliteCache } from "../../utils/cache/sqlite-store";
 
 const mocks = vi.hoisted(() => ({
   tmdbSearch: vi.fn(async (): Promise<{ results: Array<Record<string, unknown>> }> => ({
+    results: [],
+  })),
+  tmdbSearchByType: vi.fn(async (): Promise<{ results: Array<Record<string, unknown>> }> => ({
     results: [],
   })),
   igdbSearch: vi.fn(async (): Promise<Array<Record<string, unknown>>> => []),
@@ -23,7 +27,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../utils", () => ({
-  useTmdbClient: () => ({ searchMulti: mocks.tmdbSearch }),
+  useTmdbClient: () => ({
+    searchMulti: mocks.tmdbSearch,
+    searchByType: mocks.tmdbSearchByType,
+  }),
   useIgdbClient: () => ({ searchGames: mocks.igdbSearch }),
   useOpenLibraryClient: () => ({ searchBooks: mocks.openLibrarySearch }),
   usePodcastClient: () => ({ searchPodcasts: mocks.podcastSearch }),
@@ -33,6 +40,10 @@ vi.mock("../../utils", () => ({
 
 vi.mock("../../utils/db/client", () => ({ useSupabaseAdmin: mocks.useSupabaseAdmin }));
 vi.mock("../../utils/urls/tmdb", () => ({ processMedia: (item: unknown) => item }));
+vi.mock("../../utils/cache/sqlite-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../utils/cache/sqlite-store")>()),
+  getSqliteCache: vi.fn(() => null),
+}));
 
 let handler: EventHandler;
 
@@ -45,7 +56,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getSqliteCache).mockReturnValue(null);
   mocks.tmdbSearch.mockResolvedValue({ results: [] });
+  mocks.tmdbSearchByType.mockResolvedValue({ results: [] });
   mocks.igdbSearch.mockResolvedValue([]);
   mocks.openLibrarySearch.mockResolvedValue([]);
   mocks.podcastSearch.mockResolvedValue([]);
@@ -58,10 +71,15 @@ beforeEach(() => {
     select: vi.fn(),
     textSearch: vi.fn(),
     or: vi.fn(),
-    limit: vi.fn(async () => ({
-      data: mocks.voiceActors,
-      error: mocks.voiceActorSearchFails ? { message: "database unavailable" } : null,
-    })),
+    limit: vi.fn(() =>
+      Object.assign(
+        Promise.resolve({
+          data: mocks.voiceActors,
+          error: mocks.voiceActorSearchFails ? { message: "database unavailable" } : null,
+        }),
+        { abortSignal: vi.fn() },
+      ),
+    ),
   };
   voiceActorQuery.select.mockReturnValue(voiceActorQuery);
   voiceActorQuery.textSearch.mockReturnValue(voiceActorQuery);
@@ -81,6 +99,110 @@ async function request(path: string): Promise<Response> {
 }
 
 describe("global search response", () => {
+  it("reuses SQLite provider results and preloads only existing matches in the same locale", async () => {
+    const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+    const database = new DatabaseSync(":memory:");
+    try {
+      vi.mocked(getSqliteCache).mockReturnValue(new SqliteCache(database));
+      mocks.igdbSearch.mockResolvedValue([{ id: 21, name: "The Witcher" }]);
+      const path = "/?query=The%20Witcher&projection=search-page-with-cached";
+
+      const firstShowSearch = await request(`${path}&type=tv&locale=fr`);
+      expect(await firstShowSearch.json()).toEqual({ results: [], cached: [] });
+      expect(mocks.igdbSearch).not.toHaveBeenCalled();
+
+      await request(`${path}&type=video_game&locale=fr`);
+      const response = await request(`${path}&type=tv&locale=fr`);
+      const games = [expect.objectContaining({ id: 21, media_type: "video_game" })];
+      expect(await response.json()).toEqual({
+        results: [],
+        cached: [{ type: "video_game", maxAgeMs: expect.any(Number), results: games }],
+      });
+
+      const gameSearch = await request(`${path}&type=video_game&locale=fr`);
+      expect(await gameSearch.json()).toMatchObject({ results: games });
+      expect(mocks.igdbSearch).toHaveBeenCalledTimes(1);
+
+      const otherLocale = await request(`${path}&type=tv&locale=en`);
+      expect(await otherLocale.json()).toEqual({ results: [], cached: [] });
+    } finally {
+      database.close();
+    }
+  });
+
+  it("only calls IGDB for a video game search", async () => {
+    mocks.igdbSearch.mockResolvedValue([{ id: 21, name: "The Witcher" }]);
+
+    const response = await request("/?query=The%20Witcher&type=video_game");
+
+    expect(await response.json()).toEqual([
+      expect.objectContaining({ id: 21, media_type: "video_game" }),
+    ]);
+    expect(mocks.igdbSearch).toHaveBeenCalledExactlyOnceWith("The Witcher", undefined);
+    expect(mocks.tmdbSearch).not.toHaveBeenCalled();
+    expect(mocks.tmdbSearchByType).not.toHaveBeenCalled();
+    expect(mocks.openLibrarySearch).not.toHaveBeenCalled();
+    expect(mocks.podcastSearch).not.toHaveBeenCalled();
+    expect(mocks.advertisementSearch).not.toHaveBeenCalled();
+    expect(mocks.toySearch).not.toHaveBeenCalled();
+    expect(mocks.useSupabaseAdmin).not.toHaveBeenCalled();
+    expect(response.headers.has("server-timing")).toBe(false);
+  });
+
+  it.each(["movie", "tv"])(
+    "preloads %s matches and serves cache hits without a database lookup",
+    async (type) => {
+      const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+      const database = new DatabaseSync(":memory:");
+      onTestFinished(() => database.close());
+      vi.mocked(getSqliteCache).mockReturnValue(new SqliteCache(database));
+      mocks.tmdbSearchByType.mockResolvedValue({ results: [{ id: 42, name: "The Witcher" }] });
+
+      const path = "/?query=The%20Witcher&locale=fr";
+      const response = await request(`${path}&type=${type}`);
+
+      expect(await response.json()).toEqual([
+        expect.objectContaining({ id: 42, media_type: type }),
+      ]);
+      const gameSearch = await request(
+        `${path}&type=video_game&projection=search-page-with-cached`,
+      );
+      const preloaded = [expect.objectContaining({ id: 42, media_type: type })];
+      expect(await gameSearch.json()).toEqual({
+        results: [],
+        cached: [{ type, maxAgeMs: expect.any(Number), results: preloaded }],
+      });
+      const cachedSearch = await request(`${path}&type=${type}`);
+      expect(await cachedSearch.json()).toEqual(preloaded);
+      expect(mocks.tmdbSearchByType.mock.calls).toEqual([
+        [type, "The Witcher", 1, "fr-FR"],
+        [type, "The Witcher", 2, "fr-FR"],
+      ]);
+      expect(mocks.tmdbSearch).not.toHaveBeenCalled();
+      expect(mocks.igdbSearch).toHaveBeenCalledExactlyOnceWith("The Witcher", undefined);
+      expect(mocks.useSupabaseAdmin).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps matched portraits and excludes unrelated people from a voice actor search", async () => {
+    mocks.voiceActors = [{ id: 12, tmdb_id: 24, firstname: "Alex" }];
+    mocks.tmdbSearchByType.mockResolvedValue({
+      results: [
+        { id: 24, name: "Alex", profile_path: "/alex.jpg" },
+        { id: 25, name: "Unrelated Alex" },
+      ],
+    });
+
+    const response = await request("/?query=Alex&type=voice_actor&projection=search-page");
+
+    expect(await response.json()).toEqual([
+      expect.objectContaining({ id: 12, media_type: "voice_actor", profile_path: "/alex.jpg" }),
+    ]);
+    expect(mocks.tmdbSearchByType).toHaveBeenCalledWith("person", "Alex", 1, "en-US");
+    expect(mocks.igdbSearch).not.toHaveBeenCalled();
+    expect(mocks.tmdbSearch).not.toHaveBeenCalled();
+  });
+
   it("forwards the trimmed query and locale, then keeps TMDB's own order", async () => {
     mocks.tmdbSearch.mockImplementation(async (_q: string, page: number) =>
       page === 1
@@ -98,8 +220,8 @@ describe("global search response", () => {
     const results: unknown = await response.json();
 
     expect(response.status).toBe(200);
-    expect(mocks.tmdbSearch).toHaveBeenCalledWith("C++", 1, "fr-FR");
-    expect(mocks.tmdbSearch).toHaveBeenCalledWith("C++", 2, "fr-FR");
+    expect(mocks.tmdbSearch).toHaveBeenCalledWith("C++", 1, "fr-FR", expect.any(AbortSignal));
+    expect(mocks.tmdbSearch).toHaveBeenCalledWith("C++", 2, "fr-FR", expect.any(AbortSignal));
     expect(results).toEqual([
       expect.objectContaining({ id: 30 }),
       expect.objectContaining({ id: 12 }),
@@ -154,6 +276,158 @@ describe("global search response", () => {
 
     expect(totalFailure.status).toBe(503);
   });
+
+  it("keeps provider results when the voice actor database client cannot initialize", async () => {
+    mocks.useSupabaseAdmin.mockImplementation(() => {
+      throw new Error("Missing database configuration");
+    });
+    mocks.tmdbSearch.mockResolvedValue({
+      results: [{ id: 21, media_type: "movie", title: "Available movie" }],
+    });
+
+    const response = await request("/?query=Available&type=all");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([expect.objectContaining({ id: 21 })]);
+  });
+
+  it("returns deadline guidance and scoped cached matches when All has no completed source", async () => {
+    const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+    const database = new DatabaseSync(":memory:");
+    onTestFinished(() => database.close());
+    vi.mocked(getSqliteCache).mockReturnValue(new SqliteCache(database));
+    mocks.tmdbSearchByType.mockResolvedValue({
+      results: [{ id: 21, title: "Cached movie" }],
+    });
+    await request("/?query=Cached&type=movie");
+
+    const pending = new Promise<never>(() => {});
+    mocks.tmdbSearch.mockReturnValue(pending);
+    mocks.igdbSearch.mockReturnValue(pending);
+    mocks.openLibrarySearch.mockReturnValue(pending);
+    mocks.podcastSearch.mockReturnValue(pending);
+    mocks.advertisementSearch.mockReturnValue(pending);
+    mocks.toySearch.mockReturnValue(pending);
+    mocks.useSupabaseAdmin.mockImplementation(() => {
+      throw new Error("Missing database configuration");
+    });
+
+    vi.useFakeTimers();
+    try {
+      const requestInFlight = request("/?query=Cached&type=all&projection=search-page-with-cached");
+      await vi.advanceTimersByTimeAsync(750);
+      const response = await requestInFlight;
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        results: [],
+        cached: [{ type: "movie", results: [{ id: 21 }] }],
+        timedOut: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("meets the All deadline with completed matches even if a provider or page ignores cancellation", async () => {
+    const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+    const database = new DatabaseSync(":memory:");
+    onTestFinished(() => database.close());
+    vi.mocked(getSqliteCache).mockReturnValue(new SqliteCache(database));
+    const lateBooks = Promise.withResolvers<Array<Record<string, unknown>>>();
+    const pendingPage = new Promise<never>(() => {});
+    const capturedSignals: AbortSignal[] = [];
+    mocks.tmdbSearch.mockImplementation(
+      async (_query: string, page: number, _locale: string, signal: AbortSignal) => {
+        capturedSignals.push(signal);
+        return page === 1
+          ? { results: [{ id: 21, media_type: "movie", title: "Deadline fixture" }] }
+          : pendingPage;
+      },
+    );
+    mocks.openLibrarySearch.mockImplementationOnce(async (_query: string, signal: AbortSignal) => {
+      capturedSignals.push(signal);
+      return lateBooks.promise;
+    });
+    mocks.openLibrarySearch.mockResolvedValue([{ id: 22, title: "Direct audiobook" }]);
+    mocks.voiceActors = [{ id: 24, firstname: "Deadline", lastname: "Voice actor" }];
+
+    vi.useFakeTimers();
+    try {
+      const requestInFlight = request(
+        "/?query=Deadline&type=all&projection=search-page-with-cached",
+      );
+      await vi.advanceTimersByTimeAsync(750);
+      const response = await requestInFlight;
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        results: [
+          { id: 24, media_type: "voice_actor" },
+          { id: 21, media_type: "movie" },
+        ],
+        timedOut: true,
+      });
+      expect(capturedSignals).toHaveLength(3);
+      expect(capturedSignals.every((signal) => signal.aborted)).toBe(true);
+
+      lateBooks.resolve([{ id: 23, title: "Late audiobook" }]);
+      const audiobook = await request("/?query=Deadline&type=audiobook");
+      expect(await audiobook.json()).toEqual([expect.objectContaining({ id: 22 })]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([1, 2])(
+    "keeps the other TMDB page when page %i fails and retries on the next search",
+    async (failedPage) => {
+      const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+      const database = new DatabaseSync(":memory:");
+      onTestFinished(() => database.close());
+      vi.mocked(getSqliteCache).mockReturnValue(new SqliteCache(database));
+      let recover = false;
+      mocks.tmdbSearch.mockImplementation(async (_query: string, page: number) => {
+        if (page === failedPage && !recover) throw new Error("Page unavailable");
+        return { results: [{ id: page, media_type: "person", name: `Person ${page}` }] };
+      });
+
+      const path = "/?query=Example&locale=en&type=all";
+      const partial = await request(path);
+      expect(partial.status).toBe(200);
+      expect(await partial.json()).toEqual([expect.objectContaining({ id: 3 - failedPage })]);
+      const timings = partial.headers.get("server-timing");
+      for (const source of [
+        "tmdb",
+        "tmdb-page-1",
+        "tmdb-page-2",
+        "voice-actors",
+        "igdb",
+        "open-library",
+        "itunes",
+        "advertisements",
+        "toys",
+        "characters",
+        "total",
+      ]) {
+        expect(timings).toMatch(new RegExp(`(?:^|, )${source};dur=\\d+`));
+      }
+      expect(timings).not.toContain("Example");
+
+      recover = true;
+      const complete = await request(path);
+      expect(await complete.json()).toEqual([
+        expect.objectContaining({ id: 1 }),
+        expect.objectContaining({ id: 2 }),
+      ]);
+
+      const cached = await request(path);
+      expect(await cached.json()).toEqual([
+        expect.objectContaining({ id: 1 }),
+        expect.objectContaining({ id: 2 }),
+      ]);
+      expect(cached.headers.get("server-timing")).not.toContain("tmdb-page-");
+      expect(mocks.tmdbSearch).toHaveBeenCalledTimes(4);
+    },
+  );
 
   // Recorded 2026-11-08: search/multi returns movie 406994 first for "Watch Out".
   const tmdbWatchOut = () => ({

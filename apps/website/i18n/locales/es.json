@@ -477,6 +477,7 @@
     "clear": "Borrar búsqueda",
     "noResults": "No se encontraron resultados",
     "noResultsHint": "Prueba con otro título, nombre o categoría.",
+    "incompleteResults": "Algunas fuentes tardaron demasiado. Elige una categoría para buscar en ella directamente.",
     "emptyState": "Empieza a escribir para buscar…",
     "emptyStateHint": "Busca películas, series, actores de doblaje y más.",
     "all": "Todos",

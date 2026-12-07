@@ -24,7 +24,7 @@ export interface ITunesPodcastResult {
 export class PodcastClient {
   private baseUrl = "https://itunes.apple.com";
 
-  async searchPodcasts(query: string, limit = 20): Promise<Podcast[]> {
+  async searchPodcasts(query: string, limit = 20, signal?: AbortSignal): Promise<Podcast[]> {
     // Search results are low-reuse and do not use persistent KV.
     if (!query || query.trim().length < 2) return [];
 
@@ -41,7 +41,7 @@ export class PodcastClient {
           entity: "podcast",
           limit,
         },
-        timeout: 5000,
+        ...(signal ? { signal, retry: 0 } : { timeout: 5000 }),
       });
 
       if (!response?.results) return [];
@@ -60,7 +60,7 @@ export class PodcastClient {
 
       return podcasts;
     } catch (err) {
-      console.error("iTunes podcast search failed:", err);
+      if (!signal?.aborted) console.error("iTunes podcast search failed:", err);
       throw err;
     }
   }
