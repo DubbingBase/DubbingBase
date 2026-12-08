@@ -11,9 +11,19 @@ vi.mock("../db/client", () => ({
 
 vi.mock("../db/known-content-ids", () => ({ invalidateKnownContentIds }));
 
-import { applyExtractedCredits } from "./voice-actor";
+import { applyWikipediaCredits } from "./voice-actor";
 
-describe("applyExtractedCredits", () => {
+const source = { language: "fr", pageId: 12, revisionId: 34 };
+const credit = {
+  firstname: "First",
+  lastname: "Actor",
+  actorId: 7,
+  originalActor: "Original Actor",
+  sourceCharacterName: "Hannah",
+  role: { reference: "17", name: "Hannah" },
+};
+
+describe("applyWikipediaCredits", () => {
   beforeEach(() => {
     rpc.mockReset();
     invalidateKnownContentIds.mockReset();
@@ -21,27 +31,23 @@ describe("applyExtractedCredits", () => {
 
   it("invalidates the known content ids after persisting credits", async () => {
     rpc.mockResolvedValue({
-      data: { new_voice_actors: 0, credits_added: 1, credits_overlapped: 0, credits_mismatched: 0 },
+      data: { new_voice_actors: 0, credits_added: 1, credits_overlapped: 0, credits_pending: 0 },
       error: null,
     });
 
-    await applyExtractedCredits(42, "movie", "fr-FR", [
-      { firstname: "First", lastname: "Actor", actorId: 7 },
-    ]);
+    await applyWikipediaCredits(42, "movie", "fr-FR", source, [credit]);
 
     expect(invalidateKnownContentIds).toHaveBeenCalledTimes(1);
   });
 
   it("does not invalidate when nothing was written", async () => {
-    await applyExtractedCredits(42, "movie", "fr-FR", []);
+    await applyWikipediaCredits(42, "movie", "fr-FR", source, []);
     expect(invalidateKnownContentIds).not.toHaveBeenCalled();
 
     rpc.mockResolvedValue({ data: null, error: new Error("rpc failed") });
-    await expect(
-      applyExtractedCredits(42, "movie", "fr-FR", [
-        { firstname: "First", lastname: "Actor", actorId: 7 },
-      ]),
-    ).rejects.toThrow("rpc failed");
+    await expect(applyWikipediaCredits(42, "movie", "fr-FR", source, [credit])).rejects.toThrow(
+      "rpc failed",
+    );
     expect(invalidateKnownContentIds).not.toHaveBeenCalled();
   });
 
@@ -51,58 +57,60 @@ describe("applyExtractedCredits", () => {
         new_voice_actors: 1,
         credits_added: 2,
         credits_overlapped: 3,
-        credits_mismatched: 1,
+        credits_pending: 1,
       },
       error: null,
     });
 
     await expect(
-      applyExtractedCredits(42, "movie", "fr-FR", [
-        {
-          firstname: "First",
-          lastname: "Actor",
-          actorId: 7,
-          performance: "voice",
-        },
-        { firstname: "Second", lastname: "Actor", actorId: 8 },
+      applyWikipediaCredits(42, "movie", "fr-FR", source, [
+        credit,
+        { ...credit, firstname: "Second", actorId: null, role: null },
       ]),
     ).resolves.toEqual({
       newVoiceActors: 1,
       creditsAdded: 2,
       creditsOverlapped: 3,
-      creditsMismatched: 1,
+      creditsPending: 1,
     });
 
     expect(rpc).toHaveBeenCalledTimes(1);
-    expect(rpc).toHaveBeenCalledWith("apply_extracted_credits", {
+    expect(rpc).toHaveBeenCalledWith("apply_wikipedia_credits", {
       p_content_id: 42,
       p_content_type: "movie",
-      p_dubbing_language: "fr-FR",
+      p_language: "fr-FR",
+      p_wikipedia_language: "fr",
+      p_page_id: 12,
+      p_revision_id: 34,
       p_credits: [
         {
           firstname: "First",
           lastname: "Actor",
           actor_id: 7,
-          performance: "voice",
-          character_name: null,
+          original_actor: "Original Actor",
+          source_character_name: "Hannah",
+          role_reference: "17",
+          role_name: "Hannah",
         },
         {
           firstname: "Second",
           lastname: "Actor",
-          actor_id: 8,
-          performance: null,
-          character_name: null,
+          actor_id: null,
+          original_actor: "Original Actor",
+          source_character_name: "Hannah",
+          role_reference: null,
+          role_name: null,
         },
       ],
     });
   });
 
   it("does not call the database for an empty extraction", async () => {
-    await expect(applyExtractedCredits(42, "movie", "fr-FR", [])).resolves.toEqual({
+    await expect(applyWikipediaCredits(42, "movie", "fr-FR", source, [])).resolves.toEqual({
       newVoiceActors: 0,
       creditsAdded: 0,
       creditsOverlapped: 0,
-      creditsMismatched: 0,
+      creditsPending: 0,
     });
     expect(rpc).not.toHaveBeenCalled();
   });
@@ -111,10 +119,6 @@ describe("applyExtractedCredits", () => {
     const error = new Error("database unavailable");
     rpc.mockResolvedValue({ data: null, error });
 
-    await expect(
-      applyExtractedCredits(42, "movie", "fr-FR", [
-        { firstname: "First", lastname: "Actor", actorId: 7 },
-      ]),
-    ).rejects.toBe(error);
+    await expect(applyWikipediaCredits(42, "movie", "fr-FR", source, [credit])).rejects.toBe(error);
   });
 });

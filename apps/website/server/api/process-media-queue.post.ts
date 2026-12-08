@@ -1495,6 +1495,7 @@ async function handleQueueRequest(event: H3Event) {
           const credits = extractResult.creditsAdded ?? 0;
           const actors = extractResult.changes ?? 0;
           const mismatches = extractResult.creditsMismatched ?? 0;
+          const pending = extractResult.creditsPending ?? 0;
           const changed = credits > 0 || actors > 0 || mismatches > 0;
           let castUrl = notificationUrl;
           if (changed && mediaPath) {
@@ -1536,10 +1537,11 @@ async function handleQueueRequest(event: H3Event) {
                 [
                   ...(credits ? [`${credits} credits added`] : []),
                   ...(actors ? [`${actors} new voice actors`] : []),
+                  ...(pending ? [`${pending} credits need review`] : []),
                   ...(mismatches ? [`${mismatches} mismatches · existing credits kept`] : []),
                 ].join(" · ") || "No credit changes",
-              routine: !changed,
-              color: mismatches ? 0xfee75c : 0x57f287,
+              routine: !changed && pending === 0,
+              color: mismatches || pending ? 0xfee75c : 0x57f287,
               queue: "wiki_extract",
               ...(extractResult.imageUrl ? { imageUrl: extractResult.imageUrl } : {}),
               link: { label: "Wikipedia", url: source },
