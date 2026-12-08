@@ -122,6 +122,7 @@
     }
   },
   "common": {
+    "dismiss": "Dismiss",
     "actions": "Actions",
     "loading": "Loading…",
     "loadMore": "Load more",
@@ -682,6 +683,29 @@
   },
   "admin": {
     "queue": {
+      "creditReview": {
+        "title": "Wikipedia credits to review",
+        "empty": "No Wikipedia credits need review.",
+        "open": "Review",
+        "findRole": "Find a title role",
+        "existingRole": "Title role",
+        "selectRole": "Select an existing role or create one",
+        "newRole": "Create a role",
+        "roleName": "Name of the new role",
+        "voiceActor": "Voice actor (optional)",
+        "useSourceVoiceActor": "Use the voice actor named in the source",
+        "actorId": "Original performer’s TMDB ID (optional)",
+        "newCredit": "Create a credit",
+        "existingWork": "Existing credit ID to link",
+        "publish": "Publish credit",
+        "next": "Next page",
+        "reason": {
+          "cast_match": "Cast match unresolved",
+          "existing_role": "Several title roles may match",
+          "existing_credit": "An existing credit may match",
+          "voice_actor": "Several voice actors share this name"
+        }
+      },
       "title": "Media queue",
       "description": "Manage pending media processing requests",
       "clearQueue": "Clear queue",

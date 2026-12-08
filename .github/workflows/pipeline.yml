@@ -145,7 +145,7 @@ jobs:
       - name: Run credit import transaction and concurrency regressions
         run: |
           db_url="$(node ../../scripts/local-supabase.mjs db-url)"
-          psql "$db_url" -X -v ON_ERROR_STOP=1 -f tests/admin-credit-imports.sql -f tests/apply-wikipedia-credits.sql
+          psql "$db_url" -X -v ON_ERROR_STOP=1 -f tests/admin-credit-imports.sql -f tests/apply-wikipedia-credits.sql -f tests/resolve-wikipedia-credit-review.sql
           bash tests/admin-credit-imports-concurrency.sh
         working-directory: packages/database
 

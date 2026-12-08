@@ -122,6 +122,7 @@
     }
   },
   "common": {
+    "dismiss": "Descartar",
     "actions": "Acciones",
     "loading": "Cargando…",
     "loadMore": "Cargar más",
@@ -682,6 +683,29 @@
   },
   "admin": {
     "queue": {
+      "creditReview": {
+        "title": "Créditos de Wikipedia por revisar",
+        "empty": "No hay créditos de Wikipedia por revisar.",
+        "open": "Revisar",
+        "findRole": "Buscar un papel en la obra",
+        "existingRole": "Papel en la obra",
+        "selectRole": "Selecciona un papel existente o crea uno",
+        "newRole": "Crear un papel",
+        "roleName": "Nombre del nuevo papel",
+        "voiceActor": "Actor de doblaje (opcional)",
+        "useSourceVoiceActor": "Usar el actor de doblaje indicado en la fuente",
+        "actorId": "ID de TMDB del intérprete original (opcional)",
+        "newCredit": "Crear un crédito",
+        "existingWork": "ID del crédito existente que se va a vincular",
+        "publish": "Publicar crédito",
+        "next": "Página siguiente",
+        "reason": {
+          "cast_match": "Reparto por verificar",
+          "existing_role": "Pueden coincidir varios papeles",
+          "existing_credit": "Puede coincidir un crédito existente",
+          "voice_actor": "Varios actores de doblaje comparten este nombre"
+        }
+      },
       "title": "Cola de medios",
       "description": "Gestionar solicitudes de procesamiento de medios pendientes",
       "clearQueue": "Vaciar cola",
