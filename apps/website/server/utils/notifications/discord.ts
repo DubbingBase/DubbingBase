@@ -1,7 +1,12 @@
 import { resolveMediaImage, readProperty } from "@app/shared-logic";
 import type { H3Event } from "h3";
 
-export type DiscordNotificationCategory = "general" | "discovery" | "check" | "extract";
+export type DiscordNotificationCategory =
+  | "general"
+  | "discovery"
+  | "check"
+  | "extract"
+  | "contribution";
 
 export interface DiscordWebhookOptions {
   queue?: string;
@@ -215,8 +220,12 @@ export function buildDiscordEmbed(
       description.length + link.length <= MAX_DESCRIPTION_CHARS ? description + link : description,
     color: options?.color ?? 0x2a2a2a,
     timestamp: new Date().toISOString(),
-    author: { name: `DubbingBase • ${label}` },
-    footer: { text: "DubbingBase Admin Notifications" },
+    ...(category === "contribution"
+      ? { author: { name: "DubbingBase · Contributions" } }
+      : {
+          author: { name: `DubbingBase • ${label}` },
+          footer: { text: "DubbingBase Admin Notifications" },
+        }),
   };
   if (options?.url) embed.url = normalizeDiscordUrl(options.url);
   const fields = boundFields(normalizeFields(options?.fields), 6000 - embedChars(embed));

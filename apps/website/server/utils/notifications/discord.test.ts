@@ -18,6 +18,9 @@ import {
 
 import { notifyContributionEdit } from "./contribution";
 
+const { fetchMediaSummary } = vi.hoisted(() => ({ fetchMediaSummary: vi.fn() }));
+vi.mock("..", () => ({ useTmdbClient: () => ({ fetchMediaSummary }) }));
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -297,10 +300,11 @@ describe("Discord digest grouping", () => {
     expect(sharedPayload).toContain("[Cast](https://dubbingbase.com/fr/movie/348?dub=41)");
   });
 
-  it("links a community edit to both the edited page and the contributor's admin record", async () => {
+  it("shows a removed credit with artwork, readable context and compact review links", async () => {
     vi.stubEnv("DISCORD_WEBHOOK_URL", "https://discord.example/general");
     const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
+    fetchMediaSummary.mockResolvedValue({ title: "Test Film", poster_path: "/poster.jpg" });
     const event = fakeEvent();
     const tasks: Promise<unknown>[] = [];
     event.context.cloudflare = {
@@ -316,27 +320,67 @@ describe("Discord digest grouping", () => {
       event,
       { id, app_metadata: {} },
       {
-        entity: "voice actor",
-        entityId: 42,
-        detail: "Profile updated",
-        path: "/voice-actor/42",
+        via: "api",
+        entity: "credit",
+        entityId: 55,
+        subject: "Film #42",
+        media: { contentType: "movie", contentId: 42 },
+        detail: "Credit removed",
+        context: "Jane Doe → Kratos · fr-FR",
+        path: "/movie/42?dub=3",
+        tone: "removal",
       },
     );
     await Promise.all(tasks);
 
     const body: unknown = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
     const embeds = readProperty(body, "embeds");
+    expect(fetchMediaSummary).toHaveBeenCalledWith(42, "movie");
     expect(embeds).toMatchObject([
       {
-        url: "https://dubbingbase.com/fr/voice-actor/42",
-        fields: [
-          {
-            name: "Community contributor",
-            value: `[${id}](https://dubbingbase.com/fr/admin/users?user=${id})`,
-          },
-        ],
+        title: "Test Film",
+        url: "https://dubbingbase.com/fr/movie/42?dub=3",
+        description: `**Credit removed**\nJane Doe → Kratos · fr-FR\n\n[API contributor](https://dubbingbase.com/fr/admin/users?user=${id})`,
+        author: { name: "DubbingBase · Contributions" },
+        thumbnail: { url: "https://image.tmdb.org/t/p/w500/poster.jpg" },
+        color: 0xf0b14a,
       },
     ]);
+    expect(Array.isArray(embeds) && readProperty(embeds[0], "footer")).toBeUndefined();
+  });
+
+  it("still sends the readable fallback if the media provider is unavailable", async () => {
+    vi.stubEnv("DISCORD_WEBHOOK_URL", "https://discord.example/general");
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    fetchMediaSummary.mockRejectedValue(new Error("Provider unavailable"));
+    const event = fakeEvent();
+    const tasks: Promise<unknown>[] = [];
+    event.context.cloudflare = {
+      ctx: {
+        waitUntil: (task) => {
+          tasks.push(task);
+        },
+      },
+    };
+
+    notifyContributionEdit(
+      event,
+      { id: "editor", app_metadata: {} },
+      {
+        entity: "credit",
+        entityId: 55,
+        subject: "Film #42",
+        media: { contentType: "movie", contentId: 42 },
+        detail: "Credit updated",
+        path: "/movie/42",
+      },
+    );
+    await Promise.all(tasks);
+
+    expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain('"title":"Film #42"');
+    expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain("[Community contributor]");
   });
 
   it("sends immediately when no digest is open for the event", async () => {
