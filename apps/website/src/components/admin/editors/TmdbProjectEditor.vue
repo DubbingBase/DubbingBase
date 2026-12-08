@@ -205,6 +205,7 @@ import { useCharacterImages } from "../../../composables/useCharacterImages";
 import { ref, onMounted, computed, nextTick, watch, type Ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
+  EDITOR_CREDIT_SELECT,
   createDubbingProjectSaveClient,
   createRequestId,
   getDubbingProjectSaveErrorMessage,
@@ -371,12 +372,16 @@ const selectedCastKey = ref<string | null>(null);
 const selectedRow = computed(
   () => castRows.value.find((row) => row.key === selectedCastKey.value) ?? null,
 );
-// Saved rows may carry only the original actor; the public pages fall back to the TMDB character.
+// Display the registered role without changing the saved label used by optimistic saves.
 const characterNameFor = (row: {
   character_name?: string | null;
   actor_id?: string | number | null;
+  movie_character_id?: string | null;
+  show_character_id?: string | null;
 }) =>
   row.character_name ||
+  movieRoles.value.find((role) => role.id === row.movie_character_id)?.name ||
+  showRoles.value.find((role) => role.id === row.show_character_id)?.name ||
   extractCastRoles(tmdbCast.value.find((c) => c.id === row.actor_id) ?? { id: 0, name: "" }).trim();
 const castView = computed<CastWorkspaceRow[]>(() =>
   castRows.value.map((row) => {
@@ -692,7 +697,7 @@ const {
       const { data: proj, error: projectError } = await supabase
         .from("dubbing_projects")
         .select(
-          `*, studios(name), work(*, voice_actors(firstname, lastname, profile_picture)), ${MEDIA_EMBED}`,
+          `*, studios(name), work(${EDITOR_CREDIT_SELECT}, voice_actors(firstname, lastname, profile_picture)), ${MEDIA_EMBED}`,
         )
         .eq("id", projectId)
         .single();

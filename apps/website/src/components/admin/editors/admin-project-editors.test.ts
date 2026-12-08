@@ -55,7 +55,9 @@ describe("admin project editors", () => {
     (name) => {
       const source = editorSource(name);
 
-      expect(source).toMatch(/work\(\*, voice_actors\(firstname, lastname(, profile_picture)?\)\)/);
+      expect(source).toMatch(
+        /work\(\$\{EDITOR_CREDIT_SELECT\}, voice_actors\(firstname, lastname(, profile_picture)?\)\)/,
+      );
       expect(source).toContain("works = proj.work || []");
       expect(source).toContain("loadError");
     },

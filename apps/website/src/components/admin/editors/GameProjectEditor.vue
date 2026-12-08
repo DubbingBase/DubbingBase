@@ -250,6 +250,7 @@ import { MEDIA_EMBED, mediaRefFromEmbed, validateDubbingLanguage } from "@app/sh
 import { ref, onMounted, computed, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
+  EDITOR_CREDIT_SELECT,
   createDubbingProjectSaveClient,
   createRequestId,
   createStableRequestIdFactory,
@@ -844,7 +845,7 @@ const {
       const { data: proj, error: projectError } = await supabase
         .from("dubbing_projects")
         .select(
-          `*, studios(name), work(*, voice_actors(firstname, lastname, profile_picture)), ${MEDIA_EMBED}`,
+          `*, studios(name), work(${EDITOR_CREDIT_SELECT}, voice_actors(firstname, lastname, profile_picture)), ${MEDIA_EMBED}`,
         )
         .eq("id", projectId)
         .single();

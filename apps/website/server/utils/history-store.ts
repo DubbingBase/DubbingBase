@@ -67,7 +67,7 @@ export async function loadCurrentRows(
       ? supabase
           .from("work")
           .select(
-            "id, updated_at, performance, reviewed_status, character_name, voice_actor_id, note",
+            "id, updated_at, performance, reviewed_status, character_name:saved_credit_character_name, voice_actor_id, note",
           )
           .in("id", numericIds(idsByType.work.values()))
       : null,

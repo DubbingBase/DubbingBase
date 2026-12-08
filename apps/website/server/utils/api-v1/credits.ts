@@ -44,7 +44,7 @@ export const Credit = v.object({
 
 export type CreditOutput = v.InferOutput<typeof Credit>;
 
-export const CREDIT_SELECT = `id, dubbing_project_id, character_name, actor_id, game_character_id, movie_character_id, show_character_id, performance, note, reviewed_status, updated_at, voice_actors(id, firstname, lastname), game_character:game_characters(name, cast_order:game_cast_order_entries(position)), movie_character:movie_characters(name), show_character:show_characters(name), dubbing_projects(language, ${MEDIA_EMBED})`;
+export const CREDIT_SELECT = `id, dubbing_project_id, character_name:saved_credit_character_name, actor_id, game_character_id, movie_character_id, show_character_id, performance, note, reviewed_status, updated_at, voice_actors(id, firstname, lastname), game_character:game_characters(name, cast_order:game_cast_order_entries(position)), movie_character:movie_characters(name), show_character:show_characters(name), dubbing_projects(language, ${MEDIA_EMBED})`;
 
 const CreditRow = v.object({
   id: v.number(),
