@@ -121,6 +121,7 @@
     }
   },
   "common": {
+    "dismiss": "Écarter",
     "actions": "Actions",
     "loading": "Chargement…",
     "loadMore": "Charger plus",

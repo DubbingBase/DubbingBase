@@ -122,6 +122,7 @@
     }
   },
   "common": {
+    "dismiss": "Dismiss",
     "actions": "Actions",
     "loading": "Loading…",
     "loadMore": "Load more",
