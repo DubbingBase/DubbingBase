@@ -457,7 +457,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import {
   DialogClose,
   DialogContent,
@@ -483,7 +483,7 @@ definePageMeta({ layout: "admin", middleware: "admin" });
 
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
-const groups = ref<DuplicateWorkGroup[]>([]);
+const groups = shallowRef<DuplicateWorkGroup[]>([]);
 const cursor = ref<number | null>(0);
 const currentIndex = ref(0);
 const totalGroups = ref(0);
@@ -663,7 +663,7 @@ async function loadNextPage(): Promise<void> {
   let succeeded = false;
   try {
     const page = await loadPage(cursor.value);
-    groups.value.push(...page.items);
+    groups.value = [...groups.value, ...page.items];
     cursor.value = page.nextCursor;
     totalGroups.value = page.totalGroups;
     succeeded = true;
@@ -695,7 +695,7 @@ async function mergeGroup(): Promise<void> {
       },
     });
     confirmOpen.value = false;
-    groups.value.splice(currentIndex.value, 1);
+    groups.value = groups.value.filter((_, index) => index !== currentIndex.value);
     totalGroups.value = Math.max(totalGroups.value - 1, 0);
     canonicalId.value = 0;
     notice.value = t("admin.duplicatesWork.mergeSucceeded");

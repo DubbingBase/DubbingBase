@@ -32,12 +32,15 @@ export async function getWorkByActor(actorId: number) {
   const supabase = useSupabaseAdmin();
   const { data, error } = await supabase
     .from("work")
-    .select(`*, character_name, voice_actors(*), dubbing_projects(*, ${MEDIA_EMBED})`)
+    .select(
+      `*, display_character_name:character_name, voice_actors(*), dubbing_projects(*, ${MEDIA_EMBED})`,
+    )
     .eq("actor_id", actorId);
 
   if (error) return [];
-  return (data || []).map((row) => ({
+  return (data || []).map(({ display_character_name, ...row }) => ({
     ...row,
+    character_name: display_character_name,
     dubbing_projects: row.dubbing_projects ? withContentRef(row.dubbing_projects) : null,
   }));
 }
