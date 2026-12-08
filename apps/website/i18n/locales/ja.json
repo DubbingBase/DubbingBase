@@ -683,6 +683,11 @@
   "admin": {
     "queue": {
       "creditReview": {
+        "provisional": "公開済み · 要確認",
+        "move": "役を保存",
+        "keep": "現在の役を維持",
+        "remove": "クレジットを削除",
+        "confirmRemove": "インポートしたこのクレジットを削除しますか？",
         "title": "確認が必要なWikipediaのクレジット",
         "empty": "確認が必要なWikipediaのクレジットはありません。",
         "open": "確認する",
