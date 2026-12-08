@@ -1,0 +1,42 @@
+<template>
+  <span
+    class="bg-app-surface-muted border-app-border-subtle relative block aspect-[2/3] shrink-0 overflow-hidden rounded-xl border"
+    :class="size ? SIZES[size] : undefined"
+  >
+    <img
+      v-if="src"
+      :src="src"
+      :alt="alt ?? name ?? ''"
+      class="size-full object-cover object-top"
+      loading="lazy"
+      decoding="async"
+      referrerpolicy="no-referrer"
+      @error="emit('error')"
+    />
+    <PortraitPlaceholder v-else :name="name" />
+    <slot />
+  </span>
+</template>
+
+<script setup lang="ts">
+/**
+ * The one portrait of a person or a character: always a 2:3 rectangle, cropped from the top so
+ * faces keep the same ratio whatever the source image, with initials when there is no image.
+ * Size it with `size` or from the parent's width classes; the height always follows the ratio.
+ * Anything in the default slot (a badge, for instance) overlays the image.
+ */
+import PortraitPlaceholder from "./PortraitPlaceholder.vue";
+
+const SIZES = { sm: "w-16", md: "w-24", lg: "w-32" } as const;
+
+withDefaults(
+  defineProps<{
+    src?: string | null;
+    name?: string | null;
+    alt?: string | null;
+    size?: keyof typeof SIZES;
+  }>(),
+  { src: null, name: null, alt: null, size: undefined },
+);
+const emit = defineEmits<{ error: [] }>();
+</script>

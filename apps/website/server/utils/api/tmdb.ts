@@ -211,6 +211,18 @@ export class TMDBClient {
     return this.get(`${contentType}/${contentId}`, undefined, language);
   }
 
+  /**
+   * The summary of a film or show with its cast in the same request: a show's aggregate credits
+   * carry the per-role credit ids that DubbingBase roles reference.
+   */
+  async getMediaSummaryWithCast(contentType: "movie" | "tv", id: number, language?: string) {
+    return this.get(
+      `${contentType}/${id}`,
+      { append_to_response: contentType === "tv" ? "aggregate_credits" : "credits" },
+      language,
+    );
+  }
+
   async fetchMediaCredits(
     mediaType: "movie" | "tv",
     mediaId: number,

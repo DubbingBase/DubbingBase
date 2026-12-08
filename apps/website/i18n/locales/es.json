@@ -1765,6 +1765,10 @@
     "showMore": "Mostrar más apariciones"
   },
   "characterIdentity": {
+    "tvdbTitle": "Personaje de DubbingBase",
+    "tvdbNotRegistered": "«{name}» viene de TVDB y todavía no es un personaje de DubbingBase.",
+    "tvdbCreate": "Crear el personaje",
+    "tvdbLinkExisting": "Vincular a un personaje existente",
     "linkTitle": "Personaje de DubbingBase",
     "notLinked": "Este rol aún no está vinculado a una página de personaje.",
     "unlink": "Desvincular",
@@ -1799,7 +1803,21 @@
     "statLanguages": "Idioma | Idiomas",
     "rolePage": "Página del rol",
     "igdbGame": "Juego en IGDB",
-    "igdbCharacter": "Personaje en IGDB"
+    "igdbCharacter": "Personaje en IGDB",
+    "characterLabel": "Personaje",
+    "about": "Acerca de",
+    "voicedBy": "Doblado por",
+    "noVoiceActors": "Todavía no hay actores de doblaje acreditados.",
+    "unknownLanguage": "Idioma sin especificar",
+    "allLanguages": "Todos los idiomas",
+    "filterLanguage": "Filtrar créditos por idioma",
+    "kindGame": "Videojuego",
+    "kindMovie": "Película",
+    "kindShow": "Serie",
+    "dubbingCredits": "Créditos de doblaje",
+    "dubs": "Dobla a",
+    "showAll": "Ver los {count}",
+    "viewProfile": "Ver perfil"
   },
   "browse": {
     "title": "Explorar {type}",

@@ -398,20 +398,15 @@
                       :to="localePath(`/actor/${item.data.actor.id}`)"
                       class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start border-t theme-border-subtle theme-border sm:border-t-0 pt-3 sm:pt-0 cursor-pointer"
                     >
-                      <div
-                        class="w-16 sm:w-full aspect-[2/3] rounded-xl overflow-hidden theme-surface-raised theme-surface-muted sm:mb-3 flex-shrink-0"
-                      >
-                        <NuxtImg
-                          format="webp"
-                          decoding="async"
-                          loading="lazy"
-                          v-if="item.data.actor.profile_picture"
-                          :src="resolveImageUrl(item.data.actor.profile_picture)"
-                          :alt="item.data.actor.name"
-                          class="w-full h-full object-cover"
-                        />
-                        <PortraitPlaceholder :name="item.data.actor.name" />
-                      </div>
+                      <PortraitFrame
+                        class="w-16 sm:w-full sm:mb-3"
+                        :src="
+                          item.data.actor.profile_picture
+                            ? resolveImageUrl(item.data.actor.profile_picture)
+                            : null
+                        "
+                        :name="item.data.actor.name"
+                      />
                       <div class="flex flex-col min-w-0 flex-1">
                         <span
                           class="text-[10px] theme-text-muted font-semibold uppercase tracking-wider mb-0.5"
@@ -427,11 +422,7 @@
                       v-else
                       class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start border-t theme-border-subtle theme-border sm:border-t-0 pt-3 sm:pt-0"
                     >
-                      <div
-                        class="w-16 sm:w-full aspect-[2/3] rounded-xl overflow-hidden theme-surface-raised theme-surface-muted sm:mb-3 flex-shrink-0"
-                      >
-                        <PortraitPlaceholder />
-                      </div>
+                      <PortraitFrame class="w-16 sm:w-full sm:mb-3" />
                       <div class="flex flex-col min-w-0 flex-1">
                         <span
                           class="text-[10px] theme-text-muted font-semibold uppercase tracking-wider mb-0.5"
@@ -448,16 +439,13 @@
                     <div
                       class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start border-t theme-border-subtle theme-border sm:border-t-0 pt-3 sm:pt-0"
                     >
-                      <div
-                        class="w-16 sm:w-full aspect-[2/3] rounded-xl overflow-hidden theme-surface-raised theme-surface-muted sm:mb-3 relative flex-shrink-0"
+                      <PortraitFrame
+                        class="w-16 sm:w-full sm:mb-3"
+                        :src="imageFor(characterRequest(item))?.src"
+                        :name="item.data.character"
+                        :alt="item.data.character || ''"
+                        @error="reportImageError(characterRequest(item))"
                       >
-                        <CharacterPhoto
-                          :image="imageFor(characterRequest(item))"
-                          :alt="item.data.character || ''"
-                          @error="reportImageError(characterRequest(item))"
-                        >
-                          <PortraitPlaceholder :name="item.data.character" />
-                        </CharacterPhoto>
                         <div
                           v-if="item.work.performance"
                           class="absolute bottom-1 left-1 right-1 flex justify-center"
@@ -472,7 +460,7 @@
                             }}
                           </span>
                         </div>
-                      </div>
+                      </PortraitFrame>
                       <div class="flex flex-col min-w-0 flex-1">
                         <span
                           class="text-[10px] theme-text-muted font-semibold uppercase tracking-wider mb-0.5"
@@ -643,16 +631,13 @@
                         <div
                           class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start border-t theme-border-subtle theme-border sm:border-t-0 pt-3 sm:pt-0"
                         >
-                          <div
-                            class="w-16 sm:w-full aspect-[2/3] rounded-xl overflow-hidden theme-surface-raised theme-surface-muted sm:mb-3 relative flex-shrink-0"
+                          <PortraitFrame
+                            class="w-16 sm:w-full sm:mb-3"
+                            :src="imageFor(characterRequest(item))?.src"
+                            :name="item.data.character"
+                            :alt="item.data.character || ''"
+                            @error="reportImageError(characterRequest(item))"
                           >
-                            <CharacterPhoto
-                              :image="imageFor(characterRequest(item))"
-                              :alt="item.data.character || ''"
-                              @error="reportImageError(characterRequest(item))"
-                            >
-                              <PortraitPlaceholder :name="item.data.character" />
-                            </CharacterPhoto>
                             <div
                               v-if="item.work.performance"
                               class="absolute bottom-1 left-1 right-1 flex justify-center"
@@ -667,7 +652,7 @@
                                 }}
                               </span>
                             </div>
-                          </div>
+                          </PortraitFrame>
                           <div class="flex flex-col min-w-0 flex-1">
                             <span
                               class="text-[10px] theme-text-muted font-semibold uppercase tracking-wider mb-0.5"
@@ -740,7 +725,7 @@ import {
   Megaphone as MegaphoneIcon,
   Smile as SmileIcon,
 } from "lucide-vue-next";
-import CharacterPhoto from "../../components/CharacterPhoto.vue";
+import PortraitFrame from "../../components/PortraitFrame.vue";
 import { useCharacterImages } from "../../composables/useCharacterImages";
 import { useCharacterImageViewport } from "../../composables/useCharacterImageViewport";
 import { computed, ref, watch } from "vue";

@@ -8,18 +8,30 @@ const routeMocks = vi.hoisted(() => {
     getGame: vi.fn(),
     getGameCharacters: vi.fn(),
     fetchMediaSummary: vi.fn(),
+    getMediaSummaryWithCast: vi.fn(),
+    getMediaDetails: vi.fn(),
+    getCharacterProfilePictures: vi.fn(),
     id: String("22222222-2222-4222-8222-222222222222"),
     query,
   };
 });
 
+vi.mock("../services/media", () => ({
+  MediaService: class {
+    getCharacterProfilePictures = routeMocks.getCharacterProfilePictures;
+  },
+}));
 vi.mock("../db/client", () => ({ useSupabaseAdmin: routeMocks.useSupabaseAdmin }));
 vi.mock("../../utils", () => ({
   useIgdbClient: () => ({
     getGame: routeMocks.getGame,
     getGameCharacters: routeMocks.getGameCharacters,
   }),
-  useTmdbClient: () => ({ fetchMediaSummary: routeMocks.fetchMediaSummary }),
+  useTmdbClient: () => ({
+    fetchMediaSummary: routeMocks.fetchMediaSummary,
+    getMediaSummaryWithCast: routeMocks.getMediaSummaryWithCast,
+    getMediaDetails: routeMocks.getMediaDetails,
+  }),
 }));
 
 let handler: typeof import("../../api/characters/[id].get").default;
@@ -318,6 +330,176 @@ describe("GET /api/characters/[id]", () => {
     );
     expect(game.contentType).toBe("video_game");
     expect(game.roles[0].credits).toEqual([expect.objectContaining({ id: 11 })]);
+  });
+
+  it("names the original performer each film role dubs, and the role as credited", async () => {
+    const noWayHome = { id: 5681, kind: "movie", content_id: 634649 };
+    routeMocks.getMediaSummaryWithCast.mockResolvedValue({
+      title: "No Way Home",
+      credits: {
+        cast: [
+          { id: 1136406, cast_id: 7, name: "Tom Holland", profile_path: "/tom.jpg" },
+          { id: 37625, cast_id: 8, name: "Andrew Garfield", profile_path: null },
+        ],
+      },
+    });
+    mockDatabase({
+      movieRoles: [
+        {
+          id: "m-tom",
+          name: "Spider-Man",
+          wikidata_qid: null,
+          tvdb_character_id: null,
+          tmdb_cast_id: 7,
+          media: noWayHome,
+        },
+        {
+          id: "m-andrew",
+          name: "Spider-Man",
+          wikidata_qid: null,
+          tvdb_character_id: null,
+          tmdb_cast_id: 8,
+          media: noWayHome,
+        },
+        {
+          id: "m-unlisted",
+          name: "Spider-Man",
+          wikidata_qid: null,
+          tvdb_character_id: null,
+          tmdb_cast_id: 99,
+          media: noWayHome,
+        },
+      ],
+      works: [
+        ...works,
+        {
+          id: 31,
+          game_character_id: null,
+          movie_character_id: "m-andrew",
+          performance: "dialogues",
+          character_name: "Peter Parker (Andrew Garfield)",
+          note: null,
+          reviewed_status: "accepted",
+          voice_actor: { id: 9, firstname: "Donald", lastname: "Reignoux", profile_picture: null },
+          project: { id: 5, language: "fr-FR", studio_data: null },
+        },
+      ],
+    });
+
+    const page = await (await get()).json();
+
+    const film = page.appearances.find(
+      (appearance: { contentId: number }) => appearance.contentId === 634649,
+    );
+    expect(routeMocks.getMediaSummaryWithCast).toHaveBeenCalledTimes(1);
+    expect(routeMocks.getMediaSummaryWithCast).toHaveBeenCalledWith("movie", 634649, undefined);
+    expect(routeMocks.fetchMediaSummary).not.toHaveBeenCalledWith(634649, "movie", undefined);
+    expect(
+      film.roles.map((role: { id: string; originalPerformer: unknown }) => [
+        role.id,
+        role.originalPerformer,
+      ]),
+    ).toEqual([
+      ["m-tom", { id: 1136406, name: "Tom Holland", profilePicture: "/tom.jpg" }],
+      ["m-andrew", { id: 37625, name: "Andrew Garfield", profilePicture: null }],
+      ["m-unlisted", null],
+    ]);
+    expect(film.roles.find((role: { id: string }) => role.id === "m-andrew").credits).toEqual([
+      expect.objectContaining({ characterName: "Peter Parker (Andrew Garfield)" }),
+    ]);
+  });
+
+  it("ranks the portrait by popularity: TVDB art of a title with more votes beats the game's", async () => {
+    const quiet = { id: 7001, kind: "movie", content_id: 111 };
+    const popular = { id: 7002, kind: "movie", content_id: 222 };
+    routeMocks.fetchMediaSummary.mockImplementation(async (contentId: number) => ({
+      title: `Film ${contentId}`,
+      vote_count: contentId === 222 ? 900 : 5,
+    }));
+    routeMocks.getCharacterProfilePictures.mockImplementation(
+      async (_kind: string, contentId: number) => ({
+        tvdbId: 1,
+        characters: [
+          {
+            id: contentId,
+            name: "Hero",
+            image: `https://artworks.thetvdb.com/banners/characters/${contentId}.jpg`,
+          },
+        ],
+      }),
+    );
+    mockDatabase({
+      movieRoles: [
+        { id: "m-quiet", name: "Hero", wikidata_qid: null, tvdb_character_id: 111, media: quiet },
+        {
+          id: "m-popular",
+          name: "Hero",
+          wikidata_qid: null,
+          tvdb_character_id: 222,
+          media: popular,
+        },
+      ],
+    });
+
+    const page = await (await get()).json();
+
+    expect(page.image).toBe("https://artworks.thetvdb.com/banners/characters/222.jpg");
+    expect(routeMocks.getCharacterProfilePictures).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the game portrait, with no TVDB call, when the game is more widely played", async () => {
+    routeMocks.getGame.mockImplementation(async (id: number) => ({
+      id,
+      name: `Game ${id}`,
+      slug: `game-${id}`,
+      rating_count: 5000,
+      first_release_date: 1_441_065_600,
+      cover: { image_id: `cover-${id}` },
+      screenshots: [{ image_id: `shot-${id}` }],
+      platforms: [{ id: 1, name: "PC" }],
+    }));
+    routeMocks.fetchMediaSummary.mockResolvedValue({ title: "Film", vote_count: 40 });
+    mockDatabase({
+      movieRoles: [
+        {
+          id: "m-1",
+          name: "Hero",
+          wikidata_qid: null,
+          tvdb_character_id: 111,
+          media: { id: 7001, kind: "movie", content_id: 111 },
+        },
+      ],
+    });
+
+    const page = await (await get()).json();
+
+    expect(page.image).toBe("portrait");
+    expect(routeMocks.getCharacterProfilePictures).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an untrusted host", "https://evil.example/x.jpg"],
+    ["a generic actor photo", "https://artworks.thetvdb.com/banners/v4/actor/5/photo/a.jpg"],
+  ])("falls back to the game portrait when TVDB only has %s", async (_label, image) => {
+    routeMocks.getCharacterProfilePictures.mockResolvedValue({
+      tvdbId: 1,
+      characters: [{ id: 111, name: "Hero", image }],
+    });
+    mockDatabase({
+      movieRoles: [
+        {
+          id: "m-1",
+          name: "Hero",
+          wikidata_qid: null,
+          tvdb_character_id: 111,
+          media: { id: 7001, kind: "movie", content_id: 111 },
+        },
+      ],
+    });
+
+    const page = await (await get()).json();
+
+    expect(page.image).toBe("portrait");
   });
 
   it("asks TMDB in the visitor's language and keeps the film when TMDB is unavailable", async () => {

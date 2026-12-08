@@ -1765,6 +1765,10 @@
     "showMore": "Show more appearances"
   },
   "characterIdentity": {
+    "tvdbTitle": "DubbingBase character",
+    "tvdbNotRegistered": "“{name}” comes from TVDB and is not a DubbingBase character yet.",
+    "tvdbCreate": "Create the character",
+    "tvdbLinkExisting": "Link to an existing character",
     "linkTitle": "DubbingBase character",
     "notLinked": "This role is not linked to a character page yet.",
     "unlink": "Unlink",
@@ -1799,7 +1803,21 @@
     "statLanguages": "Language | Languages",
     "rolePage": "Role page",
     "igdbGame": "IGDB game",
-    "igdbCharacter": "IGDB character"
+    "igdbCharacter": "IGDB character",
+    "characterLabel": "Character",
+    "about": "About",
+    "voicedBy": "Voiced by",
+    "noVoiceActors": "No voice actor credited yet.",
+    "unknownLanguage": "Language not specified",
+    "allLanguages": "All languages",
+    "filterLanguage": "Filter credits by language",
+    "kindGame": "Game",
+    "kindMovie": "Movie",
+    "kindShow": "Series",
+    "dubbingCredits": "Dubbing credits",
+    "dubs": "Dubs",
+    "showAll": "Show all {count}",
+    "viewProfile": "View profile"
   },
   "browse": {
     "title": "Browse {type}",

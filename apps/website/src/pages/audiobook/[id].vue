@@ -29,7 +29,7 @@
         <DetailsMetaChip v-if="(audiobook.subjects?.length ?? 0) > 4" variant="tag">
           +{{ (audiobook.subjects?.length ?? 0) - 4 }}
         </DetailsMetaChip>
-        <div class="flex gap-2 ml-2">
+        <div class="contents">
           <DetailsExternalLink
             v-if="audiobook.id"
             :href="`https://openlibrary.org/works/OL${audiobook.id}W`"
