@@ -688,6 +688,7 @@
       "remove": "Supprimer le crédit",
       "confirmRemove": "Supprimer ce crédit importé ?",
       "title": "Crédits Wikipédia à examiner",
+      "navTitle": "Revue des crédits",
       "empty": "Aucun crédit Wikipédia à examiner.",
       "open": "Examiner",
       "findRole": "Rechercher un rôle",

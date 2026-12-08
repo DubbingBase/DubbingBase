@@ -94,7 +94,7 @@ const navItems = computed(() => [
     icon: `<svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 7.89H18"/></svg>`,
   },
   {
-    name: t("admin.creditReview.title"),
+    name: t("admin.creditReview.navTitle"),
     path: "/admin/wikipedia-credit-review",
     icon: `<svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7 3h7l4 4v14H7z"/></svg>`,
   },

@@ -689,6 +689,7 @@
       "remove": "Delete credit",
       "confirmRemove": "Delete this imported credit?",
       "title": "Wikipedia credits to review",
+      "navTitle": "Credit review",
       "empty": "No Wikipedia credits need review.",
       "open": "Review",
       "findRole": "Find a title role",

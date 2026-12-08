@@ -689,6 +689,7 @@
       "remove": "クレジットを削除",
       "confirmRemove": "インポートしたこのクレジットを削除しますか？",
       "title": "確認が必要なWikipediaのクレジット",
+      "navTitle": "クレジットの確認",
       "empty": "確認が必要なWikipediaのクレジットはありません。",
       "open": "確認する",
       "findRole": "作品内の役を検索",
