@@ -137,7 +137,7 @@ function createSupabaseMock(options?: {
             dubbing_project_id: 25,
             voice_actor_id: 41,
             actor_id: 12,
-            character_name: " Rôle libre ",
+            display_character_name: " Rôle libre ",
             performance: "dialogues",
             status: "user",
           },
