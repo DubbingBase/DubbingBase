@@ -5,6 +5,8 @@ import { ApiError } from "../../../../../utils/api-v1/errors";
 import {
   Credit,
   creditCastRank,
+  creditCharacterName,
+  findCreditRoleName,
   creditEtag,
   mutateCredits,
   notifyCreditChange,
@@ -111,6 +113,26 @@ export const route = defineApiRoute({
       }
       castOrderVersion = order.version;
     }
+    const requestedRole = {
+      game_character_id:
+        body.game_character_id === undefined ? row.game_character_id : body.game_character_id,
+      movie_character_id:
+        body.movie_character_id === undefined ? row.movie_character_id : body.movie_character_id,
+      show_character_id:
+        body.show_character_id === undefined ? row.show_character_id : body.show_character_id,
+    };
+    const roleChanged =
+      requestedRole.game_character_id !== row.game_character_id ||
+      requestedRole.movie_character_id !== row.movie_character_id ||
+      requestedRole.show_character_id !== row.show_character_id;
+    const requestedLabel =
+      body.character_name === undefined ? row.character_name : body.character_name;
+    const roleName =
+      requestedLabel === null
+        ? roleChanged
+          ? await findCreditRoleName(event, requestedRole)
+          : creditCharacterName({ ...row, character_name: null })
+        : null;
     const [written] = await mutateCredits(
       event,
       auth.userId,
@@ -131,7 +153,7 @@ export const route = defineApiRoute({
     const projectId = written?.after?.dubbing_project_id;
     notifyCreditChange(event, auth.userId, {
       entityId: `${key.contentType}/${key.contentId}`,
-      subject: row.character_name ?? `Credit #${params.workId}`,
+      subject: creditCharacterName(row) ?? `Credit #${params.workId}`,
       detail: `Credit updated · ${Object.keys(body)
         .map((field) => field.replace(/_/g, " "))
         .join(", ")}`,
@@ -158,6 +180,9 @@ export const route = defineApiRoute({
       {
         ...row,
         ...after,
+        character_name: after.character_name ?? roleName,
+        movie_character: null,
+        show_character: null,
         game_character:
           after.cast_rank === null ? null : { cast_order: { position: after.cast_rank } },
       },

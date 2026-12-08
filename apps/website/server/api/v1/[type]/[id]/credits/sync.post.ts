@@ -4,6 +4,7 @@ import * as v from "valibot";
 import { defineApiRoute } from "../../../../../utils/api-v1/define";
 import { ApiError } from "../../../../../utils/api-v1/errors";
 import {
+  creditCharacterName,
   mutateCredits,
   notifyCreditChange,
   requireMedia,
@@ -308,7 +309,7 @@ export const route = defineApiRoute({
         const { data: works, error: worksError } = await supabase
           .from("work")
           .select(
-            "id, character_name, actor_id, game_character_id, movie_character_id, show_character_id, performance, updated_at",
+            "id, character_name, actor_id, game_character_id, movie_character_id, show_character_id, performance, updated_at, game_character:game_characters(name), movie_character:movie_characters(name), show_character:show_characters(name)",
           )
           .eq("dubbing_project_id", project.id)
           .eq("voice_actor_id", item.voice_actor_id);
@@ -316,7 +317,8 @@ export const route = defineApiRoute({
         const wanted = item.character_name.toLowerCase();
         const sameRole = (works ?? []).filter(
           (work) =>
-            work.actor_id === item.actor_id && work.character_name?.trim().toLowerCase() === wanted,
+            work.actor_id === item.actor_id &&
+            creditCharacterName(work)?.trim().toLowerCase() === wanted,
         );
         // A film or show credit is identified by its character when it has one, like a game credit by its
         // game character: the same character is the same credit whatever it is called, and another
@@ -375,7 +377,7 @@ export const route = defineApiRoute({
           const unlinked = (works ?? []).filter(
             (work) =>
               work.game_character_id === null &&
-              work.character_name?.trim().toLowerCase() === wanted,
+              creditCharacterName(work)?.trim().toLowerCase() === wanted,
           );
           if (unlinked.length > 0) {
             throw new ApiError(
@@ -390,7 +392,7 @@ export const route = defineApiRoute({
           // the new one. Complete it in place with PATCH instead of adding a second credit.
           const nameless = (works ?? []).filter(
             (work) =>
-              (work.character_name?.trim() ?? "") === "" &&
+              (creditCharacterName(work)?.trim() ?? "") === "" &&
               work.actor_id === item.actor_id &&
               // Like the named-role match: an omitted link is compatible with a linked credit.
               (item.game_character_id === null ||

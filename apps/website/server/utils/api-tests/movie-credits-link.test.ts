@@ -58,13 +58,15 @@ let handle: (request: Request) => Promise<Response>;
 beforeAll(async () => {
   vi.stubGlobal("defineEventHandler", defineEventHandler);
   vi.stubGlobal("readBody", readBody);
-  const [sync, patch] = await Promise.all([
+  const [sync, patch, get] = await Promise.all([
     import("../../api/v1/[type]/[id]/credits/sync.post"),
     import("../../api/v1/[type]/[id]/credits/[workId].patch"),
+    import("../../api/v1/[type]/[id]/credits/[workId].get"),
   ]);
   const router = createRouter();
   router.post("/:type/:id/credits/sync", sync.default);
   router.patch("/:type/:id/credits/:workId", patch.default);
+  router.get("/:type/:id/credits/:workId", get.default);
   const app = createApp();
   app.use(router);
   handle = toWebHandler(app);
@@ -229,6 +231,55 @@ describe("credits sync with a movie character", () => {
     });
   });
 
+  it("matches an imported role without a copied label when a sync retry omits the role ID", async () => {
+    tables.work = [
+      credit({
+        character_name: null,
+        movie_character_id: roleId,
+        movie_character: { name: "Ratchet" },
+      }),
+    ];
+    const retry = await request(
+      "/movies/234004/credits/sync?dry_run=true",
+      "POST",
+      syncBody({ movie_character_id: null }),
+    );
+
+    expect((await retry.json()).data[0]).toMatchObject({
+      action: "unchanged",
+      credit: "/api/v1/movies/234004/credits/9",
+    });
+    expect(routeMocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [null, "Ratchet"],
+    ["Ratchet (young)", "Ratchet (young)"],
+  ])(
+    "returns the linked role's name when the credit has no label (%s)",
+    async (label, expected) => {
+      tables.work = [
+        credit({
+          character_name: label,
+          movie_character_id: roleId,
+          movie_character: { name: "Ratchet" },
+          dubbing_projects: { language: "fr-FR", media: movie },
+          voice_actors: tables.voice_actors,
+          note: null,
+          reviewed_status: "accepted",
+        }),
+      ];
+
+      const response = await request("/movies/234004/credits/9", "GET");
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        character_name: expected,
+        movie_character_id: roleId,
+      });
+    },
+  );
+
   it("does not add a second credit when a retry leaves the movie character out", async () => {
     tables.work = [credit({ movie_character_id: roleId })];
     const retry = await request(
@@ -311,6 +362,36 @@ describe("PATCH /movies/{id}/credits/{workId}", () => {
       p_user_id: "admin-user",
       p_operation: "update",
       p_items: [{ work_id: 9, expected_updated_at: version, movie_character_id: roleId }],
+    });
+  });
+
+  it("returns the new role label when relinking a credit without a saved label", async () => {
+    tables.work = {
+      ...credit({
+        character_name: null,
+        movie_character_id: roleId,
+        movie_character: { name: "Ratchet" },
+      }),
+      note: null,
+      reviewed_status: "accepted",
+      voice_actors: tables.voice_actors,
+      dubbing_projects: { language: "fr-FR", media: movie },
+    };
+    const newRole = "22222222-2222-4222-8222-222222222222";
+    tables.movie_characters = { id: newRole, name: "Clank", media: movie };
+    routeMocks.rpc.mockResolvedValue({
+      data: [{ work_id: 9, created: false, after: { ...written(newRole), character_name: null } }],
+      error: null,
+    });
+
+    const response = await request("/movies/234004/credits/9", "PATCH", {
+      movie_character_id: newRole,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      movie_character_id: newRole,
+      character_name: "Clank",
     });
   });
 
