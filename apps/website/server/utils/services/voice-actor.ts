@@ -10,6 +10,7 @@ export interface WikipediaCredit {
   lastname: string;
   originalActor: string;
   sourceCharacterName: string | null;
+  sourceRoleName?: string;
   actorId: number | null;
   legacyActorId?: number;
   role: { reference: string; name: string } | null;
@@ -52,6 +53,7 @@ export async function applyWikipediaCredits(
     lastname: credit.lastname,
     original_actor: credit.originalActor,
     source_character_name: credit.sourceCharacterName,
+    ...(credit.sourceRoleName ? { source_role_name: credit.sourceRoleName } : {}),
     actor_id: credit.actorId,
     ...(credit.legacyActorId !== undefined ? { legacy_actor_id: credit.legacyActorId } : {}),
     role_reference: credit.role?.reference ?? null,

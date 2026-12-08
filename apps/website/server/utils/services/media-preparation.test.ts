@@ -399,7 +399,7 @@ describe("batched media credit extraction", () => {
     },
   );
 
-  it("keeps the ambiguous Digger role pending while resolving Hannah from the same revision", async () => {
+  it("publishes the named Digger role provisionally without guessing a cast reference", async () => {
     const page = corpus.pages.find((entry) => entry.id === "fr-digger");
     const section = page?.sections[0];
     if (!page || !section) throw new Error("Missing Digger corpus fixture");
@@ -438,8 +438,8 @@ describe("batched media credit extraction", () => {
       model: "fixture-model",
     });
     extractionMocks.applyWikipediaCredits.mockResolvedValue({
-      newVoiceActors: 1,
-      creditsAdded: 1,
+      newVoiceActors: 2,
+      creditsAdded: 2,
       creditsOverlapped: 0,
       creditsPending: 1,
     });
@@ -459,7 +459,15 @@ describe("batched media credit extraction", () => {
         },
         cache: new SimpleCache(() => null),
       }),
-    ).resolves.toMatchObject({ ok: true, creditsAdded: 1, creditsPending: 1 });
+    ).resolves.toMatchObject({ ok: true, creditsAdded: 2, creditsPending: 1 });
+
+    expect(extractionMocks.llmGenerateObject).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.anything(),
+      expect.objectContaining({
+        systemInstruction: expect.stringContaining("still output one item with performance: null"),
+      }),
+    );
 
     expect(extractionMocks.applyWikipediaCredits).toHaveBeenCalledWith(
       42,
@@ -471,6 +479,8 @@ describe("batched media credit extraction", () => {
         expect.objectContaining({
           role: null,
           sourceCharacterName: "Curtis Markson, interprétant Digger Rockwell",
+          sourceRoleName: "Curtis Markson, interprétant Digger Rockwell",
+          actorId: 18,
         }),
       ],
     );

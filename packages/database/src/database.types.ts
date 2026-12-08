@@ -1108,6 +1108,7 @@ export type Database = {
           id: number;
           language: string;
           page_id: number;
+          provisional_role_id: string | null;
           reason: string;
           resolution: string | null;
           resolved_at: string | null;
@@ -1126,6 +1127,7 @@ export type Database = {
           id?: never;
           language: string;
           page_id: number;
+          provisional_role_id?: string | null;
           reason: string;
           resolution?: string | null;
           resolved_at?: string | null;
@@ -1143,6 +1145,7 @@ export type Database = {
           id?: never;
           language?: string;
           page_id?: number;
+          provisional_role_id?: string | null;
           reason?: string;
           resolution?: string | null;
           resolved_at?: string | null;

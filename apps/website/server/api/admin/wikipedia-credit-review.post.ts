@@ -6,6 +6,7 @@ import { invalidateKnownContentIds } from "../../utils/db/known-content-ids";
 const positiveId = v.pipe(v.number(), v.safeInteger(), v.minValue(1));
 const decision = v.variant("action", [
   v.strictObject({ action: v.literal("dismiss"), id: positiveId }),
+  v.strictObject({ action: v.literal("remove"), id: positiveId }),
   v.pipe(
     v.strictObject({
       action: v.literal("publish"),
@@ -49,6 +50,6 @@ export default defineAdminHandler(async (event, admin) => {
     }
     throw error;
   }
-  if (input.action === "publish") await invalidateKnownContentIds();
+  if (input.action !== "dismiss") await invalidateKnownContentIds();
   return { workId: data };
 });

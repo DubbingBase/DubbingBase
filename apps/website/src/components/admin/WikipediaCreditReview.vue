@@ -35,12 +35,19 @@
               >
                 Wikipedia
               </a>
+              <span v-if="item.provisionalWorkId" class="theme-text-muted">
+                {{ t("admin.queue.creditReview.provisional") }}
+              </span>
               <span class="theme-text-muted">{{
                 t(`admin.queue.creditReview.reason.${item.reason}`)
               }}</span>
             </div>
           </div>
-          <button type="button" class="theme-text underline text-sm" @click="selectItem(item.id)">
+          <button
+            type="button"
+            class="theme-text underline text-sm"
+            @click="selectItem(item.id, item.provisionalRoleId)"
+          >
             {{ t("admin.queue.creditReview.open") }}
           </button>
         </div>
@@ -76,7 +83,10 @@
               class="theme-input rounded-lg border theme-border px-3 py-2"
             />
           </label>
-          <AdminFormField :label="t('admin.queue.creditReview.voiceActor')">
+          <AdminFormField
+            v-if="!item.provisionalRoleId"
+            :label="t('admin.queue.creditReview.voiceActor')"
+          >
             <AdminAsyncAutocomplete
               v-model="voiceActorId"
               :search-fn="lookups.searchVoiceActors"
@@ -96,7 +106,7 @@
               class="theme-input rounded-lg border theme-border px-3 py-2"
             />
           </label>
-          <label class="grid gap-1 text-sm theme-text">
+          <label v-if="!item.provisionalRoleId" class="grid gap-1 text-sm theme-text">
             {{ t("admin.queue.creditReview.existingWork") }}
             <select
               v-model.number="existingWorkId"
@@ -122,12 +132,19 @@
               class="theme-text underline font-medium disabled:opacity-50"
               :disabled="
                 saving ||
+                (item.provisionalRoleId !== null && !item.provisionalWorkId) ||
                 !roleId ||
                 (roleId === 'new' && !roleName) ||
                 (item.reason === 'existing_credit' && !existingWorkId)
               "
             >
-              {{ t("admin.queue.creditReview.publish") }}
+              {{
+                t(
+                  item.provisionalRoleId
+                    ? "admin.queue.creditReview.move"
+                    : "admin.queue.creditReview.publish",
+                )
+              }}
             </button>
             <button
               type="button"
@@ -135,7 +152,16 @@
               :disabled="saving"
               @click="dismiss"
             >
-              {{ t("common.dismiss") }}
+              {{ t(item.provisionalWorkId ? "admin.queue.creditReview.keep" : "common.dismiss") }}
+            </button>
+            <button
+              v-if="item.provisionalWorkId"
+              type="button"
+              class="theme-status-danger-text text-sm disabled:opacity-50"
+              :disabled="saving"
+              @click="removeCredit"
+            >
+              {{ t("admin.queue.creditReview.remove") }}
             </button>
           </div>
         </form>
@@ -192,10 +218,10 @@ const { data: options, error: rolesError } = useAsyncData(
   { watch: [selectedId, debouncedRoleQuery, voiceActorId], server: false },
 );
 
-function selectItem(id: number) {
+function selectItem(id: number, provisionalRoleId: string | null) {
   if (saving.value) return;
   selectedId.value = selectedId.value === id ? null : id;
-  roleId.value = "";
+  roleId.value = provisionalRoleId ?? "";
   roleQuery.value = "";
   roleName.value = "";
   voiceActorId.value = null;
@@ -204,13 +230,13 @@ function selectItem(id: number) {
   submitError.value = "";
 }
 
-async function resolve(action: "publish" | "dismiss") {
+async function resolve(action: "publish" | "dismiss" | "remove") {
   const id = selectedId.value;
   if (id === null || saving.value) return;
   saving.value = true;
   submitError.value = "";
   const body =
-    action === "dismiss"
+    action !== "publish"
       ? { action, id }
       : {
           action,
@@ -234,6 +260,10 @@ async function resolve(action: "publish" | "dismiss") {
 
 async function publish() {
   await resolve("publish");
+}
+
+async function removeCredit() {
+  if (window.confirm(t("admin.queue.creditReview.confirmRemove"))) await resolve("remove");
 }
 
 async function dismiss() {

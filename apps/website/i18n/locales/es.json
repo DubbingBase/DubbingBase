@@ -684,6 +684,11 @@
   "admin": {
     "queue": {
       "creditReview": {
+        "provisional": "Publicado · pendiente de revisión",
+        "move": "Guardar papel",
+        "keep": "Mantener el papel actual",
+        "remove": "Eliminar crédito",
+        "confirmRemove": "¿Eliminar este crédito importado?",
         "title": "Créditos de Wikipedia por revisar",
         "empty": "No hay créditos de Wikipedia por revisar.",
         "open": "Revisar",

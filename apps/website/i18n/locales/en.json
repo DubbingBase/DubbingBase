@@ -684,6 +684,11 @@
   "admin": {
     "queue": {
       "creditReview": {
+        "provisional": "Published · needs review",
+        "move": "Save role",
+        "keep": "Keep current role",
+        "remove": "Delete credit",
+        "confirmRemove": "Delete this imported credit?",
         "title": "Wikipedia credits to review",
         "empty": "No Wikipedia credits need review.",
         "open": "Review",
