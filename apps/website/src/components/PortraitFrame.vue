@@ -1,11 +1,13 @@
 <template>
-  <span
+  <div
     class="bg-app-surface-muted border-app-border-subtle relative block aspect-[2/3] shrink-0 overflow-hidden rounded-xl border"
     :class="size ? SIZES[size] : undefined"
   >
     <img
       v-if="src"
+      :key="src"
       :src="src"
+      :data-character-image-source="imageSource"
       :alt="alt ?? name ?? ''"
       class="size-full object-cover object-top"
       loading="lazy"
@@ -15,7 +17,7 @@
     />
     <PortraitPlaceholder v-else :name="name" />
     <slot />
-  </span>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -26,12 +28,14 @@
  * Anything in the default slot (a badge, for instance) overlays the image.
  */
 import PortraitPlaceholder from "./PortraitPlaceholder.vue";
+import type { CharacterImage } from "../composables/useCharacterImages";
 
 const SIZES = { sm: "w-16", md: "w-24", lg: "w-32" } as const;
 
 withDefaults(
   defineProps<{
     src?: string | null;
+    imageSource?: CharacterImage["source"];
     name?: string | null;
     alt?: string | null;
     size?: keyof typeof SIZES;
