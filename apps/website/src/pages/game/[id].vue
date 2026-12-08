@@ -17,7 +17,7 @@
           <StarIcon class="w-4 h-4 theme-rating fill-current" />
           {{ (game.rating / 10).toFixed(1) }}
         </DetailsMetaChip>
-        <div v-if="game.slug" class="flex gap-2 ml-2">
+        <div v-if="game.slug" class="contents">
           <DetailsExternalLink
             :href="`https://www.igdb.com/games/${game.slug}`"
             :label="$t('game.igdb')"

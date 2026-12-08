@@ -67,8 +67,8 @@
                 #{{ character.tvdbCharacterId }}
               </DetailsMetaChip>
               <NuxtLink
-                v-if="character.source !== 'tvdb' && character.globalCharacter"
-                :to="localePath(`/characters/${character.globalCharacter.id}`)"
+                v-if="globalCharacter"
+                :to="localePath(`/characters/${globalCharacter.id}`)"
                 class="text-sm font-medium theme-primary-text hover:underline"
               >
                 {{ $t("characterIdentity.viewAcrossTitles") }}
@@ -111,6 +111,27 @@
       </DetailsActionBar>
 
       <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 md:px-8 md:py-10">
+        <template v-if="character.source === 'tvdb'">
+          <CharacterLinkPanel
+            v-if="character.role"
+            class="mb-8 max-w-4xl"
+            :role-kind="character.role.kind"
+            :role-id="character.role.id"
+            :role-name="character.name"
+            :updated-at="character.role.updatedAt"
+            :global-character="character.role.globalCharacter"
+            @changed="refresh()"
+          />
+          <CharacterTvdbRegisterPanel
+            v-else
+            class="mb-8 max-w-4xl"
+            :media-type="tvdbMedia.type"
+            :media-id="tvdbMedia.id"
+            :tvdb-character-id="character.id"
+            :name="character.name"
+            @changed="refresh()"
+          />
+        </template>
         <CharacterLinkPanel
           v-if="
             character.source === 'game' ||
@@ -237,6 +258,7 @@
 
 <script setup lang="ts">
 import CharacterLinkPanel from "../../../components/character/CharacterLinkPanel.vue";
+import CharacterTvdbRegisterPanel from "../../../components/character/CharacterTvdbRegisterPanel.vue";
 import DetailsBackLink from "../../../components/layout/details/DetailsBackLink.vue";
 import DetailsEmptyState from "../../../components/layout/details/DetailsEmptyState.vue";
 import DetailsExternalLink from "../../../components/layout/details/DetailsExternalLink.vue";
@@ -276,9 +298,26 @@ const {
 // role is not linked yet). Admins open a role with `?manage=1`, which the global page links to.
 // The server redirects everyone without it, so the cached HTML never shows a role to visitors.
 const { isAdmin } = useClientUser();
+/** The film or show the TVDB character is read in (from the link's query). */
+const tvdbMedia = computed(() => ({
+  type: route.query.mediaType === "tv" ? ("tv" as const) : ("movie" as const),
+  id: Number(route.query.mediaId),
+}));
+const globalCharacter = computed(() => {
+  const value = character.value;
+  if (value?.source === "tvdb") return value.role?.globalCharacter ?? null;
+  return value?.globalCharacter ?? null;
+});
 const managesRole = computed(() => route.query.manage === "1");
 function visitorDestination(): string | null {
   const value = character.value;
+  // A TVDB character is an admin tool: visitors get the global character when one is linked, else the title.
+  if (value?.source === "tvdb") {
+    if (value.role?.globalCharacter) {
+      return localePath(`/characters/${value.role.globalCharacter.id}`);
+    }
+    return localePath(`/${tvdbMedia.value.type === "tv" ? "show" : "movie"}/${tvdbMedia.value.id}`);
+  }
   if (value?.source !== "game" && value?.source !== "movie" && value?.source !== "show") {
     return null;
   }

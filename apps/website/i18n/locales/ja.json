@@ -1765,6 +1765,10 @@
     "showMore": "さらに表示"
   },
   "characterIdentity": {
+    "tvdbTitle": "DubbingBaseのキャラクター",
+    "tvdbNotRegistered": "「{name}」はTVDBのキャラクターで、まだDubbingBaseのキャラクターではありません。",
+    "tvdbCreate": "キャラクターを作成",
+    "tvdbLinkExisting": "既存のキャラクターにリンク",
     "linkTitle": "DubbingBaseキャラクター",
     "notLinked": "この役はまだキャラクターページにリンクされていません。",
     "unlink": "リンク解除",
@@ -1799,7 +1803,21 @@
     "statLanguages": "言語",
     "rolePage": "役の詳細",
     "igdbGame": "IGDBのゲーム",
-    "igdbCharacter": "IGDBのキャラクター"
+    "igdbCharacter": "IGDBのキャラクター",
+    "characterLabel": "キャラクター",
+    "about": "概要",
+    "voicedBy": "声の出演",
+    "noVoiceActors": "クレジットされた声優はまだいません。",
+    "unknownLanguage": "言語不明",
+    "allLanguages": "すべての言語",
+    "filterLanguage": "言語でクレジットを絞り込む",
+    "kindGame": "ゲーム",
+    "kindMovie": "映画",
+    "kindShow": "シリーズ",
+    "dubbingCredits": "吹替クレジット",
+    "dubs": "吹替対象:",
+    "showAll": "{count}件すべて表示",
+    "viewProfile": "プロフィールを見る"
   },
   "browse": {
     "title": "{type}を探す",

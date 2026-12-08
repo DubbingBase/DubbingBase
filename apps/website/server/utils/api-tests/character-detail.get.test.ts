@@ -56,12 +56,20 @@ beforeAll(async () => {
   handler = (await import("../../api/character/[source]/[id].get")).default;
 });
 
+/** A Supabase stub whose every query ends with the given role row (or none): the TVDB view looks one up. */
+function supabaseWithRole(role: unknown) {
+  const query: Record<string, unknown> = {};
+  for (const method of ["select", "eq", "order", "limit"]) query[method] = () => query;
+  query.maybeSingle = async () => ({ data: role, error: null });
+  return { from: () => query };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   routeMocks.source = "tvdb";
   routeMocks.id = "77";
   routeMocks.query = { mediaType: "movie", mediaId: "456" };
-  routeMocks.useSupabaseAdmin.mockReturnValue({});
+  routeMocks.useSupabaseAdmin.mockReturnValue(supabaseWithRole(null));
   routeMocks.getMediaWithVoiceActors.mockResolvedValue({
     media: {
       title: "Batman",
@@ -127,6 +135,37 @@ describe("GET /api/character/:source/:id", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       appearances: [{ originalPerformers: [{ id: 123 }], credits: [{ id: 20 }] }],
+    });
+  });
+
+  it("reports no registered role for a TVDB character DubbingBase does not know yet", async () => {
+    const app = createApp();
+    app.use("/tvdb/77", handler);
+    const response = await toWebHandler(app)(new Request("http://localhost/tvdb/77"));
+
+    expect(await response.json()).toMatchObject({ source: "tvdb", role: null });
+  });
+
+  it("returns the registered role and its global character so an admin can manage the link", async () => {
+    routeMocks.useSupabaseAdmin.mockReturnValue(
+      supabaseWithRole({
+        id: "role-1",
+        updated_at: "2026-12-01T10:00:00Z",
+        global: { id: "char-1", name: "Joker", localized_names: {} },
+      }),
+    );
+
+    const app = createApp();
+    app.use("/tvdb/77", handler);
+    const response = await toWebHandler(app)(new Request("http://localhost/tvdb/77"));
+
+    expect(await response.json()).toMatchObject({
+      role: {
+        kind: "movie",
+        id: "role-1",
+        updatedAt: "2026-12-01T10:00:00Z",
+        globalCharacter: { id: "char-1", name: "Joker" },
+      },
     });
   });
 

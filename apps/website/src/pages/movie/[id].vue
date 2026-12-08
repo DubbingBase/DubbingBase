@@ -20,7 +20,7 @@
           <StarIcon class="w-4 h-4 theme-rating fill-current" />
           {{ movie.vote_average?.toFixed(1) }}
         </DetailsMetaChip>
-        <div class="flex gap-2 ml-2">
+        <div class="contents">
           <DetailsExternalLink
             :href="`https://www.themoviedb.org/movie/${movie.id}`"
             :label="$t('common.tmdb')"
@@ -706,11 +706,12 @@ function characterDetailPath(
     const roleId = actor.movieCharacterId ?? savedTvdbRole(actor)?.roleId;
     if (roleId) return localePath(`/character/movie/${roleId}`);
   }
-  const characterId = characterIdFor(actor.characterImageRequest);
+  // The TVDB view is an admin tool (register or link the character); visitors get no link here.
+  const characterId = isAdmin.value ? characterIdFor(actor.characterImageRequest) : undefined;
   return characterId
     ? localePath({
         path: `/character/tvdb/${characterId}`,
-        query: { mediaType: "movie", mediaId: route.params.id },
+        query: { manage: "1", mediaType: "movie", mediaId: route.params.id },
       })
     : undefined;
 }

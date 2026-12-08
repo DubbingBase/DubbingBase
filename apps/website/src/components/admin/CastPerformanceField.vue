@@ -25,14 +25,12 @@
 </template>
 
 <script setup lang="ts">
+import { PERFORMANCE_TYPES } from "~/composables/usePerformanceLabel";
+
 /** Performance type chips (dialogues, chant, narration...) shared by the cast editors. */
 const { t } = useI18n();
 const performance = defineModel<string>({ required: true });
-const options = computed(() => [
-  { value: "dialogues", label: t("admin.movieEditor.dialogues") },
-  { value: "dialogues & chant", label: t("admin.movieEditor.dialoguesAndChant") },
-  { value: "chant", label: t("admin.movieEditor.chant") },
-  { value: "bruitages", label: t("projectEditor.performanceBruitages") },
-  { value: "narration", label: t("projectEditor.performanceNarration") },
-]);
+const options = computed(() =>
+  PERFORMANCE_TYPES.map((type) => ({ value: type.value, label: t(type.labelKey) })),
+);
 </script>

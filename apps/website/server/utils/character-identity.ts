@@ -1,3 +1,5 @@
+import { findTmdbCastEntry } from "./api-v1/movie-characters";
+import { findTmdbCreditRole } from "./api-v1/show-characters";
 import type { H3Event } from "h3";
 import {
   MEDIA_EMBED,
@@ -5,9 +7,11 @@ import {
   parseCharacterLabels,
   readProperty,
   resolveCharacterName,
+  selectTvdbCharacter,
   type CharacterLabels,
 } from "@app/shared-logic";
 import { useIgdbClient, useTmdbClient } from ".";
+import { MediaService } from "./services/media";
 import { useSupabaseAdmin } from "./db/client";
 import { asString } from "./narrow";
 import { gameCharacterError } from "./game-character-validation";
@@ -104,6 +108,8 @@ export interface CharacterPageCredit {
   performance: string | null;
   note: string | null;
   reviewedStatus: string | null;
+  /** The role as credited in this dub (for example "Spider-Man (Andrew Garfield)"). */
+  characterName: string | null;
 }
 
 export interface CharacterPageRole {
@@ -121,6 +127,8 @@ export interface CharacterPageRole {
   species: string | null;
   /** Games only: the role's position in the game's cast order (1 = first); null when unranked. */
   castRank: number | null;
+  /** Films and shows: the original performer TMDB lists for this role, which the credits dub. */
+  originalPerformer: { id: number; name: string | null; profilePicture: string | null } | null;
   credits: CharacterPageCredit[];
 }
 
@@ -245,7 +253,7 @@ export function tvdbCharacterUrl(id: number | null): string | null {
 }
 
 const CHARACTER_PAGE_CREDIT_SELECT = `id, game_character_id, movie_character_id, show_character_id, performance, note,
-  reviewed_status,
+  reviewed_status, character_name,
   voice_actor:voice_actors(id, firstname, lastname, profile_picture),
   project:dubbing_projects(id, language, studio_data:studios(id, name, logo_url))`;
 
@@ -260,6 +268,8 @@ interface ProviderGameDetails {
   title: string | null;
   game: CharacterPageGame | null;
   characters: Map<number, ProviderCharacterDetails>;
+  /** IGDB's count of ratings of the game: how widely played it is, used to rank portraits. */
+  ratingCount: number;
 }
 
 // Only link to IGDB's own site, whatever a provider response contains.
@@ -316,6 +326,7 @@ async function loadProviderDetails(
               }
             : null,
           characters: providerCharacters,
+          ratingCount: igdbGame?.rating_count ?? 0,
         });
         if (game.status === "rejected" || characters.status === "rejected") {
           console.error("Failed to load IGDB details for a character page", { contentId });
@@ -341,12 +352,16 @@ export function tmdbLanguage(locale: string | undefined): string | undefined {
 interface ProviderTmdbDetails {
   title: string | null;
   details: CharacterPageMovie;
+  /** TMDB's count of votes on the title: how widely seen it is, used to rank portraits. */
+  votes: number;
+  /** The title's TMDB cast, when it was asked for (a role references a cast entry). */
+  cast: unknown;
 }
 
 /** Optional TMDB enrichment (title, poster, year) of the films or shows a character appears in. */
 async function loadTmdbDetails(
   kind: "movie" | "tv",
-  titles: readonly { contentId: number }[],
+  titles: readonly { contentId: number; withCast: boolean }[],
   locale: string | undefined,
 ): Promise<Map<number, ProviderTmdbDetails>> {
   const details = new Map<number, ProviderTmdbDetails>();
@@ -357,13 +372,20 @@ async function loadTmdbDetails(
   // Workers keep about six outbound connections open; more only queues.
   for (let start = 0; start < titles.length; start += 6) {
     await Promise.all(
-      titles.slice(start, start + 6).map(async ({ contentId }) => {
+      titles.slice(start, start + 6).map(async ({ contentId, withCast }) => {
         try {
-          const summary = await tmdb.fetchMediaSummary(contentId, kind, language);
+          // One request carries the title and, when a role needs it, the cast.
+          const summary = withCast
+            ? await tmdb.getMediaSummaryWithCast(kind, contentId, language)
+            : await tmdb.fetchMediaSummary(contentId, kind, language);
           const date = asString(readProperty(summary, dateField)) ?? "";
           const year = Number.parseInt(date.slice(0, 4), 10);
           details.set(contentId, {
             title: asString(readProperty(summary, titleField)) || null,
+            votes: Number(readProperty(summary, "vote_count")) || 0,
+            cast: withCast
+              ? readProperty(summary, kind === "tv" ? "aggregate_credits" : "credits")
+              : undefined,
             details: {
               poster: asString(readProperty(summary, "poster_path")) || null,
               backdrop: asString(readProperty(summary, "backdrop_path")) || null,
@@ -378,6 +400,138 @@ async function loadTmdbDetails(
     );
   }
   return details;
+}
+
+/** TVDB serves character art from its own artwork host; anything else is not trusted as an image. */
+const TVDB_ARTWORK_URL = /^https:\/\/artworks\.thetvdb\.com\/\S+$/;
+/** TVDB's generic profile photo of an actor: not art of the character, so never a portrait. */
+const TVDB_ACTOR_PHOTO_URL = /\/actor\/\d+\/photo\//;
+/** TVDB casts consulted for one portrait; games can still be reached after that. */
+const TVDB_PORTRAIT_TITLES = 3;
+
+/** A portrait source: a known IGDB image, or a film or show whose TVDB cast must be looked up. */
+type PortraitCandidate =
+  | { score: number; image: string }
+  | {
+      score: number;
+      title: {
+        contentType: "movie" | "tv";
+        contentId: number;
+        roles: readonly CharacterPageRole[];
+      };
+    };
+
+/** The backdrop follows the portrait's ranking: the backdrop of the most popular title that has one. */
+function chooseCharacterBackdrop(
+  appearances: readonly CharacterPageAppearance[],
+  scoreByMedia: ReadonlyMap<number, number>,
+): string | null {
+  let best: { score: number; backdrop: string } | null = null;
+  for (const appearance of appearances) {
+    const backdrop = (appearance.movie ?? appearance.show ?? appearance.game)?.backdrop ?? null;
+    if (!backdrop) continue;
+    const score = scoreByMedia.get(appearance.mediaId) ?? 0;
+    if (!best || score > best.score) best = { score, backdrop };
+  }
+  return best?.backdrop ?? null;
+}
+
+/**
+ * The portrait of a character, ranked by how widely seen or played its title is: TMDB votes for a
+ * film or show, IGDB ratings for a game. Titles are tried best first, so a game that outranks every
+ * film costs no provider call at all. A film or show supplies the art TVDB holds for the role,
+ * matched like the media pages do (saved TVDB id, else original performer and name); TVDB's
+ * generic actor photos do not count, nor do more than a few TVDB lookups. A title with no usable
+ * image falls through to the next one, and provider failures only skip a candidate.
+ */
+async function chooseCharacterImage(
+  appearances: readonly CharacterPageAppearance[],
+  scoreByMedia: ReadonlyMap<number, number>,
+): Promise<string | null> {
+  const candidates: PortraitCandidate[] = [];
+  for (const appearance of appearances) {
+    const score = scoreByMedia.get(appearance.mediaId) ?? 0;
+    if (appearance.contentType === "movie" || appearance.contentType === "tv") {
+      candidates.push({
+        score,
+        title: {
+          contentType: appearance.contentType,
+          contentId: appearance.contentId,
+          roles: appearance.roles,
+        },
+      });
+      continue;
+    }
+    const image = appearance.roles.find((role) => role.image !== null)?.image;
+    if (image) candidates.push({ score, image });
+  }
+  candidates.sort((left, right) => right.score - left.score);
+
+  const tmdb = useTmdbClient();
+  const media = new MediaService(tmdb);
+  let lookups = 0;
+  for (const candidate of candidates) {
+    if ("image" in candidate) return candidate.image;
+    if (lookups >= TVDB_PORTRAIT_TITLES) continue;
+    lookups += 1;
+    const { title } = candidate;
+    try {
+      const { characters } = await media.getCharacterProfilePictures(
+        title.contentType,
+        title.contentId,
+        () => tmdb.getMediaDetails(title.contentType, title.contentId),
+      );
+      for (const role of title.roles) {
+        const match = selectTvdbCharacter(
+          [role.name],
+          characters,
+          role.tvdbCharacterId ?? undefined,
+          role.originalPerformer ? { name: role.originalPerformer.name } : undefined,
+        );
+        if (
+          match?.image &&
+          TVDB_ARTWORK_URL.test(match.image) &&
+          !TVDB_ACTOR_PHOTO_URL.test(match.image)
+        ) {
+          return match.image;
+        }
+      }
+    } catch {
+      console.error("Failed to load TVDB character art for a character page", {
+        contentType: title.contentType,
+        contentId: title.contentId,
+      });
+    }
+  }
+  return null;
+}
+
+/** The TMDB profile picture path of a person in a cast list, when the list carries one. */
+function castProfilePath(credits: unknown, personId: number): string | null {
+  const cast = readProperty(credits, "cast");
+  if (!Array.isArray(cast)) return null;
+  const entry: unknown = cast.find((candidate) => readProperty(candidate, "id") === personId);
+  return asString(readProperty(entry, "profile_path")) || null;
+}
+
+function originalPerformer(
+  role: { tmdb_cast_id?: number | null; tmdb_credit_id?: string | null },
+  credits: unknown,
+): CharacterPageRole["originalPerformer"] {
+  if (credits === undefined) return null;
+  const entry =
+    role.tmdb_cast_id != null
+      ? findTmdbCastEntry(credits, role.tmdb_cast_id)
+      : role.tmdb_credit_id != null
+        ? findTmdbCreditRole(credits, role.tmdb_credit_id)
+        : null;
+  return entry
+    ? {
+        id: entry.personId,
+        name: entry.personName || null,
+        profilePicture: castProfilePath(credits, entry.personId),
+      }
+    : null;
 }
 
 /**
@@ -421,7 +575,7 @@ export async function loadCharacterPage(
     movieRoles = await readAllRows((from, to) =>
       supabase
         .from("movie_characters")
-        .select(`id, name, wikidata_qid, tvdb_character_id, ${MEDIA_EMBED}`)
+        .select(`id, name, wikidata_qid, tvdb_character_id, tmdb_cast_id, ${MEDIA_EMBED}`)
         .eq("character_id", characterId)
         .order("name")
         .order("id")
@@ -436,7 +590,7 @@ export async function loadCharacterPage(
     showRoles = await readAllRows((from, to) =>
       supabase
         .from("show_characters")
-        .select(`id, name, wikidata_qid, tvdb_character_id, ${MEDIA_EMBED}`)
+        .select(`id, name, wikidata_qid, tvdb_character_id, tmdb_credit_id, ${MEDIA_EMBED}`)
         .eq("character_id", characterId)
         .order("name")
         .order("id")
@@ -497,6 +651,7 @@ export async function loadCharacterPage(
       performance: work.performance,
       note: work.note,
       reviewedStatus: work.reviewed_status,
+      characterName: work.character_name,
     });
     creditsByRole.set(roleId, credits);
   }
@@ -526,6 +681,7 @@ export async function loadCharacterPage(
   }
 
   // Films and shows are listed the same way: their roles by title, with optional TMDB details.
+  const scoreByMedia = new Map<number, number>();
   async function tmdbAppearances(
     kind: "movie" | "tv",
     tmdbRoles: readonly {
@@ -533,6 +689,8 @@ export async function loadCharacterPage(
       name: string;
       wikidata_qid: string | null;
       tvdb_character_id: number | null;
+      tmdb_cast_id?: number | null;
+      tmdb_credit_id?: string | null;
       media: Parameters<typeof mediaRefFromEmbed>[0];
     }[],
   ): Promise<CharacterPageAppearance[]> {
@@ -544,14 +702,23 @@ export async function loadCharacterPage(
       title.roles = [...title.roles, role];
       titles.set(ref.mediaId, title);
     }
-    let provider = new Map<number, ProviderTmdbDetails>();
-    try {
-      provider = await loadTmdbDetails(kind, [...titles.values()], locale);
-    } catch {
+    const provider = await loadTmdbDetails(
+      kind,
+      [...titles.values()].map((title) => ({
+        contentId: title.contentId,
+        withCast: title.roles.some(
+          (role) => role.tmdb_cast_id != null || role.tmdb_credit_id != null,
+        ),
+      })),
+      locale,
+    ).catch(() => {
       console.error("Failed to load TMDB details for a character page", { kind });
-    }
+      return new Map<number, ProviderTmdbDetails>();
+    });
     return [...titles.entries()].map(([mediaId, title]) => {
       const details = provider.get(title.contentId);
+      scoreByMedia.set(mediaId, details?.votes ?? 0);
+      const castList = details?.cast;
       return {
         mediaId,
         contentType: kind,
@@ -572,17 +739,21 @@ export async function loadCharacterPage(
           description: null,
           species: null,
           castRank: null,
+          originalPerformer: originalPerformer(role, castList),
           credits: creditsByRole.get(role.id) ?? [],
         })),
       };
     });
   }
-  const movieAppearances = await tmdbAppearances("movie", movieRoles);
-  const showAppearances = await tmdbAppearances("tv", showRoles);
+  const [movieAppearances, showAppearances] = await Promise.all([
+    tmdbAppearances("movie", movieRoles),
+    tmdbAppearances("tv", showRoles),
+  ]);
 
   const appearances: CharacterPageAppearance[] = [...gamesByMedia.entries()].map(
     ([mediaId, game]) => {
       const details = provider.get(game.contentId);
+      scoreByMedia.set(mediaId, details?.ratingCount ?? 0);
       return {
         mediaId,
         contentType: "video_game" as const,
@@ -609,6 +780,7 @@ export async function loadCharacterPage(
               description: igdbCharacter?.description ?? null,
               species: igdbCharacter?.species ?? null,
               castRank: role.cast_order?.position ?? null,
+              originalPerformer: null,
               credits: creditsByRole.get(role.id) ?? [],
             };
           }),
@@ -625,10 +797,8 @@ export async function loadCharacterPage(
     defaultName: character.name,
     localizedNames: parseCharacterLabels(character.localized_names),
     updatedAt: character.updated_at,
-    image:
-      appearances.flatMap((appearance) => appearance.roles).find((role) => role.image !== null)
-        ?.image ?? null,
-    backdrop: appearances.find((appearance) => appearance.game?.backdrop)?.game?.backdrop ?? null,
+    image: await chooseCharacterImage(appearances, scoreByMedia),
+    backdrop: chooseCharacterBackdrop(appearances, scoreByMedia),
     description:
       appearances
         .flatMap((appearance) => appearance.roles)

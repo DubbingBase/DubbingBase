@@ -21,7 +21,7 @@
           <StarIcon class="w-4 h-4 theme-rating fill-current" />
           {{ season.vote_average?.toFixed(1) }}
         </DetailsMetaChip>
-        <div class="flex gap-2 ml-2">
+        <div class="contents">
           <DetailsExternalLink
             :href="`https://www.themoviedb.org/tv/${showId}/season/${seasonNumber}`"
             :label="$t('common.tmdb')"

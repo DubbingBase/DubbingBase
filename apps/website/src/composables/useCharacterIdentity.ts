@@ -21,6 +21,7 @@ export function useCharacterIdentity() {
   const linkRequestIds = createStableRequestIdFactory();
   const createRequestIds = createStableRequestIdFactory();
   const nameRequestIds = createStableRequestIdFactory();
+  const registerRequestIds = createStableRequestIdFactory();
 
   async function searchCharacters(
     text: string,
@@ -63,6 +64,27 @@ export function useCharacterIdentity() {
     return result;
   }
 
+  /** Register a TVDB character as a role of one film or show, so it can be linked to a global character. */
+  async function registerTvdbRole(tvdb: {
+    mediaType: "movie" | "tv";
+    mediaId: number;
+    tvdbCharacterId: number;
+    name: string;
+  }) {
+    const payload = {
+      media_type: tvdb.mediaType,
+      media_id: tvdb.mediaId,
+      tvdb_character_id: tvdb.tvdbCharacterId,
+      name: tvdb.name,
+    };
+    const result = await $fetch("/api/tvdb-character-register", {
+      method: "POST",
+      body: { request_id: registerRequestIds.forPayload(payload), ...payload },
+    });
+    registerRequestIds.clear();
+    return result;
+  }
+
   async function updateCharacterNames(
     character: { id: string; updatedAt: string },
     names: { name?: string; localizedNames?: Record<string, string> },
@@ -83,5 +105,11 @@ export function useCharacterIdentity() {
     return result;
   }
 
-  return { searchCharacters, linkRole, createCharacterForRole, updateCharacterNames };
+  return {
+    searchCharacters,
+    linkRole,
+    createCharacterForRole,
+    registerTvdbRole,
+    updateCharacterNames,
+  };
 }

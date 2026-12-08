@@ -3,6 +3,8 @@ import { useIgdbClient, useTmdbClient, useTvdbClient } from "../../../utils";
 import {
   isRecord,
   MEDIA_EMBED,
+  MEDIA_FILTER_EMBED,
+  mediaRefFilters,
   mediaRefFromEmbed,
   readPath,
   readProperty,
@@ -29,6 +31,56 @@ async function loadTvdbCharacter(id: number | null, language: string | undefined
   } catch {
     return null;
   }
+}
+
+/**
+ * The DubbingBase role already registered for a TVDB character in one film or show (admins manage it from the
+ * TVDB view), with the global character it is linked to.
+ */
+async function findRegisteredRole(
+  supabase: ReturnType<typeof useSupabaseAdmin>,
+  mediaType: "movie" | "tv",
+  mediaId: number,
+  tvdbCharacterId: number,
+  locale: string | undefined,
+) {
+  const select = `id, updated_at, global:character_id(id, name, localized_names), ${MEDIA_FILTER_EMBED}`;
+  const filters = mediaRefFilters(mediaType, mediaId);
+  const found =
+    mediaType === "tv"
+      ? await filters
+          .reduce(
+            (query, [column, value]) => query.eq(column, value),
+            supabase
+              .from("show_characters")
+              .select(select)
+              .eq("tvdb_character_id", tvdbCharacterId),
+          )
+          .order("created_at")
+          .limit(1)
+          .maybeSingle()
+      : await filters
+          .reduce(
+            (query, [column, value]) => query.eq(column, value),
+            supabase
+              .from("movie_characters")
+              .select(select)
+              .eq("tvdb_character_id", tvdbCharacterId),
+          )
+          .order("created_at")
+          .limit(1)
+          .maybeSingle();
+  if (found.error) return null;
+  const role = found.data;
+  if (!role) return null;
+  return {
+    kind: mediaType === "tv" ? ("show" as const) : ("movie" as const),
+    id: role.id,
+    updatedAt: role.updated_at,
+    globalCharacter: role.global
+      ? { id: role.global.id, name: resolveCharacterName(role.global, locale) }
+      : null,
+  };
 }
 
 export default defineEventHandler(async (event) => {
@@ -130,6 +182,13 @@ export default defineEventHandler(async (event) => {
         )
         .map((work) => ({ project, work })),
     );
+    const role = await findRegisteredRole(
+      supabase,
+      mediaType,
+      mediaId,
+      characterId,
+      parseLocaleQuery(query.locale),
+    );
     const mediaTitle = isRecord(media)
       ? typeof media.title === "string"
         ? media.title
@@ -146,6 +205,7 @@ export default defineEventHandler(async (event) => {
       description:
         typeof providerCharacter?.overview === "string" ? providerCharacter.overview : null,
       externalUrl: `https://thetvdb.com/characters/${characterId}`,
+      role,
       gameId: null,
       igdbCharacterId: null,
       appearances: [
