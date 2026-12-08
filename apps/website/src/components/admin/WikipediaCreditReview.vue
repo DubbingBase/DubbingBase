@@ -1,7 +1,7 @@
 <template>
   <section class="theme-surface-overlay rounded-2xl border theme-border p-6 space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h3 class="text-lg font-bold theme-text">{{ t("admin.queue.creditReview.title") }}</h3>
+      <h1 class="text-lg font-bold theme-text">{{ t("admin.creditReview.title") }}</h1>
       <button class="text-sm theme-text underline" type="button" @click="loadFirstPage">
         {{ t("common.refresh") }}
       </button>
@@ -12,7 +12,7 @@
       {{ t("common.loading") }}
     </p>
     <p v-else-if="data?.items.length === 0" class="theme-text-muted text-sm">
-      {{ t("admin.queue.creditReview.empty") }}
+      {{ t("admin.creditReview.empty") }}
     </p>
 
     <ul class="divide-y theme-border">
@@ -36,10 +36,10 @@
                 Wikipedia
               </a>
               <span v-if="item.provisionalWorkId" class="theme-text-muted">
-                {{ t("admin.queue.creditReview.provisional") }}
+                {{ t("admin.creditReview.provisional") }}
               </span>
               <span class="theme-text-muted">{{
-                t(`admin.queue.creditReview.reason.${item.reason}`)
+                t(`admin.creditReview.reason.${item.reason}`)
               }}</span>
             </div>
           </div>
@@ -48,7 +48,7 @@
             class="theme-text underline text-sm"
             @click="selectItem(item.id, item.provisionalRoleId)"
           >
-            {{ t("admin.queue.creditReview.open") }}
+            {{ t("admin.creditReview.open") }}
           </button>
         </div>
 
@@ -58,24 +58,24 @@
           @submit.prevent="publish"
         >
           <label class="grid gap-1 text-sm theme-text">
-            {{ t("admin.queue.creditReview.findRole") }}
+            {{ t("admin.creditReview.findRole") }}
             <input
               v-model="roleQuery"
               class="theme-input rounded-lg border theme-border px-3 py-2"
             />
           </label>
           <label class="grid gap-1 text-sm theme-text">
-            {{ t("admin.queue.creditReview.existingRole") }}
+            {{ t("admin.creditReview.existingRole") }}
             <select v-model="roleId" class="theme-input rounded-lg border theme-border px-3 py-2">
-              <option value="" disabled>{{ t("admin.queue.creditReview.selectRole") }}</option>
-              <option value="new">{{ t("admin.queue.creditReview.newRole") }}</option>
+              <option value="" disabled>{{ t("admin.creditReview.selectRole") }}</option>
+              <option value="new">{{ t("admin.creditReview.newRole") }}</option>
               <option v-for="role in options?.roles ?? []" :key="role.id" :value="role.id">
                 {{ role.name }} · {{ role.id.slice(0, 8) }}
               </option>
             </select>
           </label>
           <label v-if="roleId === 'new'" class="grid gap-1 text-sm theme-text">
-            {{ t("admin.queue.creditReview.roleName") }}
+            {{ t("admin.creditReview.roleName") }}
             <input
               v-model.trim="roleName"
               maxlength="300"
@@ -85,20 +85,20 @@
           </label>
           <AdminFormField
             v-if="!item.provisionalRoleId"
-            :label="t('admin.queue.creditReview.voiceActor')"
+            :label="t('admin.creditReview.voiceActor')"
           >
             <AdminAsyncAutocomplete
               v-model="voiceActorId"
               :search-fn="lookups.searchVoiceActors"
               :display-fn="lookups.voiceActorLabel"
-              :placeholder="t('admin.queue.creditReview.useSourceVoiceActor')"
+              :placeholder="t('admin.creditReview.useSourceVoiceActor')"
             />
           </AdminFormField>
           <label
             v-if="item.contentType !== 'video_game' && !existingWorkId"
             class="grid gap-1 text-sm theme-text"
           >
-            {{ t("admin.queue.creditReview.actorId") }}
+            {{ t("admin.creditReview.actorId") }}
             <input
               v-model.number="actorId"
               type="number"
@@ -107,13 +107,13 @@
             />
           </label>
           <label v-if="!item.provisionalRoleId" class="grid gap-1 text-sm theme-text">
-            {{ t("admin.queue.creditReview.existingWork") }}
+            {{ t("admin.creditReview.existingWork") }}
             <select
               v-model.number="existingWorkId"
               :required="item.reason === 'existing_credit'"
               class="theme-input rounded-lg border theme-border px-3 py-2"
             >
-              <option value="">{{ t("admin.queue.creditReview.newCredit") }}</option>
+              <option value="">{{ t("admin.creditReview.newCredit") }}</option>
               <option v-for="credit in options?.credits ?? []" :key="credit.id" :value="credit.id">
                 #{{ credit.id }} · {{ credit.character_name || credit.performance || "—" }}
                 <template v-if="credit.actor_id"> · TMDB #{{ credit.actor_id }}</template>
@@ -139,11 +139,7 @@
               "
             >
               {{
-                t(
-                  item.provisionalRoleId
-                    ? "admin.queue.creditReview.move"
-                    : "admin.queue.creditReview.publish",
-                )
+                t(item.provisionalRoleId ? "admin.creditReview.move" : "admin.creditReview.publish")
               }}
             </button>
             <button
@@ -152,7 +148,7 @@
               :disabled="saving"
               @click="dismiss"
             >
-              {{ t(item.provisionalWorkId ? "admin.queue.creditReview.keep" : "common.dismiss") }}
+              {{ t(item.provisionalWorkId ? "admin.creditReview.keep" : "common.dismiss") }}
             </button>
             <button
               v-if="item.provisionalWorkId"
@@ -161,7 +157,7 @@
               :disabled="saving"
               @click="removeCredit"
             >
-              {{ t("admin.queue.creditReview.remove") }}
+              {{ t("admin.creditReview.remove") }}
             </button>
           </div>
         </form>
@@ -173,7 +169,7 @@
       class="theme-text underline text-sm"
       @click="after = data.after"
     >
-      {{ t("admin.queue.creditReview.next") }}
+      {{ t("admin.creditReview.next") }}
     </button>
   </section>
 </template>
@@ -263,7 +259,7 @@ async function publish() {
 }
 
 async function removeCredit() {
-  if (window.confirm(t("admin.queue.creditReview.confirmRemove"))) await resolve("remove");
+  if (window.confirm(t("admin.creditReview.confirmRemove"))) await resolve("remove");
 }
 
 async function dismiss() {

@@ -682,35 +682,35 @@
     "successMessage": "報告が正常に送信されました"
   },
   "admin": {
+    "creditReview": {
+      "provisional": "公開済み · 要確認",
+      "move": "役を保存",
+      "keep": "現在の役を維持",
+      "remove": "クレジットを削除",
+      "confirmRemove": "インポートしたこのクレジットを削除しますか？",
+      "title": "確認が必要なWikipediaのクレジット",
+      "empty": "確認が必要なWikipediaのクレジットはありません。",
+      "open": "確認する",
+      "findRole": "作品内の役を検索",
+      "existingRole": "作品内の役",
+      "selectRole": "既存の役を選択するか新しく作成",
+      "newRole": "役を作成",
+      "roleName": "新しい役の名前",
+      "voiceActor": "吹き替え声優（任意）",
+      "useSourceVoiceActor": "出典に記載されている吹き替え声優を使う",
+      "actorId": "オリジナルの出演者のTMDB ID（任意）",
+      "newCredit": "クレジットを作成",
+      "existingWork": "紐付ける既存のクレジットID",
+      "publish": "クレジットを公開",
+      "next": "次のページ",
+      "reason": {
+        "cast_match": "配役の確認が必要",
+        "existing_role": "複数の役が該当する可能性があります",
+        "existing_credit": "既存のクレジットが該当する可能性があります",
+        "voice_actor": "同名の声優が複数います"
+      }
+    },
     "queue": {
-      "creditReview": {
-        "provisional": "公開済み · 要確認",
-        "move": "役を保存",
-        "keep": "現在の役を維持",
-        "remove": "クレジットを削除",
-        "confirmRemove": "インポートしたこのクレジットを削除しますか？",
-        "title": "確認が必要なWikipediaのクレジット",
-        "empty": "確認が必要なWikipediaのクレジットはありません。",
-        "open": "確認する",
-        "findRole": "作品内の役を検索",
-        "existingRole": "作品内の役",
-        "selectRole": "既存の役を選択するか新しく作成",
-        "newRole": "役を作成",
-        "roleName": "新しい役の名前",
-        "voiceActor": "吹き替え声優（任意）",
-        "useSourceVoiceActor": "出典に記載されている吹き替え声優を使う",
-        "actorId": "オリジナルの出演者のTMDB ID（任意）",
-        "newCredit": "クレジットを作成",
-        "existingWork": "紐付ける既存のクレジットID",
-        "publish": "クレジットを公開",
-        "next": "次のページ",
-        "reason": {
-          "cast_match": "配役の確認が必要",
-          "existing_role": "複数の役が該当する可能性があります",
-          "existing_credit": "既存のクレジットが該当する可能性があります",
-          "voice_actor": "同名の声優が複数います"
-        }
-      },
       "title": "メディアキュー",
       "description": "保留中のメディア処理リクエストを管理",
       "clearQueue": "キューをクリア",

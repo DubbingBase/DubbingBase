@@ -11,8 +11,8 @@
         <p class="text-sm theme-text-muted">
           {{ $t("admin.queue.description") }}
         </p>
-        <p v-if="pendingCount !== null" class="text-xs theme-status-warning-text mt-1">
-          {{ $t("admin.queue.pendingCount", { count: pendingCount }) }}
+        <p v-if="activeCount !== null" class="text-xs theme-status-warning-text mt-1">
+          {{ $t("admin.queue.pendingCount", { count: activeCount }) }}
         </p>
       </div>
       <div class="flex items-center space-x-3">
@@ -40,7 +40,7 @@
           <span>{{ $t("admin.queue.startProcessing") }}</span>
         </button>
         <button
-          @click="() => fetchQueueAndUsers()"
+          @click="() => refreshQueue()"
           :disabled="isLoading"
           class="py-2.5 px-5 bg-blue-600 hover:bg-blue-500 disabled:bg-[var(--app-color-surface-muted)] disabled:text-[var(--app-color-text-muted)] text-white font-semibold rounded-xl shadow-lg transition-all duration-150 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center shrink-0"
         >
@@ -52,8 +52,6 @@
         </button>
       </div>
     </div>
-
-    <AdminWikipediaCreditReview />
 
     <!-- Error Alert -->
     <div
@@ -106,7 +104,10 @@
             "
           >
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span>{{ $t("admin.queue.active") }} ({{ activeCount }})</span>
+            <span>
+              {{ $t("admin.queue.active") }}
+              <template v-if="activeCount !== null"> ({{ activeCount }})</template>
+            </span>
           </button>
           <button
             type="button"
@@ -119,7 +120,10 @@
             "
           >
             <span class="w-2 h-2 rounded-full theme-surface-muted"></span>
-            <span>{{ $t("admin.queue.archived") }} ({{ archivedCount }})</span>
+            <span>
+              {{ $t("admin.queue.archived") }}
+              <template v-if="archivedCount !== null"> ({{ archivedCount }})</template>
+            </span>
           </button>
           <button
             type="button"
@@ -639,7 +643,6 @@ interface ListUsersResponse {
 
 interface AdminQueueResponse {
   items: QueueItem[];
-  stats: unknown;
 }
 
 interface ToastState {
@@ -655,16 +658,12 @@ definePageMeta({
   middleware: "admin",
 });
 
-const queueItems = ref<QueueItem[]>([]);
-const usersMap = ref<Record<string, string>>({});
-const isLoading = ref(true);
 const isProcessing = ref(false);
 const isClearing = ref(false);
 const deletingId = ref<number | null>(null);
 const reEnqueuingId = ref<number | null>(null);
 const error = ref("");
 const isDev = import.meta.env.DEV;
-const pendingCount = ref<number | null>(null);
 
 const route = useRoute();
 const filterQueue = ref("all");
@@ -690,14 +689,9 @@ watch(
   { immediate: true },
 );
 
-const activeCount = ref(0);
-const archivedCount = ref(0);
-
 function selectArchiveFilter(selection: "active" | "archived" | "all"): void {
   archiveFilter.value = selection;
 }
-
-const allQueueItems = computed(() => queueItems.value);
 
 const filteredItems = computed(() => {
   return allQueueItems.value.filter((item) => {
@@ -850,92 +844,81 @@ const formatTime = (timeStr: string) => {
 };
 
 const {
-  data: initialData,
-  pending,
+  data: queueData,
+  status: queueStatus,
   error: fetchError,
-  refresh: fetchQueueAndUsers,
-} = await useAsyncData(
-  "admin-queue",
-  async () => {
-    const statusParam =
-      archiveFilter.value !== "all"
-        ? filterStatus.value !== "all"
-          ? filterStatus.value
-          : archiveFilter.value
-        : filterStatus.value !== "all"
-          ? filterStatus.value
-          : null;
+  refresh: refreshItems,
+} = useAsyncData(
+  "admin-queue-items",
+  (_nuxtApp, { signal }) => {
+    const status =
+      filterStatus.value !== "all"
+        ? filterStatus.value
+        : archiveFilter.value !== "all"
+          ? archiveFilter.value
+          : undefined;
 
-    const queueParam = filterQueue.value !== "all" ? filterQueue.value : null;
-
-    const [queueRes, userData] = await Promise.all([
-      $fetch<AdminQueueResponse>("/api/admin/queue", {
-        query: {
-          queue: queueParam ?? undefined,
-          status: statusParam ?? undefined,
-          limit: 100,
-          offset: 0,
-        },
-      }),
-      $fetch<ListUsersResponse>("/api/list_users?projection=admin-list").catch(() => null),
-    ]);
-
-    const map: Record<string, string> = {};
-    if (userData?.users) {
-      for (const u of userData.users) {
-        map[u.id] = u.email;
-      }
-    }
-
-    const stats = isRecord(queueRes.stats) ? queueRes.stats : null;
-    const totals = stats && isRecord(stats.totals) ? stats.totals : null;
-    const activeTotal = typeof totals?.total_active === "number" ? totals.total_active : 0;
-    const archivedTotal =
-      (typeof totals?.completed === "number" ? totals.completed : 0) +
-      (typeof totals?.error === "number" ? totals.error : 0);
-
-    return {
-      queueItems: queueRes.items,
-      usersMap: map,
-      activeTotal,
-      archivedTotal,
-      pendingCount: activeTotal,
-    };
+    return $fetch<AdminQueueResponse>("/api/admin/queue", {
+      query: {
+        projection: "items",
+        queue: filterQueue.value !== "all" ? filterQueue.value : undefined,
+        status,
+        limit: 100,
+        offset: 0,
+      },
+      signal,
+    });
   },
   {
+    server: false,
     watch: [archiveFilter, filterQueue, filterStatus],
     getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
   },
 );
+const isLoading = computed(() => queueStatus.value === "idle" || queueStatus.value === "pending");
+const allQueueItems = computed(() => queueData.value?.items ?? []);
 
-watch(
-  initialData,
-  (newData) => {
-    if (newData) {
-      queueItems.value = newData.queueItems;
-      usersMap.value = newData.usersMap;
-      pendingCount.value = newData.pendingCount;
-      activeCount.value = newData.activeTotal;
-      archivedCount.value = newData.archivedTotal;
-    }
+const { data: statsData, refresh: refreshStats } = useFetch<{ stats: unknown }>(
+  "/api/admin/queue",
+  {
+    key: "admin-queue-stats",
+    query: { projection: "stats" },
+    server: false,
+    getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
   },
-  { immediate: true },
+);
+const totals = computed(() => {
+  const stats = statsData.value?.stats;
+  return isRecord(stats) && isRecord(stats.totals) ? stats.totals : null;
+});
+const activeCount = computed(() =>
+  typeof totals.value?.total_active === "number" ? totals.value.total_active : null,
+);
+const archivedCount = computed(() => {
+  const { completed, error } = totals.value ?? {};
+  return typeof completed === "number" && typeof error === "number" ? completed + error : null;
+});
+
+const { data: requesterData } = useFetch<ListUsersResponse>("/api/list_users", {
+  query: { projection: "admin-list" },
+  server: false,
+  getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
+});
+const usersMap = computed(() =>
+  Object.fromEntries((requesterData.value?.users ?? []).map(({ id, email }) => [id, email])),
 );
 
-watch(
-  pending,
-  (val) => {
-    isLoading.value = val;
-  },
-  { immediate: true },
-);
+function refreshQueue() {
+  void refreshStats();
+  return refreshItems();
+}
 
 watch(
   fetchError,
   (err) => {
     if (err) {
       error.value = err.message || "Failed to load queue data.";
-      console.error("Error fetching queue or users:", err);
+      console.error("Error fetching queue items:", err);
     } else {
       error.value = "";
     }
@@ -980,7 +963,7 @@ const startProcessing = async () => {
     showToast(readErrorMessage(err) || t("admin.queue.failedToProcess"), "error");
   } finally {
     isProcessing.value = false;
-    await fetchQueueAndUsers();
+    await refreshQueue();
   }
 };
 
@@ -1003,7 +986,7 @@ const clearQueue = async () => {
     showToast(readErrorMessage(err) || t("admin.queue.failedToClear"), "error");
   } finally {
     isClearing.value = false;
-    await fetchQueueAndUsers();
+    await refreshQueue();
   }
 };
 
@@ -1017,7 +1000,7 @@ const deleteItem = async (id: number, queueName: string) => {
       body: { id, queueName },
     });
     showToast(t("admin.queue.itemDeleted"), "success");
-    await fetchQueueAndUsers();
+    await refreshQueue();
   } catch (err: unknown) {
     console.error("Error deleting item:", err);
     showToast(readErrorMessage(err) || t("admin.queue.failedToDelete"), "error");
@@ -1068,7 +1051,7 @@ const reEnqueueItem = async (item: QueueItem) => {
       showToast(t("admin.queue.reEnqueued"), "success");
     }
 
-    await fetchQueueAndUsers();
+    await refreshQueue();
   } catch (err: unknown) {
     console.error("Error re-enqueuing item:", err);
     showToast(readErrorMessage(err) || t("admin.queue.failedToReEnqueue"), "error");

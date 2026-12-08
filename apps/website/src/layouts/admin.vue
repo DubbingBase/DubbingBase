@@ -76,12 +76,13 @@ import { ref, computed } from "vue";
 const route = useRoute();
 const router = useRouter();
 const localePath = useLocalePath();
+const { t } = useI18n();
 const isSidebarOpen = ref(false);
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
 
 // Navigation items config with SVG strings
-const navItems = [
+const navItems = computed(() => [
   {
     name: "Dashboard",
     path: "/admin",
@@ -91,6 +92,11 @@ const navItems = [
     name: "Import Queue",
     path: "/admin/queue",
     icon: `<svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 7.89H18"/></svg>`,
+  },
+  {
+    name: t("admin.creditReview.title"),
+    path: "/admin/wikipedia-credit-review",
+    icon: `<svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7 3h7l4 4v14H7z"/></svg>`,
   },
   {
     name: "Reports",
@@ -132,10 +138,10 @@ const navItems = [
     path: "/admin/audit-logs",
     icon: `<svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>`,
   },
-];
+]);
 
 const currentSectionName = computed(() => {
-  const matched = navItems.find((item) => item.path === route.path);
+  const matched = navItems.value.find((item) => localePath(item.path) === route.path);
   if (matched) return matched.name;
 
   return "Administration";
