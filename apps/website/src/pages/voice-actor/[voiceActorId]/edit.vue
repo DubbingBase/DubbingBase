@@ -960,7 +960,7 @@ import { useMediaImage } from "~/composables/useMediaImage";
 
 const mediaImage = useMediaImage();
 
-type LinkedWork = Tables<"work"> & {
+type LinkedWork = Omit<Tables<"work">, "saved_credit_character_name" | "work_credit_json"> & {
   /** Project with its provider reference resolved from the embedded media. */
   dubbing_projects: { id: number; content_id: number; content_type: string } | null;
 };
