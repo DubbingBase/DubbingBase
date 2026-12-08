@@ -681,35 +681,35 @@
     "successMessage": "Signalement envoyé avec succès"
   },
   "admin": {
+    "creditReview": {
+      "provisional": "Publié · à vérifier",
+      "move": "Enregistrer le rôle",
+      "keep": "Garder le rôle actuel",
+      "remove": "Supprimer le crédit",
+      "confirmRemove": "Supprimer ce crédit importé ?",
+      "title": "Crédits Wikipédia à examiner",
+      "empty": "Aucun crédit Wikipédia à examiner.",
+      "open": "Examiner",
+      "findRole": "Rechercher un rôle",
+      "existingRole": "Rôle dans l’œuvre",
+      "selectRole": "Choisir un rôle existant ou en créer un",
+      "newRole": "Créer un rôle",
+      "roleName": "Nom du nouveau rôle",
+      "voiceActor": "Artiste de doublage (facultatif)",
+      "useSourceVoiceActor": "Utiliser le nom indiqué dans la source",
+      "actorId": "Identifiant TMDB de l’interprète original (facultatif)",
+      "newCredit": "Créer un crédit",
+      "existingWork": "Identifiant du crédit existant à lier",
+      "publish": "Publier le crédit",
+      "next": "Page suivante",
+      "reason": {
+        "cast_match": "Distribution à vérifier",
+        "existing_role": "Plusieurs rôles peuvent correspondre",
+        "existing_credit": "Un crédit existant peut correspondre",
+        "voice_actor": "Plusieurs artistes portent ce nom"
+      }
+    },
     "queue": {
-      "creditReview": {
-        "provisional": "Publié · à vérifier",
-        "move": "Enregistrer le rôle",
-        "keep": "Garder le rôle actuel",
-        "remove": "Supprimer le crédit",
-        "confirmRemove": "Supprimer ce crédit importé ?",
-        "title": "Crédits Wikipédia à examiner",
-        "empty": "Aucun crédit Wikipédia à examiner.",
-        "open": "Examiner",
-        "findRole": "Rechercher un rôle",
-        "existingRole": "Rôle dans l’œuvre",
-        "selectRole": "Choisir un rôle existant ou en créer un",
-        "newRole": "Créer un rôle",
-        "roleName": "Nom du nouveau rôle",
-        "voiceActor": "Artiste de doublage (facultatif)",
-        "useSourceVoiceActor": "Utiliser le nom indiqué dans la source",
-        "actorId": "Identifiant TMDB de l’interprète original (facultatif)",
-        "newCredit": "Créer un crédit",
-        "existingWork": "Identifiant du crédit existant à lier",
-        "publish": "Publier le crédit",
-        "next": "Page suivante",
-        "reason": {
-          "cast_match": "Distribution à vérifier",
-          "existing_role": "Plusieurs rôles peuvent correspondre",
-          "existing_credit": "Un crédit existant peut correspondre",
-          "voice_actor": "Plusieurs artistes portent ce nom"
-        }
-      },
       "title": "File d’attente des médias",
       "description": "Gérez les demandes de médias en attente de traitement",
       "clearQueue": "Vider la file",

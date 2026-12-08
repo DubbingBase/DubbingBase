@@ -38,6 +38,10 @@ function queryInteger(
 
 export default defineAdminHandler(async (event) => {
   const query = getQuery(event);
+  const projection = queryValue(query.projection, "projection");
+  if (projection !== undefined && projection !== "items" && projection !== "stats") {
+    throw createError({ statusCode: 400, message: "Invalid projection" });
+  }
   const queueName = queryValue(query.queue, "queue");
   const status = queryValue(query.status, "status");
   if (queueName && !QUEUE_NAMES.some((name) => name === queueName)) {
@@ -52,31 +56,33 @@ export default defineAdminHandler(async (event) => {
   const supabase = useSupabaseAdmin(event);
 
   const [queueResult, statsResult] = await Promise.all([
-    supabase.rpc("get_media_queue_items", {
-      p_queue_name: queueName ?? undefined,
-      p_status: status ?? undefined,
-      p_limit: limit,
-      p_offset: offset,
-    }),
-    supabase.rpc("get_media_queue_stats"),
+    projection !== "stats"
+      ? supabase.rpc("get_media_queue_items", {
+          p_queue_name: queueName ?? undefined,
+          p_status: status ?? undefined,
+          p_limit: limit,
+          p_offset: offset,
+        })
+      : null,
+    projection !== "items" ? supabase.rpc("get_media_queue_stats") : null,
   ]);
 
-  if (queueResult.error) {
+  if (queueResult?.error) {
     throw createError({
       statusCode: 500,
       message: "Failed to read queue items",
     });
   }
-  if (statsResult.error) {
+  if (statsResult?.error) {
     throw createError({
       statusCode: 500,
       message: "Failed to read queue statistics",
     });
   }
 
-  const items = (queueResult.data ?? []).filter(
+  const items = (queueResult?.data ?? []).filter(
     (item) => !queueName || item.queue_name === queueName,
   );
 
-  return { items, stats: statsResult.data };
+  return { items, stats: statsResult?.data ?? null };
 });

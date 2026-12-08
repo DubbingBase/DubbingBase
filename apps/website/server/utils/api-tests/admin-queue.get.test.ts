@@ -123,6 +123,28 @@ describe("GET /api/admin/queue", () => {
     await expect(response.json()).resolves.toMatchObject({ items: [row] });
   });
 
+  it("reads items without waiting for the statistics RPC", async () => {
+    const response = await getQueue("?projection=items&status=active");
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ items: [], stats: null });
+    expect(routeMocks.rpc).toHaveBeenCalledExactlyOnceWith(
+      "get_media_queue_items",
+      expect.objectContaining({ p_status: "active" }),
+    );
+  });
+
+  it("reads statistics without querying the queue items", async () => {
+    const stats = { totals: { total_active: 42, completed: 10, error: 1 } };
+    routeMocks.rpc.mockResolvedValue({ data: stats, error: null });
+
+    const response = await getQueue("?projection=stats");
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ items: [], stats });
+    expect(routeMocks.rpc).toHaveBeenCalledExactlyOnceWith("get_media_queue_stats");
+  });
+
   it.each(["active", "archived"] as const)(
     "accepts the %s filter used by the admin queue UI",
     async (status) => {
