@@ -681,6 +681,11 @@
   "admin": {
     "queue": {
       "creditReview": {
+        "provisional": "Publié · à vérifier",
+        "move": "Enregistrer le rôle",
+        "keep": "Garder le rôle actuel",
+        "remove": "Supprimer le crédit",
+        "confirmRemove": "Supprimer ce crédit importé ?",
         "title": "Crédits Wikipédia à examiner",
         "empty": "Aucun crédit Wikipédia à examiner.",
         "open": "Examiner",

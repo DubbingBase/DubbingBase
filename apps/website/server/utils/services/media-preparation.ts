@@ -144,7 +144,10 @@ const dubbingExtractionSchema = z.object({
 
 const dubbingExtractionSystemInstruction = `You are an expert at extracting dubbing data from Wikipedia pages. Extract the dubbing (distribution) data from the provided wikitext.
 
-Each row in a dubbing table = one credit. Output fields:
+Output one credit per explicitly named role and dubbing performer. When the source clearly attributes
+two separate roles to the same person, output each separately. If a valid dubbing performer is named
+but no character is given, still output one item with performance: null. Keep descriptive or ambiguous phrases
+(e.g. a character portraying another character) together as the source gives them. Output fields:
 - actor: the original/previous performer (the person who originally played the role)
 - voiceActorName: the localized/new voice actor's family/surname (e.g. "唐沢" for 唐沢寿明)
 - voiceActorFirstname: the localized/new voice actor's given name (e.g. "寿明" for 唐沢寿明)
@@ -559,16 +562,18 @@ export async function extractMediaDubbingCredits(options: {
 
       const actor = normalizeString(entry.actor);
       const character = normalizeString(credit.performance);
-      const matches =
-        actor && character
-          ? cast.filter(
-              (person) =>
-                (normalizeString(person.name) === actor ||
-                  normalizeString(person.original_name) === actor) &&
-                normalizeString(person.character) === character,
-            )
-          : [];
+      const actorMatches = actor
+        ? cast.filter(
+            (person) =>
+              normalizeString(person.name) === actor ||
+              normalizeString(person.original_name) === actor,
+          )
+        : [];
+      const matches = character
+        ? actorMatches.filter((person) => normalizeString(person.character) === character)
+        : [];
       const match = matches.length === 1 ? matches[0] : undefined;
+      const actorIds = new Set(actorMatches.map((person) => person.id));
       const name = match?.character?.trim();
       const castId = match?.cast_id;
       const reference =
@@ -584,7 +589,8 @@ export async function extractMediaDubbingCredits(options: {
         lastname: credit.lastname,
         originalActor: entry.actor,
         sourceCharacterName: entry.performance,
-        actorId: match?.id ?? null,
+        sourceRoleName: credit.performance,
+        actorId: match?.id ?? (actorIds.size === 1 ? (actorMatches[0]?.id ?? null) : null),
         role:
           reference && reference.length <= 150 && name && name.length <= 300
             ? { reference, name }
@@ -722,6 +728,7 @@ export async function extractGameDubbingCredits(options: {
         lastname: credit.lastname,
         originalActor: entry.actor,
         sourceCharacterName: entry.performance,
+        sourceRoleName: credit.performance,
         actorId: null,
         // Older imports used a synthetic actor ID when the original performer
         // text did not match an IGDB character. Keep it for duplicate detection.

@@ -12,7 +12,7 @@ export default defineAdminHandler(async (event) => {
   const { data, error } = await useSupabaseAdmin(event)
     .from("wikipedia_credit_review")
     .select(
-      "id, content_type, content_id, language, wikipedia_language, revision_id, evidence, reason",
+      "id, content_type, content_id, language, wikipedia_language, revision_id, evidence, reason, work_id, provisional_role_id",
     )
     .is("resolved_at", null)
     .gt("id", cursor)
@@ -36,6 +36,8 @@ export default defineAdminHandler(async (event) => {
       character: evidenceText("source_character_name"),
       originalActor: evidenceText("original_actor"),
       reason: row.reason,
+      provisionalRoleId: row.provisional_role_id,
+      provisionalWorkId: row.provisional_role_id ? row.work_id : null,
     };
   });
   return { items, after: data.length > 20 ? items.at(-1)?.id : undefined };
