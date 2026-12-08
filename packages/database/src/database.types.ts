@@ -540,6 +540,33 @@ export type Database = {
         };
         Relationships: [];
       };
+      media_role_labels: {
+        Row: {
+          id: number;
+          media_id: number | null;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: never;
+          media_id?: number | null;
+          name: string;
+        };
+        Update: {
+          id?: never;
+          media_id?: number | null;
+          name?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "media_role_labels_media_id_fkey";
+            columns: ["media_id"];
+            isOneToOne: false;
+            referencedRelation: "media";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       movie_characters: {
         Row: {
           character_id: string | null;
@@ -1137,6 +1164,7 @@ export type Database = {
       work: {
         Row: {
           actor_id: number | null;
+          character_label_id: number | null;
           character_name: string | null;
           created_at: string | null;
           created_by: string | null;
@@ -1152,10 +1180,12 @@ export type Database = {
           updated_at: string;
           updated_by: string | null;
           voice_actor_id: number | null;
+          saved_credit_character_name: string | null;
         };
-        ComputedFields: never;
+        ComputedFields: "saved_credit_character_name";
         Insert: {
           actor_id?: number | null;
+          character_label_id?: number | null;
           character_name?: string | null;
           created_at?: string | null;
           created_by?: string | null;
@@ -1174,6 +1204,7 @@ export type Database = {
         };
         Update: {
           actor_id?: number | null;
+          character_label_id?: number | null;
           character_name?: string | null;
           created_at?: string | null;
           created_by?: string | null;
@@ -1191,6 +1222,13 @@ export type Database = {
           voice_actor_id?: number | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "work_character_label_id_fkey";
+            columns: ["character_label_id"];
+            isOneToOne: false;
+            referencedRelation: "media_role_labels";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "work_dubbing_project_id_fkey";
             columns: ["dubbing_project_id"];
@@ -2173,6 +2211,15 @@ export type Database = {
             };
             Returns: number;
           };
+      saved_credit_character_name: {
+        Args: {
+          credit: Omit<
+            Database["public"]["Tables"]["work"]["Row"],
+            Database["public"]["Tables"]["work"]["ComputedFields"]
+          >;
+        };
+        Returns: string;
+      };
       set_game_cast_order: {
         Args: {
           p_actor_id: string;
