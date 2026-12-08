@@ -150,7 +150,8 @@ jobs:
             -f tests/apply-wikipedia-credits.sql \
             -f tests/resolve-wikipedia-credit-review.sql \
             -f tests/backfill-verified-credit-roles.sql \
-            -f tests/normalize-credit-character-labels.sql
+            -f tests/normalize-credit-character-labels.sql \
+            -f tests/remove-work-character-name.sql
           bash tests/admin-credit-imports-concurrency.sh
         working-directory: packages/database
 

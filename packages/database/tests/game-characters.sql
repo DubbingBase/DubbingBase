@@ -198,7 +198,7 @@ BEGIN
   FROM public.work AS work
   WHERE work.dubbing_project_id = v_project_id
     AND work.game_character_id = v_character_id
-    AND work.character_name = 'Same Name'
+    AND public.saved_credit_character_name(work) = 'Same Name'
     AND work.voice_actor_id = 563691101;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'controlled project save did not preserve the local character identity and credit';
@@ -247,7 +247,7 @@ BEGIN
   FROM public.work AS work
   WHERE work.dubbing_project_id = v_project_id
     AND work.game_character_id IN (v_character_id, v_homonym_id)
-    AND work.character_name = 'Same Name'
+    AND public.saved_credit_character_name(work) = 'Same Name'
     AND work.voice_actor_id = 563691101;
   IF v_count <> 2 THEN
     RAISE EXCEPTION 'distinct same-name local characters could not retain separate credits';

@@ -21,6 +21,13 @@ INSERT INTO public.user_voice_actor_links (id, user_id, voice_actor_id) VALUES
   ('56368100-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000563682', 563681001),
   ('56368100-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000563683', 563681002);
 
+-- Allocate label records for direct-write fixtures without granting access to
+-- the private resolver outside this transaction.
+CREATE FUNCTION pg_temp.fixture_work_label(project_id bigint, label text)
+RETURNS bigint LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
+  SELECT private.resolve_work_character_label(project_id, label);
+$$;
+
 SET LOCAL ROLE anon;
 DO $$
 BEGIN
@@ -109,7 +116,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.work AS work
     WHERE work.id = v_work_id AND work.actor_id IS NULL
-      AND work.character_name = ' Rôle libre '
+      AND public.saved_credit_character_name(work) = ' Rôle libre '
       AND work.voice_actor_id = 563681001
       AND work.created_by = v_owner
   ) THEN
@@ -267,14 +274,14 @@ BEGIN
     563681401, 'movie', 'fr-FR'
   ) AS result;
   INSERT INTO public.work (
-    dubbing_project_id, actor_id, character_name, performance, status
+    dubbing_project_id, actor_id, character_label_id, performance, status
   ) VALUES (
-    v_import_project_id, 563681402, 'Imported Role', 'dialogues', 'validated'
+    v_import_project_id, 563681402, pg_temp.fixture_work_label(v_import_project_id, 'Imported Role'), 'dialogues', 'validated'
   ) RETURNING id, updated_at INTO v_import_work_id, v_import_updated_at;
   IF NOT EXISTS (
     SELECT 1 FROM public.work
     WHERE dubbing_project_id = v_import_project_id
-      AND character_name = 'Imported Role' AND status = 'validated'
+      AND public.saved_credit_character_name(work) = 'Imported Role' AND status = 'validated'
   ) THEN
     RAISE EXCEPTION 'T08 guard blocked the existing validated credits importer';
   END IF;
@@ -312,13 +319,13 @@ BEGIN
   END IF;
 
   UPDATE public.work
-  SET performance = 'dialogues', status = 'validated', character_name = 'Admin role'
+  SET performance = 'dialogues', status = 'validated', character_label_id = pg_temp.fixture_work_label(dubbing_project_id, 'Admin role')
   WHERE id = v_admin_work_id;
   IF NOT EXISTS (
     SELECT 1 FROM public.work
     WHERE id = v_admin_work_id
       AND performance = 'dialogues' AND status = 'validated'
-      AND character_name = 'Admin role'
+      AND public.saved_credit_character_name(work) = 'Admin role'
   ) THEN
     RAISE EXCEPTION 'T08 guard blocked the existing credits importer update path';
   END IF;
@@ -418,8 +425,8 @@ BEGIN
   -- Direct legacy service-role writes are blocked by the migration guard.
   BEGIN
     INSERT INTO public.work (
-      dubbing_project_id, actor_id, voice_actor_id, character_name, performance, status
-    ) VALUES (v_project_id, NULL, 563681001, 'Bypass attempt', 'dialogues', 'user');
+      dubbing_project_id, actor_id, voice_actor_id, character_label_id, performance, status
+    ) VALUES (v_project_id, NULL, 563681001, pg_temp.fixture_work_label(v_project_id, 'Bypass attempt'), 'dialogues', 'user');
     RAISE EXCEPTION 'direct user-link INSERT unexpectedly bypassed the RPC';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -432,7 +439,7 @@ BEGIN
   END;
   BEGIN
     UPDATE public.work
-    SET performance = 'voice', character_name = 'Bypass attempt altered'
+    SET performance = 'voice', note = 'Bypass attempt altered'
     WHERE id = v_work_id;
     RAISE EXCEPTION 'performance update with an unrelated field unexpectedly bypassed the RPC';
   EXCEPTION WHEN insufficient_privilege THEN
@@ -501,10 +508,10 @@ DECLARE
 BEGIN
   ALTER TABLE public.work DISABLE TRIGGER prevent_duplicate_work_assignment_trigger;
   INSERT INTO public.work (
-    dubbing_project_id, actor_id, voice_actor_id, character_name, performance, status
+    dubbing_project_id, actor_id, voice_actor_id, character_label_id, performance, status
   )
   SELECT work.dubbing_project_id, work.actor_id, work.voice_actor_id,
-    work.character_name, 'chant', 'validated'
+    work.character_label_id, 'chant', 'validated'
   FROM public.work AS work
   WHERE work.id = v_work_id
   RETURNING id INTO v_duplicate_work_id;
@@ -518,14 +525,14 @@ BEGIN
   VALUES (private.resolve_media('movie', 563681105), 'fr-FR')
   RETURNING id INTO v_voice_merge_project_id;
   INSERT INTO public.work (
-    dubbing_project_id, actor_id, voice_actor_id, character_name, performance, status
+    dubbing_project_id, actor_id, voice_actor_id, character_label_id, performance, status
   ) VALUES (
-    v_voice_merge_project_id, NULL, 563681003, 'Consolidation role', 'dialogues', 'validated'
+    v_voice_merge_project_id, NULL, 563681003, private.resolve_work_character_label(v_voice_merge_project_id, 'Consolidation role'), 'dialogues', 'validated'
   );
   INSERT INTO public.work (
-    dubbing_project_id, actor_id, voice_actor_id, character_name, performance, status
+    dubbing_project_id, actor_id, voice_actor_id, character_label_id, performance, status
   ) VALUES (
-    v_voice_merge_project_id, NULL, 563681004, 'Consolidation role', 'chant', 'validated'
+    v_voice_merge_project_id, NULL, 563681004, private.resolve_work_character_label(v_voice_merge_project_id, 'Consolidation role'), 'dialogues', 'validated'
   ) RETURNING id INTO v_voice_merge_remove_work_id;
   PERFORM pg_catalog.set_config('test.voice_actor_merge_project_id', v_voice_merge_project_id::TEXT, TRUE);
   PERFORM pg_catalog.set_config('test.voice_actor_merge_remove_work_id', v_voice_merge_remove_work_id::TEXT, TRUE);
@@ -643,7 +650,7 @@ BEGIN
   SELECT work.id, work.updated_at INTO v_work_id, v_updated_at
   FROM public.work AS work
   WHERE work.voice_actor_id = 563681001
-    AND work.character_name = ' Rôle libre ';
+    AND public.saved_credit_character_name(work) = ' Rôle libre ';
   BEGIN
     PERFORM * FROM public.update_voice_actor_work_performance(
       '00000000-0000-0000-0000-000000563682',
@@ -683,7 +690,7 @@ BEGIN
     JOIN public.media AS media ON media.id = project.media_id
     WHERE media.content_id = 563681302 AND media.kind = 'movie'
   ) OR EXISTS (
-    SELECT 1 FROM public.work WHERE character_name = 'Audit failure rolls back project'
+    SELECT 1 FROM public.work WHERE public.saved_credit_character_name(work) = 'Audit failure rolls back project'
   ) OR EXISTS (
     SELECT 1 FROM public.audit_logs
     WHERE request_id = '56368100-0000-4000-8000-000000000042'

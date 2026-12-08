@@ -197,7 +197,7 @@ BEGIN
   -- A retry cannot report the old save as current after its cast was changed.
   UPDATE public.work
   SET note = 'Changed after the original save'
-  WHERE dubbing_project_id = v_project_id AND character_name = 'Rôle: Pilote';
+  WHERE dubbing_project_id = v_project_id AND public.saved_credit_character_name(work) = 'Rôle: Pilote';
   BEGIN
     PERFORM * FROM public.save_dubbing_project_editor(
       v_admin, v_create_request, NULL, NULL,
@@ -227,10 +227,10 @@ BEGIN
   -- Updating project metadata, crew, and cast is one event and one transaction.
   SELECT work.* INTO v_work_one
   FROM public.work AS work
-  WHERE work.dubbing_project_id = v_project_id AND work.character_name = 'Rôle: Pilote';
+  WHERE work.dubbing_project_id = v_project_id AND public.saved_credit_character_name(work) = 'Rôle: Pilote';
   SELECT work.* INTO v_work_two
   FROM public.work AS work
-  WHERE work.dubbing_project_id = v_project_id AND work.character_name = 'Rôle: Capitaine';
+  WHERE work.dubbing_project_id = v_project_id AND public.saved_credit_character_name(work) = 'Rôle: Capitaine';
 
   SELECT result.updated_at, result.audit_log_id, result.replayed
   INTO v_project_updated_at, v_other_audit_id, v_replayed
@@ -251,7 +251,7 @@ BEGIN
         'expected_updated_at', v_work_one.updated_at,
         'expected', jsonb_build_object(
           'actor_id', v_work_one.actor_id,
-          'character_name', v_work_one.character_name, 'voice_actor_id', v_work_one.voice_actor_id,
+          'character_name', public.saved_credit_character_name(v_work_one), 'voice_actor_id', v_work_one.voice_actor_id,
           'performance', v_work_one.performance, 'note', v_work_one.note,
           'status', v_work_one.status
         ),
@@ -262,7 +262,7 @@ BEGIN
         'expected_updated_at', v_work_two.updated_at,
         'expected', jsonb_build_object(
           'actor_id', v_work_two.actor_id,
-          'character_name', v_work_two.character_name, 'voice_actor_id', v_work_two.voice_actor_id,
+          'character_name', public.saved_credit_character_name(v_work_two), 'voice_actor_id', v_work_two.voice_actor_id,
           'performance', v_work_two.performance, 'note', v_work_two.note,
           'status', v_work_two.status
         ),
@@ -287,11 +287,11 @@ BEGIN
   ) OR NOT EXISTS (
     SELECT 1 FROM public.work AS work
     WHERE work.id = v_work_one.id AND work.voice_actor_id = 563651002
-      AND work.character_name = 'Rôle: Navigateur' AND work.performance = 'dialogues'
+      AND public.saved_credit_character_name(work) = 'Rôle: Navigateur' AND work.performance = 'dialogues'
   ) OR NOT EXISTS (
     SELECT 1 FROM public.work AS work
     WHERE work.id = v_work_two.id AND work.voice_actor_id = 563651001
-      AND work.character_name = 'Rôle: Capitaine'
+      AND public.saved_credit_character_name(work) = 'Rôle: Capitaine'
       AND work.note = 'Updated without replacing role identity'
   ) THEN
     RAISE EXCEPTION 'project edit lost a project, crew, cast, or role distinction';
@@ -376,7 +376,7 @@ BEGIN
         'expected_updated_at', v_work_one.updated_at,
         'expected', jsonb_build_object(
           'actor_id', v_work_one.actor_id,
-          'character_name', v_work_one.character_name, 'voice_actor_id', v_work_one.voice_actor_id,
+          'character_name', public.saved_credit_character_name(v_work_one), 'voice_actor_id', v_work_one.voice_actor_id,
           'performance', v_work_one.performance, 'note', v_work_one.note,
           'status', v_work_one.status
         ),
@@ -467,7 +467,7 @@ BEGIN
   ) AS result;
   IF NOT EXISTS (
     SELECT 1 FROM public.work WHERE dubbing_project_id = v_cross_project_id
-      AND character_name = 'Joueur libre'
+      AND public.saved_credit_character_name(work) = 'Joueur libre'
   ) OR NOT EXISTS (
     SELECT 1 FROM public.audit_logs AS audit WHERE audit.id = v_other_audit_id
       AND audit.new_value -> 'cast' -> 0 ->> 'character_name' = 'Joueur libre'
@@ -647,7 +647,7 @@ BEGIN
   JOIN public.media AS media ON media.id = project.media_id
   WHERE media.kind = 'movie' AND media.content_id = 563651911;
   SELECT work.id INTO v_work_id FROM public.work AS work
-  WHERE work.dubbing_project_id = v_project_id AND work.character_name = 'Rôle: Navigateur';
+  WHERE work.dubbing_project_id = v_project_id AND public.saved_credit_character_name(work) = 'Rôle: Navigateur';
 
   -- A failed crew deletion must preserve project, crew, cast, and audit history.
   PERFORM set_config('app.test_fail_project_save_dubbing_project_crew', 'true', TRUE);
@@ -664,7 +664,7 @@ BEGIN
         'expected_updated_at', (SELECT work.updated_at FROM public.work AS work WHERE work.id = v_work_id),
         'expected', (SELECT jsonb_build_object(
           'actor_id', work.actor_id,
-          'character_name', work.character_name, 'voice_actor_id', work.voice_actor_id,
+          'character_name', public.saved_credit_character_name(work), 'voice_actor_id', work.voice_actor_id,
           'performance', work.performance, 'note', work.note,
           'status', work.status
         ) FROM public.work AS work WHERE work.id = v_work_id),
@@ -677,7 +677,7 @@ BEGIN
   PERFORM set_config('app.test_fail_project_save_dubbing_project_crew', 'false', TRUE);
   IF NOT v_failed
      OR NOT EXISTS (SELECT 1 FROM public.dubbing_project_crew WHERE dubbing_project_id = v_project_id AND job_id = 1)
-     OR NOT EXISTS (SELECT 1 FROM public.work WHERE id = v_work_id AND character_name = 'Rôle: Navigateur')
+     OR NOT EXISTS (SELECT 1 FROM public.work WHERE id = v_work_id AND public.saved_credit_character_name(work) = 'Rôle: Navigateur')
      OR NOT EXISTS (SELECT 1 FROM public.dubbing_projects WHERE id = v_project_id
        AND language = 'fr-CA' AND status = 'validated' AND updated_at = v_project_updated_at)
      OR (SELECT count(*) FROM public.audit_logs WHERE entity_id = v_project_id::TEXT) <> 2 THEN
@@ -804,20 +804,20 @@ BEGIN
     jsonb_build_object('id', work.id, 'remove', TRUE, 'expected_updated_at', work.updated_at,
       'expected', jsonb_build_object(
         'actor_id', work.actor_id, 'game_character_id', work.game_character_id,
-        'character_name', work.character_name, 'voice_actor_id', work.voice_actor_id,
+        'character_name', public.saved_credit_character_name(work), 'voice_actor_id', work.voice_actor_id,
         'performance', work.performance, 'note', work.note, 'status', work.status))
   INTO v_remove
   FROM public.work AS work
-  WHERE work.dubbing_project_id = v_project_id AND work.character_name = 'Remove me';
+  WHERE work.dubbing_project_id = v_project_id AND public.saved_credit_character_name(work) = 'Remove me';
   SELECT
     jsonb_build_object('id', work.id, 'remove', TRUE, 'expected_updated_at', work.updated_at,
       'expected', jsonb_build_object(
         'actor_id', work.actor_id, 'game_character_id', work.game_character_id,
-        'character_name', work.character_name, 'voice_actor_id', work.voice_actor_id,
+        'character_name', public.saved_credit_character_name(work), 'voice_actor_id', work.voice_actor_id,
         'performance', work.performance, 'note', work.note, 'status', work.status))
   INTO v_keep
   FROM public.work AS work
-  WHERE work.dubbing_project_id = v_project_id AND work.character_name = 'Unrelated role';
+  WHERE work.dubbing_project_id = v_project_id AND public.saved_credit_character_name(work) = 'Unrelated role';
   INSERT INTO public.votes (user_id, work_id, vote_type)
   VALUES (v_editor, (v_remove ->> 'id')::BIGINT, 'up')
   RETURNING id INTO v_vote_id;

@@ -15,8 +15,8 @@ INSERT INTO public.characters (id, name, created_by, updated_by) VALUES
 INSERT INTO public.media (kind, content_id) VALUES ('movie', 563663001);
 INSERT INTO public.dubbing_projects (media_id, language)
   SELECT id, 'fr-FR' FROM public.media WHERE kind = 'movie' AND content_id = 563663001;
-INSERT INTO public.work (dubbing_project_id, character_name, actor_id)
-  SELECT id, 'Ratchet', 19506 FROM public.dubbing_projects
+INSERT INTO public.work (dubbing_project_id, character_label_id, actor_id)
+  SELECT id, private.resolve_work_character_label(id, 'Ratchet'), 19506 FROM public.dubbing_projects
   WHERE media_id = (SELECT id FROM public.media WHERE kind = 'movie' AND content_id = 563663001);
 
 SET LOCAL ROLE service_role;

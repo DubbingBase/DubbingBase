@@ -144,16 +144,16 @@ BEGIN
     'character_name', 'Ratchet', 'actor_id', 19506, 'movie_character_id', v_role_a)));
   IF (SELECT count(*) FROM public.work WHERE dubbing_project_id =
         (SELECT dubbing_project_id FROM public.work WHERE id = v_work_id)
-      AND actor_id = 19506 AND character_name = 'Ratchet') <> 2 THEN
+      AND actor_id = 19506 AND public.saved_credit_character_name(work) = 'Ratchet') <> 2 THEN
     RAISE EXCEPTION 'expected the same credit under two voice actors';
   END IF;
   PERFORM public.merge_voice_actor_duplicates_atomic(563664002, ARRAY[563664001], '{}'::JSONB);
   SELECT work.movie_character_id INTO v_linked FROM public.work AS work
-  WHERE work.voice_actor_id = 563664002 AND work.character_name = 'Ratchet';
+  WHERE work.voice_actor_id = 563664002 AND public.saved_credit_character_name(work) = 'Ratchet';
   IF v_linked IS DISTINCT FROM v_role_a THEN
     RAISE EXCEPTION 'the merge lost the movie character link: %', v_linked;
   END IF;
-  IF (SELECT count(*) FROM public.work WHERE character_name = 'Ratchet' AND actor_id = 19506) <> 1 THEN
+  IF (SELECT count(*) FROM public.work WHERE public.saved_credit_character_name(work) = 'Ratchet' AND actor_id = 19506) <> 1 THEN
     RAISE EXCEPTION 'the duplicate credit was not merged';
   END IF;
 END;

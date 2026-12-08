@@ -99,9 +99,9 @@ BEGIN
   END IF;
   BEGIN
     INSERT INTO public.work (
-      dubbing_project_id, character_name, performance, status, updated_at
+      dubbing_project_id, character_label_id, performance, status, updated_at
     )
-    SELECT work.dubbing_project_id, 'null-version-rejected', 'dialogues', 'validated', NULL
+    SELECT work.dubbing_project_id, NULL, 'dialogues', 'validated', NULL
     FROM public.work AS work WHERE work.id = v_work_id;
     RAISE EXCEPTION 'work unexpectedly accepted a null update version';
   EXCEPTION WHEN not_null_violation THEN
@@ -110,7 +110,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM public.work
     WHERE dubbing_project_id = (SELECT dubbing_project_id FROM public.work WHERE id = v_work_id)
-      AND character_name = 'null-version-rejected'
+      AND public.saved_credit_character_name(work) = 'null-version-rejected'
   ) THEN
     RAISE EXCEPTION 'failed null-version insert changed persisted work';
   END IF;

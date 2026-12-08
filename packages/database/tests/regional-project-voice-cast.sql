@@ -150,7 +150,7 @@ BEGIN
   );
   UPDATE public.dubbing_projects SET status = 'in_progress' WHERE id = project_id;
   UPDATE public.work
-  SET character_name = 'Rich character',
+  SET character_label_id = private.resolve_work_character_label(dubbing_project_id, 'Rich character'),
       note = 'Preserve this note',
       reviewed_status = 'accepted',
       performance = 'singing',
@@ -175,7 +175,7 @@ BEGIN
     JOIN public.dubbing_projects AS project ON project.id = work.dubbing_project_id
     WHERE work.id = rich_work_id
       AND work.voice_actor_id = va_two
-      AND work.character_name = 'Rich character'
+      AND public.saved_credit_character_name(work) = 'Rich character'
       AND work.note = 'Preserve this note'
       AND work.reviewed_status = 'accepted'
       AND work.performance = 'singing'
@@ -310,7 +310,7 @@ BEGIN
   );
   UPDATE public.dubbing_projects SET status = 'in_progress' WHERE id = project_id;
   UPDATE public.work
-  SET character_name = 'Concurrency character',
+  SET character_label_id = private.resolve_work_character_label(dubbing_project_id, 'Concurrency character'),
       note = 'Preserve after conflict'
   WHERE dubbing_project_id = project_id AND actor_id = actor_concurrent
   RETURNING id INTO concurrent_work_id;
@@ -350,7 +350,7 @@ BEGIN
     JOIN public.dubbing_projects AS project ON project.id = work.dubbing_project_id
     WHERE work.id = concurrent_work_id
       AND work.voice_actor_id = va_two
-      AND work.character_name = 'Concurrency character'
+      AND public.saved_credit_character_name(work) = 'Concurrency character'
       AND work.note = 'Preserve after conflict'
       AND project.media_id = private.find_media_id('movie', 980208)
       AND project.language = 'fr-FR'
