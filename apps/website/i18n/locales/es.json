@@ -689,6 +689,7 @@
       "remove": "Eliminar crédito",
       "confirmRemove": "¿Eliminar este crédito importado?",
       "title": "Créditos de Wikipedia por revisar",
+      "navTitle": "Revisión de créditos",
       "empty": "No hay créditos de Wikipedia por revisar.",
       "open": "Revisar",
       "findRole": "Buscar un papel en la obra",
