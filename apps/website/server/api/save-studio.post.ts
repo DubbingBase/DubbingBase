@@ -158,9 +158,10 @@ export default defineUserHandler(async (event, user) => {
       entity: "studio",
       entityId: result.studio_id,
       subject: typeof updates.name === "string" ? updates.name : undefined,
-      detail: `Studio profile saved · ${Object.keys(updates)
+      detail: "Studio profile saved",
+      context: Object.keys(updates)
         .map((field) => field.replace(/_/g, " "))
-        .join(", ")}`,
+        .join(", "),
       path: `/studio/${result.studio_id}`,
     });
   }

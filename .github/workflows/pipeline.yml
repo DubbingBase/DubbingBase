@@ -812,18 +812,19 @@ jobs:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL || secrets.NUXT_DISCORD_WEBHOOK_URL || secrets.DISCORD_ADMIN_WEBHOOK_LOG_URL }}
           RESULT: ${{ job.status }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
         run: |
           [ -n "$WEBHOOK" ] || exit 0
           if [ "$RESULT" = "success" ]; then
-            TITLE="VPS deployment complete"
+            TITLE="Website deployed"
             DETAIL="The website passed its health check."
             COLOR=5763719
           else
-            TITLE="VPS deployment failed"
+            TITLE="Website deployment failed"
             DETAIL="Open the workflow run for the failing step."
             COLOR=15548997
           fi
           jq -n --arg title "$TITLE" --arg detail "$DETAIL" --arg url "$RUN_URL" \
-            --arg commit "${GITHUB_SHA:0:7}" --argjson color "$COLOR" \
-            '{embeds: [{title: $title, description: $detail, url: $url, color: $color, footer: {text: ("Commit " + $commit)}}], allowed_mentions: {parse: []}}' |
+            --arg commit "${GITHUB_SHA:0:7}" --arg commit_url "$COMMIT_URL" --argjson color "$COLOR" \
+            '{embeds: [{title: $title, description: ($detail + "\n\n[Commit " + $commit + "](" + $commit_url + ")"), url: $url, color: $color, author: {name: "DubbingBase · Deployments"}}], allowed_mentions: {parse: []}}' |
             curl -fsS --max-time 15 -H 'Content-Type: application/json' -d @- "$WEBHOOK"

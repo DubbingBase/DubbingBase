@@ -37,7 +37,8 @@ export const route = defineApiRoute({
       entity: "credit",
       entityId: result.canonicalId,
       path: "/admin/duplicates-work",
-      detail: `merged ${result.mergedIds.length} duplicate credit(s)`,
+      detail: "Duplicate credits merged",
+      context: `${result.mergedIds.length} merged into credit #${result.canonicalId} · ${result.preservedVotes} votes preserved`,
     });
     return {
       canonical_id: result.canonicalId,

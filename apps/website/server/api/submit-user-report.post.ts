@@ -91,13 +91,24 @@ export default defineEventHandler(async (event) => {
       });
     }
 
+    const reasonLabels: Record<string, string> = {
+      copyright: "Copyright concern",
+      inappropriate: "Inappropriate or illegal content",
+      error: "Incorrect information",
+      other: "Other concern",
+    };
+    const reasonLabel = Object.hasOwn(reasonLabels, validReason)
+      ? (reasonLabels[validReason] ?? validReason)
+      : validReason;
+    const targetHost = new URL(validTargetUrl).hostname;
     await sendDiscordAdminNotification(
       "New user report",
-      escapeDiscordMarkdown(shortText(validReason, MAX_REASON_LENGTH)),
+      `**${escapeDiscordMarkdown(shortText(reasonLabel, MAX_REASON_LENGTH))}**\n${escapeDiscordMarkdown(targetHost)}`,
       {
         event,
         url: `/admin/reports?report=${encodeURIComponent(data.id)}`,
-        link: { label: "Reported page", url: validTargetUrl },
+        category: "reports",
+        link: { label: "View reported page", url: validTargetUrl },
         color: 0xfee75c,
       },
     );

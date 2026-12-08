@@ -71,7 +71,7 @@ describe("POST /api/submit-user-report", () => {
 
     const response = await post({
       target_url: "https://dubbingbase.com/movie/42",
-      reason: "Erreur manifeste dans les données",
+      reason: "error",
       details: "Le doublage est attribué au mauvais acteur.",
     });
 
@@ -81,16 +81,17 @@ describe("POST /api/submit-user-report", () => {
     expect(insert).toHaveBeenCalledWith({
       reporter_id: "reporter-1",
       target_url: "https://dubbingbase.com/movie/42",
-      reason: "Erreur manifeste dans les données",
+      reason: "error",
       details: "Le doublage est attribué au mauvais acteur.",
       status: "pending",
     });
     expect(routeMocks.sendDiscordAdminNotification).toHaveBeenCalledExactlyOnceWith(
       "New user report",
-      "Erreur manifeste dans les données",
+      "**Incorrect information**\ndubbingbase.com",
       expect.objectContaining({
         url: "/admin/reports?report=report-1",
-        link: { label: "Reported page", url: "https://dubbingbase.com/movie/42" },
+        category: "reports",
+        link: { label: "View reported page", url: "https://dubbingbase.com/movie/42" },
       }),
     );
   });
