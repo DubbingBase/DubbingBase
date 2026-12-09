@@ -164,6 +164,8 @@ export default defineNuxtConfig({
     igdbClientSecret: env("IGDB_CLIENT_SECRET"),
     googleAiKey: env("GOOGLE_AI_KEY"),
     geminiModels: env("GEMINI_MODELS"),
+    cloudflareAiWorkerKey: env("CLOUDFLARE_AI_WORKER_KEY") ?? "",
+    cloudflareAccountId: env("CLOUDFLARE_ACCOUNT_ID") ?? "",
     discordWebhookDiscoveryUrl:
       env("DISCORD_WEBHOOK_DISCOVERY_URL") || env("DISCORD_DISCOVERY_WEBHOOK_URL"),
     discordWebhookCheckUrl: env("DISCORD_WEBHOOK_CHECK_URL") || env("DISCORD_CHECK_WEBHOOK_URL"),

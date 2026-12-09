@@ -15,6 +15,7 @@ import {
   type ExtractCreditsResult,
 } from "../utils/services/media-preparation";
 import {
+  RetryableMediaRequestError,
   createMediaResponseError,
   fetchMediaRequest,
   isRetryableMediaRequestError,
@@ -41,6 +42,8 @@ import { resolveInternalSecret } from "../utils/internal-secret";
 // Keep provider fan-out small enough to finish inside one cron cycle.
 const FAST_QUEUE_BATCH_SIZE = 3;
 const FAST_QUEUE_VISIBILITY_TIMEOUT_SECONDS = 180;
+// Leave time for Wikipedia, one LLM batch, and persisting extraction results.
+const EXTRACTION_QUEUE_VISIBILITY_TIMEOUT_SECONDS = 240;
 
 type QueueMessage = Database["public"]["Functions"]["pop_media_queue_batch"]["Returns"][number];
 type QueuePopResult = {
@@ -252,7 +255,7 @@ async function handleQueueRequest(event: H3Event) {
         specificQueue === "wiki_extract"
           ? await supabaseAdmin.rpc("pop_media_queue_message", {
               p_queue_name: specificQueue,
-              p_vt_seconds: 90,
+              p_vt_seconds: EXTRACTION_QUEUE_VISIBILITY_TIMEOUT_SECONDS,
             })
           : await supabaseAdmin.rpc("pop_media_queue_batch", {
               p_queue_name: specificQueue,
@@ -265,7 +268,7 @@ async function handleQueueRequest(event: H3Event) {
         popRpcName = "pop_media_queue_message";
         queueRes = await supabaseAdmin.rpc("pop_media_queue_message", {
           p_queue_name: "wiki_extract",
-          p_vt_seconds: 90,
+          p_vt_seconds: EXTRACTION_QUEUE_VISIBILITY_TIMEOUT_SECONDS,
         });
         targetQueue = "wiki_extract";
       } else {
@@ -1386,7 +1389,7 @@ async function handleQueueRequest(event: H3Event) {
       }
 
       // -------------------------------------------------------------------------
-      // QUEUE 3: wiki_extract (LLM Gemini extraction of verified sections)
+      // QUEUE 3: wiki_extract (LLM extraction of verified sections)
       // -------------------------------------------------------------------------
       if (targetQueue === "wiki_extract") {
         const valid = validateExtractPayload(payload);
@@ -1419,9 +1422,21 @@ async function handleQueueRequest(event: H3Event) {
         }
         const wikipediaLanguage = valid.value.wikipediaLanguage;
         const source = `https://${wikipediaLanguage}.wikipedia.org/?curid=${valid.value.pageId}`;
+        let quotaRetryAt: number | undefined;
         try {
           const pageId = valid.value.pageId;
           const sectionIndexes = valid.value.sectionIndexes;
+          const renewQueueLease = async () => {
+            const { data, error } = await supabaseAdmin.rpc("delay_media_queue_message", {
+              p_queue_name: targetQueue,
+              p_msg_id: msgId,
+              p_delay_seconds: EXTRACTION_QUEUE_VISIBILITY_TIMEOUT_SECONDS,
+            });
+            if (error || data !== true)
+              throw new RetryableMediaRequestError(
+                error?.message ?? "Could not renew extraction lease",
+              );
+          };
 
           let extractResult: ExtractCreditsResult;
           // Bypass only volatile Wikipedia sections and wikitext so edits made
@@ -1442,6 +1457,7 @@ async function handleQueueRequest(event: H3Event) {
                 posterPath: payload.poster_path,
               },
               cache,
+              renewQueueLease,
             });
           } else {
             extractResult = await extractMediaDubbingCredits({
@@ -1462,6 +1478,7 @@ async function handleQueueRequest(event: H3Event) {
                 posterPath: payload.poster_path,
               },
               cache,
+              renewQueueLease,
             });
           }
 
@@ -1470,6 +1487,7 @@ async function handleQueueRequest(event: H3Event) {
           }
 
           if (!extractResult.ok) {
+            quotaRetryAt = extractResult.quotaRetryAt;
             const error = new Error(extractResult.error || "Credit extraction failed");
             if (extractResult.retryable) {
               error.name = "RetryableQueueItemError";
@@ -1562,18 +1580,23 @@ async function handleQueueRequest(event: H3Event) {
           }
 
           if (
+            quotaRetryAt !== undefined ||
             errMsg.includes("LLM API Rate Limited (429)") ||
             errMsg.includes("429") ||
             errMsg.includes("ResourceExhausted") ||
             errMsg.includes("RESOURCE_EXHAUSTED") ||
             errMsg.includes("quota")
           ) {
-            // ponytail: never archive on quota exhaustion — keep element queued, delay 1h via RPC
+            // Keep quota-limited work queued until a provider is expected to accept it again.
+            const delaySeconds =
+              quotaRetryAt === undefined
+                ? 3600
+                : Math.max(1, Math.ceil((quotaRetryAt - Date.now()) / 1000));
             const MAX_RETRIES = 5;
             const { error: delayError } = await supabaseAdmin.rpc("delay_media_queue_message", {
               p_queue_name: targetQueue,
               p_msg_id: msgId,
-              p_delay_seconds: 3600,
+              p_delay_seconds: delaySeconds,
             });
             if (delayError) {
               console.error(`[QUEUE] Failed to delay ${msgId} after quota exhaustion:`, delayError);
@@ -1583,14 +1606,16 @@ async function handleQueueRequest(event: H3Event) {
               ok: false,
               changes: 0,
               error:
-                readCt >= MAX_RETRIES ? `Quota exhausted, delayed 1h (readCt ${readCt})` : errMsg,
+                readCt >= MAX_RETRIES
+                  ? `Quota exhausted, delayed ${delaySeconds}s (readCt ${readCt})`
+                  : errMsg,
               rate_limited: true,
             });
             // ponytail: notify once when first delayed, not on every cron tick
             if (readCt === MAX_RETRIES || delayError) {
               await sendDiscordAdminNotification(
                 `Queue Extraction Rate-Limited [${wikipediaLanguage.toUpperCase()}]`,
-                `Quota exhausted for **${mediaTitle}** (${payload.media_type} ${payload.tmdb_id} [${wikipediaLanguage.toUpperCase()}]): delayed 1h (readCt ${readCt}).\n\`\`\`\n${errMsg}\n\`\`\``,
+                `Quota exhausted for **${mediaTitle}** (${payload.media_type} ${payload.tmdb_id} [${wikipediaLanguage.toUpperCase()}]): delayed ${delaySeconds}s (readCt ${readCt}).\n\`\`\`\n${errMsg}\n\`\`\``,
                 {
                   event,
                   subject: mediaTitle,
@@ -1598,7 +1623,7 @@ async function handleQueueRequest(event: H3Event) {
                   tag: scanTag,
                   summary: delayError
                     ? "Quota exhausted · could not schedule retry"
-                    : "Quota exhausted · retry in 1h",
+                    : `Quota exhausted · retry in ${delaySeconds}s`,
                   routine: !delayError,
                   link: { label: "Wikipedia", url: source },
                   fields: errorFields("extract credits", errMsg),
@@ -1608,7 +1633,7 @@ async function handleQueueRequest(event: H3Event) {
               );
             } else {
               console.warn(
-                `[QUEUE] Quota exhausted for ${mediaTitle} (${payload.media_type} ${payload.tmdb_id} [${wikipediaLanguage}]), delayed 1h (readCt ${readCt}, notification throttled)`,
+                `[QUEUE] Quota exhausted for ${mediaTitle} (${payload.media_type} ${payload.tmdb_id} [${wikipediaLanguage}]), delayed ${delaySeconds}s (readCt ${readCt}, notification throttled)`,
               );
             }
           } else {
