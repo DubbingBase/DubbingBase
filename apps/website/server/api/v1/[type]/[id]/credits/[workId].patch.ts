@@ -158,7 +158,7 @@ export const route = defineApiRoute({
       media: key,
       detail: "Credit updated",
       context: [
-        creditCharacterName(row),
+        creditCharacterName(row) ?? `Credit #${params.workId}`,
         row.dubbing_projects?.language,
         Object.keys(body)
           .map((field) => field.replace(/_/g, " "))
