@@ -130,12 +130,14 @@
 <script setup lang="ts">
 import { formatLegalDate } from "~/utils/legal-date";
 
+const { t } = useI18n();
+
 useHead({
-  title: "Privacy Policy",
+  title: computed(() => t("seo.privacyPageTitle")),
   meta: [
     {
       name: "description",
-      content: "Privacy Policy and GDPR compliance information for DubbingBase.",
+      content: computed(() => t("seo.privacyPageDescription")),
     },
   ],
 });

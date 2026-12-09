@@ -83,6 +83,13 @@ const localePath = useLocalePath();
 const siteUrl = useSiteConfig().url;
 
 useHead({
+  title: computed(() => t("seo.aboutPageTitle")),
+  meta: [
+    {
+      name: "description",
+      content: computed(() => t("seo.aboutPageDescription")),
+    },
+  ],
   script: computed(() => {
     const url = absoluteUrl(siteUrl, localePath("/about"));
     return [

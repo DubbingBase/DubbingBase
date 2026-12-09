@@ -82,12 +82,14 @@
 <script setup lang="ts">
 import { formatLegalDate } from "~/utils/legal-date";
 
+const { t } = useI18n();
+
 useHead({
-  title: "Community Guidelines",
+  title: computed(() => t("seo.guidelinesPageTitle")),
   meta: [
     {
       name: "description",
-      content: "Community Guidelines and contribution rules for DubbingBase.",
+      content: computed(() => t("seo.guidelinesPageDescription")),
     },
   ],
 });

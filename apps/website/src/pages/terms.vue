@@ -156,12 +156,14 @@
 import { formatLegalDate } from "~/utils/legal-date";
 
 // Page meta can be added here if needed (e.g., SEO tags)
+const { t } = useI18n();
+
 useHead({
-  title: "Terms of Service",
+  title: computed(() => t("seo.termsPageTitle")),
   meta: [
     {
       name: "description",
-      content: "Terms of Service for DubbingBase.",
+      content: computed(() => t("seo.termsPageDescription")),
     },
   ],
 });
