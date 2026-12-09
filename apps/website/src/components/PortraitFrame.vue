@@ -7,6 +7,7 @@
       v-if="src"
       :src="src"
       :alt="alt ?? name ?? ''"
+      :data-character-image-source="imageSource ?? undefined"
       class="size-full object-cover object-top"
       loading="lazy"
       decoding="async"
@@ -35,9 +36,11 @@ withDefaults(
     src?: string | null;
     name?: string | null;
     alt?: string | null;
+    /** Provider the image came from, exposed as `data-character-image-source` for tests. */
+    imageSource?: string | null;
     size?: keyof typeof SIZES;
   }>(),
-  { src: null, name: null, alt: null, size: undefined },
+  { src: null, name: null, alt: null, imageSource: null, size: undefined },
 );
 const emit = defineEmits<{ error: [] }>();
 </script>

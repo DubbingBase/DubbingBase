@@ -442,6 +442,7 @@
                       <PortraitFrame
                         class="w-16 sm:w-full sm:mb-3"
                         :src="imageFor(characterRequest(item))?.src"
+                        :image-source="imageFor(characterRequest(item))?.source"
                         :name="item.data.character"
                         :alt="item.data.character || ''"
                         @error="reportImageError(characterRequest(item))"
@@ -634,6 +635,7 @@
                           <PortraitFrame
                             class="w-16 sm:w-full sm:mb-3"
                             :src="imageFor(characterRequest(item))?.src"
+                            :image-source="imageFor(characterRequest(item))?.source"
                             :name="item.data.character"
                             :alt="item.data.character || ''"
                             @error="reportImageError(characterRequest(item))"
