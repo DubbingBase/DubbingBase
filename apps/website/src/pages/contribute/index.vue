@@ -126,6 +126,17 @@
 <script setup lang="ts">
 const localePath = useLocalePath();
 const supabase = useSupabaseClient();
+const { t } = useI18n();
+
+useHead({
+  title: computed(() => t("seo.contributePageTitle")),
+  meta: [
+    {
+      name: "description",
+      content: computed(() => t("seo.contributePageDescription")),
+    },
+  ],
+});
 
 const { data: recentActivitiesData } = await useAsyncData(
   "recent-contributions",
