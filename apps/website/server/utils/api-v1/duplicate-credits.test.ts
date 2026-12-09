@@ -294,7 +294,18 @@ describe("DELETE /{type}/{id}/credits/{workId}", () => {
         p_expected_updated_at: row.updated_at,
       }),
     );
-    expect(mocks.notifyContributionEdit).toHaveBeenCalledTimes(1);
+    expect(mocks.notifyContributionEdit).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ id: "admin-user" }),
+      expect.objectContaining({
+        detail: "Credit removed",
+        context: "Jane Doe → Kratos · fr-FR",
+        subject: "Game #140617",
+        media: expect.objectContaining({ contentType: "video_game", contentId: 140617 }),
+        path: "/game/140617?dub=3",
+        tone: "removal",
+      }),
+    );
   });
 
   it("needs credits:delete and refuses a stale If-Match before writing", async () => {

@@ -1,7 +1,14 @@
 import { resolveMediaImage, readProperty } from "@app/shared-logic";
 import type { H3Event } from "h3";
 
-export type DiscordNotificationCategory = "general" | "discovery" | "check" | "extract";
+export type DiscordNotificationCategory =
+  | "general"
+  | "discovery"
+  | "check"
+  | "extract"
+  | "contribution"
+  | "reports"
+  | "queue";
 
 export interface DiscordWebhookOptions {
   queue?: string;
@@ -81,7 +88,7 @@ function boundFields(
   return kept.length > 0 ? kept : undefined;
 }
 
-function shouldSkipRoutine(options?: DiscordWebhookOptions): boolean {
+export function shouldSkipRoutine(options?: DiscordWebhookOptions): boolean {
   if (options?.routine !== true) return false;
 
   let config: unknown;
@@ -199,15 +206,27 @@ function categoryFor(options?: DiscordWebhookOptions): DiscordNotificationCatego
   return "general";
 }
 
+const CATEGORY_LABELS: Record<DiscordNotificationCategory, string> = {
+  general: "Operations",
+  discovery: "Wikipedia discovery",
+  check: "Wikipedia review",
+  extract: "Credit imports",
+  contribution: "Contributions",
+  reports: "Reports",
+  queue: "Media queue",
+};
+
 export function buildDiscordEmbed(
   title: string,
   message: string,
   options?: DiscordWebhookOptions,
 ): Record<string, unknown> {
   const category = categoryFor(options);
-  const label = category.charAt(0).toUpperCase() + category.slice(1);
+  const label = CATEGORY_LABELS[category];
   const description =
-    message.length > 2000 ? message.slice(0, 1980) + "\n... (truncated)" : message;
+    message.length > MAX_DESCRIPTION_CHARS
+      ? `${message.slice(0, MAX_DESCRIPTION_CHARS - 1)}…`
+      : message;
   const link = options?.link ? `\n\n${discordLink(options.link.label, options.link.url)}` : "";
   const embed: Record<string, unknown> = {
     title: title.slice(0, 250),
@@ -215,8 +234,7 @@ export function buildDiscordEmbed(
       description.length + link.length <= MAX_DESCRIPTION_CHARS ? description + link : description,
     color: options?.color ?? 0x2a2a2a,
     timestamp: new Date().toISOString(),
-    author: { name: `DubbingBase • ${label}` },
-    footer: { text: "DubbingBase Admin Notifications" },
+    author: { name: `DubbingBase · ${label}` },
   };
   if (options?.url) embed.url = normalizeDiscordUrl(options.url);
   const fields = boundFields(normalizeFields(options?.fields), 6000 - embedChars(embed));
@@ -362,13 +380,7 @@ export function embedChars(embed: Record<string, unknown>): number {
     (sum, field) => sum + nested(field, "name") + nested(field, "value"),
     0,
   );
-  return (
-    text(embed.title) +
-    text(embed.description) +
-    nested(embed.author, "name") +
-    nested(embed.footer, "text") +
-    fieldChars
-  );
+  return text(embed.title) + text(embed.description) + nested(embed.author, "name") + fieldChars;
 }
 
 export function buildDigestEmbed(entries: DigestEntry[]): Record<string, unknown> | undefined {
@@ -376,14 +388,17 @@ export function buildDigestEmbed(entries: DigestEntry[]): Record<string, unknown
   if (!first) return undefined;
   if (entries.length === 1) {
     const { options } = first;
-    const title = options?.subject ? `${options.subject} · ${first.title}` : first.title;
-    const description = options?.summary
-      ? [options.tag, options.summary]
-          .filter((part) => typeof part === "string")
-          .map(escapeDiscordMarkdown)
-          .join("\n")
-      : first.message;
-    return buildDiscordEmbed(title, description, options);
+    if (!options?.summary) return buildDiscordEmbed(first.title, first.message, options);
+    const description = [
+      `**${escapeDiscordMarkdown(shortText(options.summary, 300))}**`,
+      options.tag ? escapeDiscordMarkdown(options.tag) : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    return buildDiscordEmbed(options.subject ?? first.title, description, {
+      ...options,
+      color: options.color ?? SEVERITY_COLOR[severityOf(first.title, options)],
+    });
   }
 
   const sorted = entries
@@ -401,11 +416,16 @@ export function buildDigestEmbed(entries: DigestEntry[]): Record<string, unknown
     const key = options?.url?.startsWith("/admin/") ? heading : (subjectUrl ?? heading);
     const group = subjects.get(key) ?? { heading, rows: new Map<string, number>() };
     if (!subject.startsWith("Media #")) group.heading = heading;
-    const summary = options?.summary ?? condenseMessage(message, MAX_ROW_CHARS);
-    const context = options?.tag ? `${shortText(options.tag, 100)} · ` : "";
+    const summary = escapeDiscordMarkdown(
+      shortText(
+        options?.summary ?? condenseMessage(message, MAX_ROW_CHARS).replace(/\*\*/g, ""),
+        MAX_ROW_CHARS,
+      ),
+    );
+    const context = options?.tag ? ` · ${escapeDiscordMarkdown(shortText(options.tag, 100))}` : "";
     const project = projectPath ? ` · ${discordLink("Cast", projectPath)}` : "";
     const source = options?.link ? ` · ${discordLink(options.link.label, options.link.url)}` : "";
-    const row = `${SEVERITY_ICON[severity]} ${escapeDiscordMarkdown(context + shortText(summary, MAX_ROW_CHARS))}${project}${source}`;
+    const row = `${SEVERITY_ICON[severity]} **${summary}**${context}${project}${source}`;
     group.rows.set(row, (group.rows.get(row) ?? 0) + 1);
     subjects.set(key, group);
   }
@@ -427,20 +447,20 @@ export function buildDigestEmbed(entries: DigestEntry[]): Record<string, unknown
     description += `\n\n… ${entries.length - shown} more outcomes in the admin queue.`;
   }
 
-  const categories = new Set(entries.map((entry) => categoryFor(entry.options)));
-  return {
-    title: `Media queue · ${entries.length} outcomes`,
-    description: description.trim(),
-    url: normalizeDiscordUrl("/admin/queue?status=all"),
-    color: SEVERITY_COLOR[sorted[0]?.severity ?? "info"],
-    timestamp: new Date().toISOString(),
-    author: {
-      name:
-        categories.size === 1
-          ? `DubbingBase • ${categoryFor(first.options).replace(/^./, (letter) => letter.toUpperCase())}`
-          : "DubbingBase",
-    },
-  };
+  const worst = sorted[0]?.severity ?? "info";
+  const issueCount = sorted.filter(
+    (entry) => entry.severity === "warning" || entry.severity === "error",
+  ).length;
+  const title = issueCount
+    ? `${issueCount} of ${entries.length} outcomes need attention`
+    : `${entries.length} queue updates`;
+  return buildDiscordEmbed(title, description.trim(), {
+    url: "/admin/queue?status=all",
+    category: sorted.every((entry) => categoryFor(entry.options) === categoryFor(first.options))
+      ? categoryFor(first.options)
+      : "queue",
+    color: SEVERITY_COLOR[worst],
+  });
 }
 
 /** Post one digest per webhook, even when several categories share the same destination. */

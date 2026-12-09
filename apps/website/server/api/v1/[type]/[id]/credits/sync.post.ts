@@ -12,6 +12,7 @@ import {
 import {
   dubbingLanguage,
   mediaKey,
+  mediaLabel,
   mediaParams,
   apiMediaPath,
   sitePath,
@@ -622,7 +623,8 @@ export const route = defineApiRoute({
           languages.size === 1 && projectIds.size === 1
             ? `${mediaPath}?dub=${projectId}`
             : mediaPath,
-        subject: `${key.segment} #${key.contentId}`,
+        subject: mediaLabel(key.segment, key.contentId),
+        media: key,
         fields,
       });
     }

@@ -4,11 +4,12 @@ import { defineApiRoute } from "../../../../../utils/api-v1/define";
 import { ApiError } from "../../../../../utils/api-v1/errors";
 import {
   creditCastRank,
+  creditCharacterName,
   creditEtag,
   notifyCreditChange,
   requireCredit,
 } from "../../../../../utils/api-v1/credits";
-import { mediaKey, mediaSegment, sitePath } from "../../../../../utils/api-v1/media";
+import { mediaKey, mediaLabel, mediaSegment, sitePath } from "../../../../../utils/api-v1/media";
 import { positiveId } from "../../../../../utils/api-v1/voice-actors";
 import { deleteWorkCredit } from "../../../../../utils/work-duplicates";
 
@@ -51,10 +52,24 @@ export const route = defineApiRoute({
       params.workId,
       row.updated_at,
     );
+    const mediaPath = sitePath(key.segment, key.contentId);
+    const performer = row.voice_actors
+      ? `${row.voice_actors.firstname} ${row.voice_actors.lastname}`.trim()
+      : null;
+    const credit = [performer, creditCharacterName(row)].filter(Boolean).join(" → ");
     notifyCreditChange(event, auth.userId, {
-      entityId: `${key.contentType}/${key.contentId}`,
-      detail: `credit #${params.workId} deleted`,
-      path: sitePath(key.segment, key.contentId),
+      entityId: params.workId,
+      subject: mediaLabel(key.segment, key.contentId),
+      media: key,
+      detail: "Credit removed",
+      context: [credit || `Credit #${params.workId}`, row.dubbing_projects?.language]
+        .filter(Boolean)
+        .join(" · "),
+      path:
+        row.dubbing_project_id === undefined
+          ? mediaPath
+          : `${mediaPath}?dub=${row.dubbing_project_id}`,
+      tone: "removal",
     });
     return { id: receipt.workId, deleted: true as const, audit_id: receipt.auditId };
   },

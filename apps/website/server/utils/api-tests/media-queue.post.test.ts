@@ -119,8 +119,19 @@ describe("POST /api/media-queue", () => {
     expect(routeMocks.sendDiscordAdminNotification).toHaveBeenCalledTimes(1);
     expect(routeMocks.sendDiscordAdminNotification).toHaveBeenCalledWith(
       "Could not queue a manual scan",
-      expect.stringContaining("database unavailable"),
-      expect.objectContaining({ queue: "wiki_check", color: 0xed4245, url: "/movie/42" }),
+      "**Film #42**\nWikipedia · fr",
+      expect.objectContaining({
+        queue: "wiki_check",
+        color: 0xed4245,
+        url: "/movie/42",
+        link: { label: "Open media queue", url: "/admin/queue?status=all" },
+        fields: expect.arrayContaining([
+          expect.objectContaining({
+            name: "Error",
+            value: expect.stringContaining("database unavailable"),
+          }),
+        ]),
+      }),
     );
   });
 });

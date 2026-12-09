@@ -17,6 +17,7 @@ import {
   castRankSchema,
   sitePath,
   mediaKey,
+  mediaLabel,
   mediaSegment,
   performanceSchema,
 } from "../../../../../utils/api-v1/media";
@@ -26,6 +27,8 @@ import {
   castPlacementMessage,
   loadGameCastOrder,
 } from "../../../../../utils/cast-order";
+
+import { shortText } from "../../../../../utils/notifications/discord";
 
 export const route = defineApiRoute({
   rateLimited: "The request would exceed this token’s hourly credit write limit.",
@@ -150,13 +153,21 @@ export const route = defineApiRoute({
       () => "The credit",
     );
     const mediaPath = sitePath(key.segment, key.contentId);
-    const projectId = written?.after?.dubbing_project_id;
+    const projectId = row.dubbing_project_id ?? written?.after?.dubbing_project_id;
     notifyCreditChange(event, auth.userId, {
-      entityId: `${key.contentType}/${key.contentId}`,
-      subject: creditCharacterName(row) ?? `Credit #${params.workId}`,
-      detail: `Credit updated · ${Object.keys(body)
-        .map((field) => field.replace(/_/g, " "))
-        .join(", ")}`,
+      entityId: params.workId,
+      subject: mediaLabel(key.segment, key.contentId),
+      media: key,
+      detail: "Credit updated",
+      context: [
+        shortText(creditCharacterName(row) ?? `Credit #${params.workId}`, 120),
+        row.dubbing_projects?.language,
+        Object.keys(body)
+          .map((field) => field.replace(/_/g, " "))
+          .join(", "),
+      ]
+        .filter(Boolean)
+        .join(" · "),
       path: typeof projectId === "number" ? `${mediaPath}?dub=${projectId}` : mediaPath,
     });
     // Answer from the row the transaction wrote, not a second read another request may have changed.

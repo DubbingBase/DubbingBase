@@ -3,7 +3,7 @@ import { defineApiRoute } from "../../../utils/api-v1/define";
 import { errorCode, notifyCreditChange } from "../../../utils/api-v1/credits";
 import { ApiError } from "../../../utils/api-v1/errors";
 import { Project, toProject } from "../../../utils/api-v1/projects";
-import { sitePath } from "../../../utils/api-v1/media";
+import { mediaLabel, sitePath } from "../../../utils/api-v1/media";
 import { useSupabaseAdmin } from "../../../utils/db/client";
 import { positiveId } from "../../../utils/api-v1/voice-actors";
 
@@ -88,8 +88,11 @@ export const route = defineApiRoute({
     const project = toProject(result);
     if (result.changed && !result.replayed) {
       notifyCreditChange(event, auth.userId, {
-        entityId: `${result.media.kind}/${result.media.content_id}`,
-        detail: `Dubbing project updated · ${result.language} · ${Object.keys(updates)
+        entityId: result.id,
+        subject: mediaLabel(project.media.type, result.media.content_id),
+        media: { contentType: result.media.kind, contentId: result.media.content_id },
+        detail: "Dubbing project updated",
+        context: `${result.language} · ${Object.keys(updates)
           .map((field) => field.replace(/_/g, " "))
           .join(", ")}`,
         path: `${sitePath(project.media.type, result.media.content_id)}?dub=${result.id}`,

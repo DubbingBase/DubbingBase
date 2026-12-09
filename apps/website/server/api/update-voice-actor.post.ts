@@ -245,9 +245,10 @@ export default defineUserHandler(async (event, user) => {
       entity: "voice actor",
       entityId: voiceActorId,
       subject: `${data.record.firstname ?? ""} ${data.record.lastname ?? ""}`.trim() || undefined,
-      detail: `Profile updated · ${Object.keys(payload)
+      detail: "Profile updated",
+      context: Object.keys(payload)
         .map((field) => field.replace(/_/g, " "))
-        .join(", ")}`,
+        .join(", "),
       path: `/voice-actor/${voiceActorId}`,
     });
   }

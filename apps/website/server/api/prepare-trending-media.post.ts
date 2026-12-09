@@ -1,8 +1,9 @@
-import { mediaRefFromEmbed } from "@app/shared-logic";
+import { mediaRefFromEmbed, readProperty } from "@app/shared-logic";
 import { useSupabaseAdmin } from "../utils/db/client";
 import {
   discordLink,
   errorFields,
+  shortText,
   sendDiscordAdminNotification,
 } from "../utils/notifications/discord";
 import { queueMediaPath } from "../utils/notifications/queue-links";
@@ -12,6 +13,7 @@ interface TrendingItem {
   id: number;
   popularity: number;
   type: "movie" | "tv";
+  title?: string;
 }
 
 async function readJsonPayload(response: Response): Promise<unknown> {
@@ -31,10 +33,12 @@ function parseTrendingResults(payload: unknown, type: TrendingItem["type"]): Tre
     if (typeof id !== "number" || Reflect.get(item, "adult") === true) continue;
 
     const popularity: unknown = Reflect.get(item, "popularity");
+    const title = readProperty(item, type === "movie" ? "title" : "name");
     items.push({
       id,
       popularity: typeof popularity === "number" ? popularity : 0,
       type,
+      title: typeof title === "string" ? title : undefined,
     });
   }
   return items;
@@ -146,7 +150,10 @@ export default defineEventHandler(async (event) => {
         } else {
           console.error(`Error enqueueing ${media.type} ${media.id}:`, error);
           const path = queueMediaPath(media.type, media.id);
-          const label = `${media.type === "tv" ? "Show" : "Film"} #${media.id}`;
+          const label = shortText(
+            media.title || `${media.type === "tv" ? "TV show" : "Film"} #${media.id}`,
+            90,
+          );
           failures.push(path ? discordLink(label, path) : label);
         }
       } else {
@@ -157,7 +164,7 @@ export default defineEventHandler(async (event) => {
     if (failures.length > 0) {
       await sendDiscordAdminNotification(
         "Trending scans could not be queued",
-        `${failures.length} failed · ${enqueuedCount} queued.\n${failures.join(" · ")}`,
+        `**${failures.length} failed to queue** · ${enqueuedCount} queued\n\n${failures.map((entry) => `• ${entry}`).join("\n")}`,
         {
           event,
           queue: "wiki_discovery",

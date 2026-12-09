@@ -72,6 +72,19 @@ export function mediaKey(segment: MediaSegment, id: number): MediaKey {
   };
 }
 
+export function mediaLabel(segment: MediaSegment, contentId: number): string {
+  const labels = {
+    movies: "Film",
+    shows: "TV show",
+    games: "Game",
+    podcasts: "Podcast",
+    audiobooks: "Audiobook",
+    advertisements: "Advertisement",
+    toys: "Toy",
+  };
+  return `${labels[segment]} #${contentId}`;
+}
+
 /** The website page of a media entry, for links sent to people (the API path needs a token). */
 export function sitePath(segment: MediaSegment, contentId: number): string {
   const page = {

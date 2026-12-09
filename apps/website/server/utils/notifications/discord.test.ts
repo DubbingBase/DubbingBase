@@ -18,6 +18,16 @@ import {
 
 import { notifyContributionEdit } from "./contribution";
 
+const { fetchMediaSummary, profileLookup, profileFrom } = vi.hoisted(() => {
+  const profileLookup = vi.fn();
+  const profileFrom = vi.fn(() => ({
+    select: () => ({ eq: () => ({ maybeSingle: profileLookup }) }),
+  }));
+  return { fetchMediaSummary: vi.fn(), profileLookup, profileFrom };
+});
+vi.mock("..", () => ({ useTmdbClient: () => ({ fetchMediaSummary }) }));
+vi.mock("../db/client", () => ({ useSupabaseAdmin: () => ({ from: profileFrom }) }));
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -54,23 +64,21 @@ describe("Discord admin notifications", () => {
   });
 
   it.each([
-    ["wiki_discovery", "Discovery"],
-    ["wiki_check", "Check"],
-    ["wiki_extract", "Extract"],
+    ["wiki_discovery", "Wikipedia discovery"],
+    ["wiki_check", "Wikipedia review"],
+    ["wiki_extract", "Credit imports"],
   ] as const)("identifies %s notifications", (queue, label) => {
     const embed = buildDiscordEmbed("Queue event", "Details", { queue });
     expect(embed.title).toBe("Queue event");
-    expect(embed.author).toEqual({ name: `DubbingBase • ${label}` });
-    expect(embed.footer).toEqual({
-      text: "DubbingBase Admin Notifications",
-    });
+    expect(embed.author).toEqual({ name: `DubbingBase · ${label}` });
+    expect(embed.footer).toBeUndefined();
   });
 
   it("uses a consistent neutral default and truncates descriptions", () => {
-    const embed = buildDiscordEmbed("Event", "x".repeat(2100));
+    const embed = buildDiscordEmbed("Event", "x".repeat(4500));
     expect(embed.color).toBe(0x2a2a2a);
-    expect(String(embed.description)).toHaveLength(1996);
-    expect(String(embed.description)).toContain("(truncated)");
+    expect(String(embed.description)).toHaveLength(4096);
+    expect(String(embed.description)).toMatch(/…$/);
   });
 
   it.each([
@@ -216,10 +224,34 @@ describe("Discord digest grouping", () => {
     const body: unknown = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
     const embeds = readProperty(body, "embeds");
     if (!Array.isArray(embeds)) throw new Error("expected an embeds array");
-    expect(readProperty(embeds[0], "title")).toBe("Media queue · 2 outcomes");
+    expect(readProperty(embeds[0], "title")).toBe("1 of 2 outcomes need attention");
     expect(readProperty(embeds[0], "color")).toBe(0xed4245);
     expect(embeds).toHaveLength(1);
     expect(readProperty(readProperty(body, "allowed_mentions"), "parse")).toEqual([]);
+  });
+
+  it("gives a single import a media title and a prominent outcome", () => {
+    const embed = buildDigestEmbed([
+      {
+        title: "Queue Item Processed [fr-CA]",
+        message: "Long processing diagnostics",
+        options: {
+          queue: "wiki_extract",
+          subject: "Alien",
+          summary: "2 credits added",
+          tag: "Film · fr-CA",
+          url: "/movie/348?dub=42",
+          link: { label: "Wikipedia", url: "https://fr.wikipedia.org/wiki/Alien" },
+        },
+      },
+    ]);
+    expect(embed).toMatchObject({
+      title: "Alien",
+      url: "https://dubbingbase.com/fr/movie/348?dub=42",
+      description:
+        "**2 credits added**\nFilm · fr-CA\n\n[Wikipedia](https://fr.wikipedia.org/wiki/Alien)",
+      author: { name: "DubbingBase · Credit imports" },
+    });
   });
 
   it("sends a lone buffered notification in the regular single-embed format", () => {
@@ -233,7 +265,7 @@ describe("Discord digest grouping", () => {
     const entry = { title: "Wikipedia Queue Error", message: "Same", options: { color: 0xed4245 } };
     const summary = buildDigestEmbed([entry, entry, entry]);
     expect(String(summary?.description)).toContain("×3");
-    // One row = a subject line plus its "↳" outcome line.
+    // A card heading followed by a single counted outcome.
     expect(String(summary?.description).split("\n")).toHaveLength(2);
   });
 
@@ -297,10 +329,11 @@ describe("Discord digest grouping", () => {
     expect(sharedPayload).toContain("[Cast](https://dubbingbase.com/fr/movie/348?dub=41)");
   });
 
-  it("links a community edit to both the edited page and the contributor's admin record", async () => {
+  it("shows a removed credit with artwork, readable context and compact review links", async () => {
     vi.stubEnv("DISCORD_WEBHOOK_URL", "https://discord.example/general");
     const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
+    fetchMediaSummary.mockResolvedValue({ title: "Test Film", poster_path: "/poster.jpg" });
     const event = fakeEvent();
     const tasks: Promise<unknown>[] = [];
     event.context.cloudflare = {
@@ -316,25 +349,106 @@ describe("Discord digest grouping", () => {
       event,
       { id, app_metadata: {} },
       {
-        entity: "voice actor",
-        entityId: 42,
-        detail: "Profile updated",
-        path: "/voice-actor/42",
+        via: "api",
+        entity: "credit",
+        entityId: 55,
+        subject: "Film #42",
+        media: { contentType: "movie", contentId: 42 },
+        detail: "Credit removed",
+        context: "Jane Doe → Kratos · fr-FR",
+        path: "/movie/42?dub=3",
+        tone: "removal",
       },
     );
     await Promise.all(tasks);
 
     const body: unknown = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
     const embeds = readProperty(body, "embeds");
+    expect(fetchMediaSummary).toHaveBeenCalledWith(42, "movie");
     expect(embeds).toMatchObject([
       {
-        url: "https://dubbingbase.com/fr/voice-actor/42",
-        fields: [
-          {
-            name: "Community contributor",
-            value: `[${id}](https://dubbingbase.com/fr/admin/users?user=${id})`,
-          },
-        ],
+        title: "Test Film",
+        url: "https://dubbingbase.com/fr/movie/42?dub=3",
+        description: `**Credit removed**\nJane Doe → Kratos · fr-FR\n\n[API contributor](https://dubbingbase.com/fr/admin/users?user=${id})`,
+        author: { name: "DubbingBase · Contributions" },
+        thumbnail: { url: "https://image.tmdb.org/t/p/w500/poster.jpg" },
+        color: 0xf0b14a,
+      },
+    ]);
+    expect(Array.isArray(embeds) && readProperty(embeds[0], "footer")).toBeUndefined();
+  });
+
+  it("still sends the readable fallback if the media provider is unavailable", async () => {
+    vi.stubEnv("DISCORD_WEBHOOK_URL", "https://discord.example/general");
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    fetchMediaSummary.mockRejectedValue(new Error("Provider unavailable"));
+    const event = fakeEvent();
+    const tasks: Promise<unknown>[] = [];
+    event.context.cloudflare = {
+      ctx: {
+        waitUntil: (task) => {
+          tasks.push(task);
+        },
+      },
+    };
+
+    notifyContributionEdit(
+      event,
+      { id: "editor", app_metadata: {} },
+      {
+        entity: "credit",
+        entityId: 55,
+        subject: "Film #42",
+        media: { contentType: "movie", contentId: 42 },
+        detail: "Credit updated",
+        path: "/movie/42",
+      },
+    );
+    await Promise.all(tasks);
+
+    expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain('"title":"Film #42"');
+    expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain("[Community contributor]");
+  });
+
+  it("uses the voice actor's name in photo notifications", async () => {
+    vi.stubEnv("DISCORD_WEBHOOK_URL", "https://discord.example/general");
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    profileLookup.mockResolvedValue({
+      data: { firstname: "Jane", lastname: "Doe", profile_picture: null },
+      error: null,
+    });
+    const event = fakeEvent();
+    const tasks: Promise<unknown>[] = [];
+    event.context.cloudflare = {
+      ctx: {
+        waitUntil: (task) => {
+          tasks.push(task);
+        },
+      },
+    };
+    notifyContributionEdit(
+      event,
+      { id: "editor", app_metadata: {} },
+      {
+        entity: "voice actor",
+        entityId: 7,
+        detail: "Profile photo uploaded",
+        path: "/voice-actor/7",
+      },
+    );
+    await Promise.all(tasks);
+
+    expect(profileFrom).toHaveBeenCalledWith("voice_actors");
+    const body: unknown = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(readProperty(body, "embeds")).toMatchObject([
+      {
+        title: "Jane Doe",
+        url: "https://dubbingbase.com/fr/voice-actor/7",
+        description:
+          "**Profile photo uploaded**\n\n[Community contributor](https://dubbingbase.com/fr/admin/users?user=editor)",
       },
     ]);
   });
@@ -375,8 +489,8 @@ describe("Discord digest grouping", () => {
       },
     ]);
     expect(String(summary?.description)).toBe(
-      "[Alien](https://fr.wikipedia.org/wiki/Alien)\n❌ movie · FR · resolve page failed: 503\n\n" +
-        "**Dune**\n✅ movie · EN · +42 roles · +9 actors",
+      "[Alien](https://fr.wikipedia.org/wiki/Alien)\n❌ **resolve page failed: 503** · movie · FR\n\n" +
+        "**Dune**\n✅ **+42 roles · +9 actors** · movie · EN",
     );
   });
 

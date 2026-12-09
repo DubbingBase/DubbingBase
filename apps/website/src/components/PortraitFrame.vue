@@ -5,7 +5,9 @@
   >
     <img
       v-if="src"
+      :key="src"
       :src="src"
+      :data-character-image-source="imageSource"
       :alt="alt ?? name ?? ''"
       :data-character-image-source="imageSource ?? undefined"
       class="size-full object-cover object-top"
@@ -28,12 +30,14 @@
  * the placeholder and badges are blocks, which html-validate rejects inside a `span`.
  */
 import PortraitPlaceholder from "./PortraitPlaceholder.vue";
+import type { CharacterImage } from "../composables/useCharacterImages";
 
 const SIZES = { sm: "w-16", md: "w-24", lg: "w-32" } as const;
 
 withDefaults(
   defineProps<{
     src?: string | null;
+    imageSource?: CharacterImage["source"];
     name?: string | null;
     alt?: string | null;
     /** Provider the image came from, exposed as `data-character-image-source` for tests. */

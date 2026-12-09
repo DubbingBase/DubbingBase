@@ -48,6 +48,7 @@ export const CREDIT_SELECT = `id, dubbing_project_id, character_name:saved_credi
 
 const CreditRow = v.object({
   id: v.number(),
+  dubbing_project_id: v.optional(v.number()),
   character_name: v.nullable(v.string()),
   actor_id: v.nullable(v.number()),
   game_character_id: v.nullable(v.string()),

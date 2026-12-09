@@ -6,6 +6,7 @@ import { ProjectSummary } from "../../../../../utils/api-v1/projects";
 import {
   dubbingLanguage,
   mediaKey,
+  mediaLabel,
   mediaParams,
   sitePath,
 } from "../../../../../utils/api-v1/media";
@@ -76,8 +77,11 @@ export const route = defineApiRoute({
     if (!created) throw new ApiError(500, "internal_error", "Internal server error.");
     if (!created.replayed && created.audit_log_id !== null) {
       notifyCreditChange(event, auth.userId, {
-        entityId: `${key.contentType}/${key.contentId}`,
-        detail: `Dubbing project created · ${created.language}`,
+        entityId: created.project_id,
+        subject: mediaLabel(key.segment, key.contentId),
+        media: key,
+        detail: "Dubbing project created",
+        context: created.language,
         path: `${sitePath(key.segment, key.contentId)}?dub=${created.project_id}`,
         routine: true,
       });

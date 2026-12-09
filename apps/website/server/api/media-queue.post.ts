@@ -2,11 +2,7 @@ import { requireDubbingLanguage } from "../utils/dubbing-language";
 import { isWikipediaLanguage, readProperty } from "@app/shared-logic";
 import { useSupabaseAdmin } from "../utils/db/client";
 import { requireUser } from "../utils/auth";
-import {
-  escapeDiscordMarkdown,
-  sendDiscordAdminNotification,
-  shortText,
-} from "../utils/notifications/discord";
+import { errorFields, sendDiscordAdminNotification } from "../utils/notifications/discord";
 import { queueMediaPath } from "../utils/notifications/queue-links";
 import { scheduleBackgroundTask } from "../utils/background";
 
@@ -143,21 +139,23 @@ export default defineEventHandler(async (event) => {
       }
       const queue = wikipediaLanguage ? "wiki_check" : "wiki_discovery";
       const mediaPath = queueMediaPath(mediaType, targetId, numSeason, numEpisode);
+      const kind =
+        mediaType === "movie" ? "Film" : mediaType === "video_game" ? "Game" : "TV title";
+      const context = [
+        dubbingLanguage,
+        wikipediaLanguage ? `Wikipedia · ${wikipediaLanguage}` : "Wikipedia discovery",
+      ]
+        .filter(Boolean)
+        .join(" · ");
       await sendDiscordAdminNotification(
         "Could not queue a manual scan",
-        escapeDiscordMarkdown(shortText(error.message || "Failed to enqueue media", 300)),
+        `**${kind} #${targetId}**\n${context}`,
         {
           event,
           queue,
           url: mediaPath ?? "/admin/queue?status=all",
-          subject: `Media #${targetId}`,
-          tag: [
-            mediaType,
-            dubbingLanguage,
-            wikipediaLanguage ? `WP ${wikipediaLanguage}` : "Discovery",
-          ]
-            .filter(Boolean)
-            .join(" · "),
+          link: { label: "Open media queue", url: "/admin/queue?status=all" },
+          fields: errorFields("Queue the scan", error.message || "Failed to enqueue media"),
           color: 0xed4245,
         },
       );
