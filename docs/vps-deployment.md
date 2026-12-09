@@ -114,6 +114,16 @@ runners must be able to reach its SSH port.
    Supabase URL it sees, which is a mock URL in CI, and the server uses it to recognise signed-in
    requests. Without it logins would look anonymous.
 
+   Wikipedia extraction tries Gemini 3.1 Flash Lite, then Gemini 3.5 Flash Lite.
+   Set `NUXT_GEMINI_MODELS` to a comma-separated model list to override that order.
+   Set the private `NUXT_CLOUDFLARE_AI_WORKER_KEY` and `NUXT_CLOUDFLARE_ACCOUNT_ID`
+   to enable Qwen 3.8 27B as a fallback. The corresponding Doppler names for local
+   development are `CLOUDFLARE_AI_WORKER_KEY` and `CLOUDFLARE_ACCOUNT_ID`.
+   Use a Workers Free account to keep this fallback free. The account shares a
+   [10,000-neuron daily allocation](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+   across Workers AI requests, with a reset at 00:00 UTC. Workers Paid bills for
+   use above that allocation.
+
    Private runtime config keys map to `NUXT_<KEY>` variables. The build does not contain these
    values. Do not set `DISABLE_SCHEDULED_TASKS`: the Node server runs the crons in process
    (see "Scheduled tasks").

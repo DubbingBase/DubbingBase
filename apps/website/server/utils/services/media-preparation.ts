@@ -14,7 +14,7 @@ import {
 import { applyWikipediaCredits, type WikipediaCredit } from "./voice-actor";
 import { useWikipediaCache, useIgdbClient } from "../index";
 import type { SimpleCache } from "../cache";
-import { llmGenerateObject } from "../llm";
+import { LlmQuotaError, llmGenerateObject } from "../llm";
 import { normalizeString, sanitizeExtractedCredit } from "../normalize";
 import {
   selectDubbingCandidateSections,
@@ -148,7 +148,7 @@ Output one credit per explicitly named role and dubbing performer. When the sour
 two separate roles to the same person, output each separately. If a valid dubbing performer is named
 but no character is given, still output one item with performance: null. Keep descriptive or ambiguous phrases
 (e.g. a character portraying another character) together as the source gives them. Output fields:
-- actor: the original/previous performer (the person who originally played the role)
+- actor: the person who originally played the role. Return an empty string when the source does not identify that person for this role. A dubbing performer from another region is never the original actor.
 - voiceActorName: the localized/new voice actor's family/surname (e.g. "唐沢" for 唐沢寿明)
 - voiceActorFirstname: the localized/new voice actor's given name (e.g. "寿明" for 唐沢寿明)
 - performance: the character name (or null if not found)
@@ -168,6 +168,7 @@ async function extractWikipediaBatches(options: {
   mediaTitle: string;
   wikipediaLanguage: string;
   dubbingLanguage: DubbingLanguage;
+  renewQueueLease?: () => Promise<void>;
 }) {
   const batches = buildWikipediaExtractionBatches(
     options.sections.filter((section) => section.wikitext.trim().length > 0),
@@ -175,7 +176,8 @@ async function extractWikipediaBatches(options: {
   const items: z.infer<typeof dubbingExtractionSchema>["items"] = [];
   let llmModel: string | undefined;
   let llmQuota: string | undefined;
-  for (const batch of batches) {
+  for (const [index, batch] of batches.entries()) {
+    if (index > 0) await options.renewQueueLease?.();
     const llmResult = await llmGenerateObject(
       `Media: ${options.mediaTitle}\nWikipedia edition: ${options.wikipediaLanguage}\nValidated section content:\n${batch.prompt}`,
       dubbingExtractionSchema,
@@ -220,6 +222,7 @@ export interface ExtractCreditsResult {
   note?: string;
   error?: string;
   retryable?: boolean;
+  quotaRetryAt?: number;
 }
 
 export interface PrepareMediaResult {
@@ -463,7 +466,7 @@ export async function checkGameDubbingSections(options: {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Extract Stage (Queue 3: wiki_extract) - LLM Gemini credit parsing
+// 2. Extract Stage (Queue 3: wiki_extract) - LLM credit parsing
 // ---------------------------------------------------------------------------
 
 /** Extracts credits from selected Wikipedia sections for a TMDB media item. */
@@ -485,6 +488,7 @@ export async function extractMediaDubbingCredits(options: {
     posterPath?: string;
   };
   cache?: SimpleCache;
+  renewQueueLease?: () => Promise<void>;
 }): Promise<ExtractCreditsResult> {
   const { tmdbId, type, wikipediaLanguage, pageId, sectionIndexes, cache } = options;
   let mediaTitle = "Unknown title";
@@ -551,6 +555,7 @@ export async function extractMediaDubbingCredits(options: {
       mediaTitle,
       wikipediaLanguage,
       dubbingLanguage,
+      renewQueueLease: options.renewQueueLease,
     });
     const cast = llmResult.items.length
       ? await fetchTmdbCredits(tmdbType, tmdbId, wikipediaLanguage)
@@ -633,6 +638,7 @@ export async function extractMediaDubbingCredits(options: {
       title: mediaTitle,
       imageUrl,
       error: errorMsg,
+      quotaRetryAt: error instanceof LlmQuotaError ? error.retryAt : undefined,
       retryable:
         isRetryableMediaRequestError(error) ||
         (error instanceof Error && error.name === "RetryableQueueItemError"),
@@ -656,6 +662,7 @@ export async function extractGameDubbingCredits(options: {
     posterPath?: string;
   };
   cache?: SimpleCache;
+  renewQueueLease?: () => Promise<void>;
 }): Promise<ExtractCreditsResult> {
   const { igdbId, wikipediaLanguage, pageId, sectionIndexes, cache } = options;
   let gameTitle = "Unknown title";
@@ -711,6 +718,7 @@ export async function extractGameDubbingCredits(options: {
       mediaTitle: gameTitle,
       wikipediaLanguage,
       dubbingLanguage,
+      renewQueueLease: options.renewQueueLease,
     });
     const extractedCredits: WikipediaCredit[] = [];
     for (const entry of llmResult.items) {
@@ -780,6 +788,7 @@ export async function extractGameDubbingCredits(options: {
       title: gameTitle,
       imageUrl,
       error: errorMsg,
+      quotaRetryAt: error instanceof LlmQuotaError ? error.retryAt : undefined,
       retryable:
         isRetryableMediaRequestError(error) ||
         (error instanceof Error && error.name === "RetryableQueueItemError"),

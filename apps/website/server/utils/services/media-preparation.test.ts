@@ -45,7 +45,8 @@ const extractionMocks = vi.hoisted(() => ({
     >(),
 }));
 
-vi.mock("../llm", () => ({
+vi.mock("../llm", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../llm")>()),
   llmGenerateObject: extractionMocks.llmGenerateObject,
 }));
 vi.mock("./voice-actor", () => ({
@@ -552,6 +553,9 @@ describe("batched media credit extraction", () => {
 
   it("does not persist earlier batch results when a later LLM batch fails", async () => {
     setupExtractionFetch({ largeSections: true });
+    const renewQueueLease = vi.fn(async () => {
+      expect(extractionMocks.llmGenerateObject).toHaveBeenCalledTimes(1);
+    });
     extractionMocks.llmGenerateObject
       .mockResolvedValueOnce({
         data: {
@@ -577,10 +581,12 @@ describe("batched media credit extraction", () => {
       sectionIndexes: [2, 4],
       scanMetadata: standardMetadata,
       cache: new SimpleCache(() => null),
+      renewQueueLease,
     });
 
     expect(result.ok).toBe(false);
     expect(extractionMocks.llmGenerateObject).toHaveBeenCalledTimes(2);
+    expect(renewQueueLease).toHaveBeenCalledOnce();
     expect(extractionMocks.applyWikipediaCredits).not.toHaveBeenCalled();
   });
 

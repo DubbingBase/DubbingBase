@@ -548,6 +548,48 @@ describe("POST /api/process-media-queue requester propagation", () => {
     );
   });
 
+  it("retries extraction without archiving when the LLM fallback is temporarily unavailable", async () => {
+    routeMocks.extractMediaDubbingCredits.mockResolvedValue({
+      ok: false,
+      changes: 0,
+      creditsAdded: 0,
+      error: "LLM temporarily unavailable - Workers AI: 429 Out of capacity",
+      retryable: true,
+    });
+
+    await processQueue("extract");
+
+    expect(routeMocks.rpc).toHaveBeenCalledWith(
+      "delay_media_queue_message",
+      expect.objectContaining({ p_queue_name: "wiki_extract", p_msg_id: 17, p_delay_seconds: 60 }),
+    );
+    expect(routeMocks.rpc).not.toHaveBeenCalledWith(
+      "archive_media_queue_message_with_error",
+      expect.anything(),
+    );
+  });
+
+  it("reschedules a quota-limited extraction at the earliest provider retry", async () => {
+    routeMocks.extractMediaDubbingCredits.mockResolvedValue({
+      ok: false,
+      changes: 0,
+      creditsAdded: 0,
+      error: "LLM API Rate Limited (429)",
+      quotaRetryAt: Date.now() + 30_000,
+    });
+
+    await processQueue("extract");
+
+    expect(routeMocks.rpc).toHaveBeenCalledWith(
+      "delay_media_queue_message",
+      expect.objectContaining({ p_queue_name: "wiki_extract", p_msg_id: 17, p_delay_seconds: 30 }),
+    );
+    expect(routeMocks.rpc).not.toHaveBeenCalledWith(
+      "archive_media_queue_message_with_error",
+      expect.anything(),
+    );
+  });
+
   it("keeps unchanged extractions quiet and links season zero and episode zero", async () => {
     routeMocks.extractMediaDubbingCredits.mockResolvedValue({
       ok: true,
