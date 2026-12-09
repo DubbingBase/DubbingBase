@@ -302,35 +302,41 @@ describe("GET and PUT /games/{id}/cast-order", () => {
   });
 });
 
-it("identifies an unnamed credit in the Discord alert for a performance-only update", async () => {
-  const credit = { ...creditRow(null, null), character_name: null, dubbing_project_id: 71 };
-  tables.work = credit;
-  routeMocks.rpc.mockResolvedValue({
-    data: [
-      {
-        work_id: 501,
-        created: false,
-        after: { ...credit, performance: "narration", cast_rank: null },
-      },
-    ],
-    error: null,
-  });
+it.each([
+  ["unnamed", null, "Credit #501"],
+  ["long-named", "A".repeat(300), `${"A".repeat(119)}…`],
+])(
+  "keeps the language and changed field in Discord alerts for a %s credit",
+  async (_case, name, label) => {
+    const credit = { ...creditRow(null, null), character_name: name, dubbing_project_id: 71 };
+    tables.work = credit;
+    routeMocks.rpc.mockResolvedValue({
+      data: [
+        {
+          work_id: 501,
+          created: false,
+          after: { ...credit, performance: "narration", cast_rank: null },
+        },
+      ],
+      error: null,
+    });
 
-  const response = await request(`/games/${GAME}/credits/501`, "PATCH", {
-    performance: "narration",
-  });
+    const response = await request(`/games/${GAME}/credits/501`, "PATCH", {
+      performance: "narration",
+    });
 
-  expect(response.status).toBe(200);
-  expect(routeMocks.notifyContributionEdit).toHaveBeenCalledExactlyOnceWith(
-    expect.anything(),
-    expect.objectContaining({ id: "admin-user" }),
-    expect.objectContaining({
-      detail: "Credit updated",
-      context: "Credit #501 · fr-FR · performance",
-      path: `/game/${GAME}?dub=71`,
-    }),
-  );
-});
+    expect(response.status).toBe(200);
+    expect(routeMocks.notifyContributionEdit).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ id: "admin-user" }),
+      expect.objectContaining({
+        detail: "Credit updated",
+        context: `${label} · fr-FR · performance`,
+        path: `/game/${GAME}?dub=71`,
+      }),
+    );
+  },
+);
 
 describe("PATCH /credits/{workId} cast_rank", () => {
   it("places the character with the order version it read, and returns its position", async () => {

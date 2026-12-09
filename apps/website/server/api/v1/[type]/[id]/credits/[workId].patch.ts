@@ -28,6 +28,8 @@ import {
   loadGameCastOrder,
 } from "../../../../../utils/cast-order";
 
+import { shortText } from "../../../../../utils/notifications/discord";
+
 export const route = defineApiRoute({
   rateLimited: "The request would exceed this token’s hourly credit write limit.",
   summary: "Change a credit",
@@ -158,7 +160,7 @@ export const route = defineApiRoute({
       media: key,
       detail: "Credit updated",
       context: [
-        creditCharacterName(row) ?? `Credit #${params.workId}`,
+        shortText(creditCharacterName(row) ?? `Credit #${params.workId}`, 120),
         row.dubbing_projects?.language,
         Object.keys(body)
           .map((field) => field.replace(/_/g, " "))
