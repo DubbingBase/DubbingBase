@@ -46,7 +46,8 @@ export function buildOpenApiSpec() {
           'For example, send `{"language":"fr-FR"}` to `POST /games/140617/projects`. ' +
           "This returns an existing project for the same language or creates one, registering the external media reference if needed. " +
           "The API stores provider IDs as supplied without contacting providers. Toys and advertisements must already exist. " +
-          "Follow the returned path to `GET /projects/{projectId}` for its details or `PATCH /projects/{projectId}` to set its status or studio.",
+          "Follow the returned path to `GET /projects/{projectId}` for its details or `PATCH /projects/{projectId}` to set its status or studio. " +
+          "Remove a project that was created by mistake, or whose credits were all deleted, with `DELETE /projects/{projectId}` (`credits:delete`). It only deletes an empty project: one that still holds credits, crew or attachments is refused with `409 project_not_empty`.",
         "## Reviewing duplicate voice actors",
         "Start with a voice actor ID from name search or the `duplicate_candidate` create response. " +
           "Call `GET /voice-actors/{id}/duplicate-candidates` to see direct matches and supporting identity evidence. Different known birth dates, TMDB IDs, or Wikidata IDs exclude a pair. " +

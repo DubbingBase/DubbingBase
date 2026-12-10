@@ -9,7 +9,6 @@
       :src="src"
       :data-character-image-source="imageSource"
       :alt="alt ?? name ?? ''"
-      :data-character-image-source="imageSource ?? undefined"
       class="size-full object-cover object-top"
       loading="lazy"
       decoding="async"
@@ -37,14 +36,13 @@ const SIZES = { sm: "w-16", md: "w-24", lg: "w-32" } as const;
 withDefaults(
   defineProps<{
     src?: string | null;
+    /** Provider the image came from, exposed as `data-character-image-source` for tests. */
     imageSource?: CharacterImage["source"];
     name?: string | null;
     alt?: string | null;
-    /** Provider the image came from, exposed as `data-character-image-source` for tests. */
-    imageSource?: string | null;
     size?: keyof typeof SIZES;
   }>(),
-  { src: null, name: null, alt: null, imageSource: null, size: undefined },
+  { src: null, name: null, alt: null, size: undefined },
 );
 const emit = defineEmits<{ error: [] }>();
 </script>

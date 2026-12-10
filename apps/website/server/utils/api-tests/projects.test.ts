@@ -61,17 +61,20 @@ let handle: (request: Request) => Promise<Response>;
 beforeAll(async () => {
   vi.stubGlobal("defineEventHandler", defineEventHandler);
   vi.stubGlobal("readBody", readBody);
-  const [mediaRoute, createProjectRoute, getProjectRoute, updateProjectRoute] = await Promise.all([
-    import("../../api/v1/[type]/[id]/index.get"),
-    import("../../api/v1/[type]/[id]/projects/index.post"),
-    import("../../api/v1/projects/[projectId].get"),
-    import("../../api/v1/projects/[projectId].patch"),
-  ]);
+  const [mediaRoute, createProjectRoute, getProjectRoute, updateProjectRoute, deleteProjectRoute] =
+    await Promise.all([
+      import("../../api/v1/[type]/[id]/index.get"),
+      import("../../api/v1/[type]/[id]/projects/index.post"),
+      import("../../api/v1/projects/[projectId].get"),
+      import("../../api/v1/projects/[projectId].patch"),
+      import("../../api/v1/projects/[projectId].delete"),
+    ]);
   const router = createRouter();
   router.get("/:type/:id", mediaRoute.default);
   router.post("/:type/:id/projects", createProjectRoute.default);
   router.get("/projects/:projectId", getProjectRoute.default);
   router.patch("/projects/:projectId", updateProjectRoute.default);
+  router.delete("/projects/:projectId", deleteProjectRoute.default);
   const app = createApp();
   app.use(router);
   handle = toWebHandler(app);
@@ -218,5 +221,68 @@ describe("API v1 dubbing projects", () => {
     expect(protectedField.status).toBe(400);
     expect(invalidStudio.status).toBe(400);
     expect(routeMocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("deletes an empty project through the audited RPC and returns the receipt", async () => {
+    routeMocks.authenticateApiToken.mockResolvedValue({
+      tokenId: "token",
+      userId: "admin-user",
+      scopes: ["credits:delete"] satisfies ApiScope[],
+    });
+    routeMocks.rpc.mockResolvedValue({
+      data: {
+        id: 71,
+        language: "fr-FR",
+        media: { kind: "movie", content_id: 501 },
+        audit_id: "22222222-2222-4222-8222-222222222222",
+        replayed: false,
+      },
+      error: null,
+    });
+
+    const response = await request("/projects/71", "DELETE");
+
+    expect(response.status).toBe(200);
+    expect(routeMocks.rpc).toHaveBeenCalledWith("api_delete_dubbing_project", {
+      p_actor_id: "admin-user",
+      p_request_id: "11111111-1111-4111-8111-111111111111",
+      p_project_id: 71,
+    });
+    expect(routeMocks.from).not.toHaveBeenCalled();
+    await expect(response.json()).resolves.toEqual({
+      id: 71,
+      language: "fr-FR",
+      media: { path: "/api/v1/movies/501", type: "movies", id: 501 },
+      deleted: true,
+      audit_id: "22222222-2222-4222-8222-222222222222",
+      replayed: false,
+    });
+  });
+
+  it("needs the credits:delete scope to delete a project", async () => {
+    const response = await request("/projects/71", "DELETE");
+
+    expect(response.status).toBe(403);
+    expect(routeMocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["P0002", 404, "not_found"],
+    ["55006", 409, "project_not_empty"],
+    ["23505", 409, "conflict"],
+    ["42501", 403, "forbidden"],
+    ["22023", 400, "invalid_request"],
+  ])("maps the RPC error %s on project deletion to %i %s", async (code, status, apiCode) => {
+    routeMocks.authenticateApiToken.mockResolvedValue({
+      tokenId: "token",
+      userId: "admin-user",
+      scopes: ["credits:delete"] satisfies ApiScope[],
+    });
+    routeMocks.rpc.mockResolvedValue({ data: null, error: { code, message: "rpc failed" } });
+
+    const response = await request("/projects/71", "DELETE");
+
+    expect(response.status).toBe(status);
+    await expect(response.json()).resolves.toMatchObject({ error: { code: apiCode } });
   });
 });
