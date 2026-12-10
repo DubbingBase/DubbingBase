@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { edgeCache } from "./edge";
-import { createEdgeCachingFetch } from "./edge-fetch";
+import { createEdgeCachingFetch, PROVIDER_CACHE_HEADER } from "./edge-fetch";
 import { SqliteCache } from "./sqlite-store";
 
 function setup() {
@@ -23,7 +23,7 @@ describe("createEdgeCachingFetch", () => {
 
     expect(await first.json()).toEqual({ ok: true });
     expect(await second.json()).toEqual({ ok: true });
-    expect(second.headers.get("cf-cache-status")).toBe("HIT");
+    expect(second.headers.get(PROVIDER_CACHE_HEADER)).toBe("HIT");
     expect(base).toHaveBeenCalledTimes(1);
   });
 

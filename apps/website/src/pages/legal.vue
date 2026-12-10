@@ -52,6 +52,24 @@
     <p class="mb-4">{{ $t("legal.legal.hostingProvidersIntro") }}</p>
 
     <h3 class="text-lg font-semibold mt-4 mb-2 theme-text">
+      {{ $t("legal.legal.webServer") }}
+    </h3>
+    <ul class="list-none space-y-2 mb-6">
+      <li><strong>{{ $t("legal.legal.hostName") }}</strong>{{ $t("legal.legal.ovhName") }}</li>
+      <li><strong>{{ $t("legal.legal.address") }}</strong>{{ $t("legal.legal.ovhAddress") }}</li>
+      <li>
+        <strong>{{ $t("legal.legal.website") }}</strong>
+        <a
+          href="https://www.ovhcloud.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="theme-primary-text hover:underline"
+          >{{ $t("legal.legal.ovhWebsite") }}</a
+        >
+      </li>
+    </ul>
+
+    <h3 class="text-lg font-semibold mt-4 mb-2 theme-text">
       {{ $t("legal.legal.frontendCdn") }}
     </h3>
     <ul class="list-none space-y-2 mb-6">

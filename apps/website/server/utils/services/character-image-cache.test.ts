@@ -1,10 +1,12 @@
 import { createApp, defineEventHandler, toWebHandler } from "h3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getCloudflareKv, useCache } from "../index";
+import { getCacheKv, useCache } from "../index";
 import { TMDBClient } from "../api/tmdb";
 import { SimpleCache } from "../cache";
 import { buildCacheKey } from "../cache/constants";
 import { MediaService } from "./media";
+
+vi.mock("../cache/sqlite-store", () => ({ getSqliteCache: () => ({ kv, http: null }) }));
 
 const values = new Map<string, unknown>();
 let now = 0;
@@ -21,7 +23,6 @@ const kv = {
     writes.push({ key, ttl: options.expirationTtl });
   }),
 };
-const event = { context: { cloudflare: { env: { CACHE_KV: kv } } } };
 const media = { title: "Fixture", external_ids: { wikidata_id: "Q42" } };
 const portrait = { id: 77, name: "Role", image: "https://artworks.thetvdb.com/role.jpg" };
 let wikidataStatus = 200;
@@ -43,7 +44,6 @@ beforeEach(() => {
   wikidataClaims = {};
   characters = [];
   malformed = false;
-  vi.stubGlobal("useEvent", () => event);
   vi.stubGlobal("useRuntimeConfig", () => ({ tvdbApiKey: "fixture", tmdbApiKey: "fixture" }));
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -80,9 +80,9 @@ function count(host: string, path?: string): number {
 }
 
 describe("character image persistent cache and failures", () => {
-  it("resolves the Worker event binding and reuses a persisted value across service instances", async () => {
-    expect(getCloudflareKv(event)).toBe(kv);
-    expect(useCache(event)).toBeInstanceOf(SimpleCache);
+  it("resolves the server's key-value store and reuses a persisted value across service instances", async () => {
+    expect(getCacheKv()).toBe(kv);
+    expect(useCache()).toBeInstanceOf(SimpleCache);
     await service().getCharacterProfilePictures("movie", 1, async () => media);
     await service().getCharacterProfilePictures("movie", 1, async () => media);
     // Ten equivalent requests reuse one verified mapping miss.

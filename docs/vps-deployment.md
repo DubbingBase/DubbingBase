@@ -44,7 +44,7 @@ by the audiobook mapper. The sampled log includes the source names that hit the 
 
 The Node build renders the share-preview cards itself (`GET /og/<type>/<id>.png`, see
 `apps/website/server/og`). Nothing needs configuring: they are on by default for the
-`node-server` preset and off for the Worker build. Notes for the server:
+`node-server` preset. Notes for the server:
 
 - Rendering uses `@resvg/resvg-js` and `sharp`, native modules. CI builds on `linux-x64` (glibc), so the VPS
   must be the same platform; on another CPU the route would fail and answer with a redirect to the

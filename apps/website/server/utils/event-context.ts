@@ -1,10 +1,6 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { Database } from "@app/shared-logic";
 
-interface CloudflareExecutionContext {
-  waitUntil(promise: Promise<unknown>): void;
-}
-
 /**
  * Types the keys this server stores on `event.context`. H3 declares the context with an
  * `any` index signature, so without this every read such as
@@ -23,11 +19,5 @@ declare module "h3" {
     supabase?: SupabaseClient<Database>;
     /** Groups notifications from the local queue requests in one dispatcher run. */
     discordDigestScope?: object;
-    /** Provided by the Cloudflare Workers runtime. */
-    cloudflare?: {
-      env?: Record<string, string | undefined>;
-      ctx?: CloudflareExecutionContext;
-      context?: CloudflareExecutionContext;
-    };
   }
 }

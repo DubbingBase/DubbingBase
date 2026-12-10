@@ -172,8 +172,7 @@ async function handleQueueRequest(event: H3Event) {
   const apiKeyHeader = getHeader(event, "apikey");
   const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
   const config = useRuntimeConfig(event);
-  const cfEnv = readProperty(readProperty(event.context, "cloudflare"), "env");
-  const secretKey = resolveInternalSecret(config.supabaseSecretKey, cfEnv);
+  const secretKey = resolveInternalSecret(config.supabaseSecretKey);
   const isInternalTrigger =
     Boolean(secretKey) &&
     ((Boolean(internalSecret) && internalSecret === secretKey) ||
@@ -223,7 +222,7 @@ async function handleQueueRequest(event: H3Event) {
 
     const supabaseAdmin = useSupabaseAdmin(event);
     // Queue check/extract refreshes Wikipedia section data to revalidate queue indexes.
-    const cache = useCache(event);
+    const cache = useCache();
 
     // Step 1: Pop a message based on queue selection / priority order
     // ponytail: check all quotas before dequeuing extract — if all models exhausted, keep element queued

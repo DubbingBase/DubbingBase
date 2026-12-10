@@ -1,8 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { HttpCacheStore } from "../cache/sqlite-store";
 import { SimpleCache } from "../cache";
+import { PROVIDER_CACHE_HEADER } from "../cache/edge-fetch";
 import { TMDBClient } from "./tmdb";
 
-afterEach(() => vi.unstubAllGlobals());
+const storeMocks: { http: HttpCacheStore | null; kv: unknown } = vi.hoisted(() => ({
+  http: null,
+  kv: null,
+}));
+vi.mock("../cache/sqlite-store", () => ({
+  getSqliteCache: () => ({ http: storeMocks.http, kv: storeMocks.kv }),
+}));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  storeMocks.http = null;
+  storeMocks.kv = null;
+});
 
 describe("TMDB metadata fetches", () => {
   it("fetches metadata directly without reading or writing KV", async () => {
@@ -10,7 +24,7 @@ describe("TMDB metadata fetches", () => {
     const put = vi.fn(async () => undefined);
     const getOrFetch = vi.spyOn(SimpleCache.prototype, "getOrFetch");
     const urls: URL[] = [];
-    vi.stubGlobal("CACHE_KV", { get, put });
+    storeMocks.kv = { get, put };
     vi.stubGlobal("useRuntimeConfig", () => ({ tmdbApiKey: "test-key" }));
     vi.stubGlobal(
       "fetch",
@@ -74,15 +88,17 @@ describe("TMDB metadata fetches", () => {
     expect(urls[0]?.searchParams.get("append_to_response")).toBe("credits");
   });
 
-  it("keeps metadata in Cloudflare's edge cache but never searches or trending", async () => {
-    const inits: Array<RequestInit & { cf?: unknown }> = [];
+  it("caches metadata in the provider cache but never searches or trending", async () => {
+    const inits: Array<RequestInit & { providerCacheTtl?: unknown }> = [];
     vi.stubGlobal("useRuntimeConfig", () => ({ tmdbApiKey: "test-key" }));
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit & { cf?: unknown }) => {
-        inits.push(init ?? {});
-        return new Response(JSON.stringify({ id: 1, results: [] }));
-      }),
+      vi.fn(
+        async (_input: RequestInfo | URL, init?: RequestInit & { providerCacheTtl?: unknown }) => {
+          inits.push(init ?? {});
+          return new Response(JSON.stringify({ id: 1, results: [] }));
+        },
+      ),
     );
 
     const client = new TMDBClient();
@@ -91,13 +107,10 @@ describe("TMDB metadata fetches", () => {
     await client.searchMulti("x");
     await client.getTrending("tv", "day");
 
-    expect(inits[0]?.cf).toMatchObject({
-      cacheEverything: true,
-      cacheTtlByStatus: { "200-299": 6 * 3600, "500-599": 0 },
-    });
-    expect(inits[1]?.cf).toMatchObject({ cacheTtlByStatus: { "200-299": 24 * 3600 } });
-    expect(inits[2]?.cf).toBeUndefined();
-    expect(inits[3]?.cf).toBeUndefined();
+    expect(inits[0]?.providerCacheTtl).toBe(6 * 3600);
+    expect(inits[1]?.providerCacheTtl).toBe(24 * 3600);
+    expect(inits[2]?.providerCacheTtl).toBeUndefined();
+    expect(inits[3]?.providerCacheTtl).toBeUndefined();
   });
 
   it("retries once after a 429 and then succeeds", async () => {
@@ -125,7 +138,7 @@ describe("TMDB metadata fetches", () => {
     expect(down).toHaveBeenCalledTimes(2);
   });
 
-  it("logs the edge cache status without ids for cacheable endpoints only", async () => {
+  it("logs the provider cache status without ids for cacheable endpoints only", async () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
     vi.stubGlobal("useRuntimeConfig", () => ({ tmdbApiKey: "test-key" }));
     vi.stubGlobal(
@@ -133,7 +146,7 @@ describe("TMDB metadata fetches", () => {
       vi.fn(
         async () =>
           new Response(JSON.stringify({ id: 1, results: [] }), {
-            headers: { "cf-cache-status": "HIT" },
+            headers: { [PROVIDER_CACHE_HEADER]: "HIT" },
           }),
       ),
     );
@@ -152,14 +165,12 @@ describe("TMDB metadata fetches", () => {
 
   it("answers from the last good copy when TMDB is down, but never masks a 404", async () => {
     const store = new Map<string, Response>();
-    vi.stubGlobal("caches", {
-      default: {
-        match: async (request: Request) => store.get(request.url)?.clone(),
-        put: async (request: Request, response: Response) => {
-          store.set(request.url, response);
-        },
+    storeMocks.http = {
+      match: async (request: Request) => store.get(request.url)?.clone(),
+      put: async (request: Request, response: Response) => {
+        store.set(request.url, response);
       },
-    });
+    };
     vi.stubGlobal("useRuntimeConfig", () => ({ tmdbApiKey: "test-key" }));
     const fetchMock = vi
       .fn()

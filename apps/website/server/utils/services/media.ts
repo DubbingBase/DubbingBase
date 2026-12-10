@@ -406,7 +406,7 @@ export class MediaService {
     // 2. Fetch unique media items with a concurrency-limited pool.
     // Serial batches stall on the slowest straggler; a pool keeps CONCURRENCY
     // requests in flight and starts the next target as soon as one finishes.
-    // Workers keep about 6 outbound connections open; more only queue.
+    // At most 6 concurrent provider calls; more only queue and invite provider 429s.
     const CONCURRENCY = 6;
     const tmdbLanguage =
       (language || this.acceptLanguage || "fr-FR").split(",")[0]?.trim() || "fr-FR";

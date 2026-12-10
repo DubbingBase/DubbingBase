@@ -233,7 +233,7 @@ function readTokenCount(usage: unknown, key: string): number | undefined {
  * Tries all Gemini free-tier models in order (configure via GEMINI_MODELS, comma-separated).
  *
  * Calls the Gemini REST API directly: the Vercel AI SDK (ai, @ai-sdk/google, gateway,
- * provider-utils) added about 385 KB to the Worker bundle for a single JSON request.
+ * provider-utils) added about 385 KB to the server bundle for a single JSON request.
  */
 export async function llmGenerateObject<T extends z.ZodType>(
   prompt: string,

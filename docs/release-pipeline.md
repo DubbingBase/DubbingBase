@@ -24,9 +24,9 @@ CI replays migrations on an empty local database and runs the repository's pgTAP
 
 ## Media identity cut-over (`20261123160000_media_identity.sql`)
 
-This migration drops `dubbing_projects.content_id/content_type`, `toy_metadata.content_id` and `game_characters.igdb_game_id`, so it is not an expand/contract change: the previous website build reads those columns and returns errors on uncached media, actor, studio, search and admin routes from the moment the migration commits until the new Worker is live. The RPC signatures are unchanged, so old callers of the save functions keep working.
+This migration drops `dubbing_projects.content_id/content_type`, `toy_metadata.content_id` and `game_characters.igdb_game_id`, so it is not an expand/contract change: the previous website build reads those columns and returns errors on uncached media, actor, studio, search and admin routes from the moment the migration commits until the new release is live. The RPC signatures are unchanged, so old callers of the save functions keep working.
 
-- Deploy the migration and the Worker back to back, during low traffic, and pause the scheduled tasks on the VPS (`DISABLE_SCHEDULED_TASKS=true` in `/etc/dubbingbase.env`, then restart the service; see `docs/vps-deployment.md`) around the switch.
+- Deploy the migration and the website release back to back, during low traffic, and pause the scheduled tasks on the VPS (`DISABLE_SCHEDULED_TASKS=true` in `/etc/dubbingbase.env`, then restart the service; see `docs/vps-deployment.md`) around the switch.
 - The migration sets `lock_timeout = '5s'` and runs in one transaction: if it cannot take its table locks it applies nothing and can simply be rerun.
 - There is no down migration. Take a database backup or PITR marker first; recovery is a restore.
 - Toys and advertisements keep their positive legacy ids as `media.id`; negative legacy ids get new ids.

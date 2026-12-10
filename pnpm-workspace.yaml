@@ -9,7 +9,6 @@ allowBuilds:
   esbuild: true
   sharp: true
   "vue-demi": true
-  workerd: true
 
 overrides:
   # One copy only: the app and @supabase/ssr could resolve different versions and the server

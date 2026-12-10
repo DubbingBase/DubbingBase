@@ -25,7 +25,7 @@ function asHttpError(error: PictureError) {
 
 export default defineEventHandler(async (event) => {
   try {
-    const rateLimiter = getUploadRateLimiter(event);
+    const rateLimiter = getUploadRateLimiter();
     if (rateLimiter) {
       const clientIp =
         getRequestHeader(event, "cf-connecting-ip") ??

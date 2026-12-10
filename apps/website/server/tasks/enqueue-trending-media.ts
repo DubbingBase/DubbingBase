@@ -1,4 +1,3 @@
-import { readPath, readProperty } from "@app/shared-logic";
 import { internalRequestHeaders, resolveInternalSecret } from "../utils/internal-secret";
 import { SCHEDULED_TASKS_DISABLED_RESULT, scheduledTasksDisabled } from "../utils/scheduled-tasks";
 
@@ -10,10 +9,9 @@ export default defineTask({
   async run(event) {
     if (scheduledTasksDisabled()) return SCHEDULED_TASKS_DISABLED_RESULT;
 
-    const cf: unknown = readPath(event, "context", "cloudflare");
     const config = useRuntimeConfig();
     const nitroApp = useNitroApp();
-    const secretKey = resolveInternalSecret(config.supabaseSecretKey, readProperty(cf, "env"));
+    const secretKey = resolveInternalSecret(config.supabaseSecretKey);
 
     const response = await nitroApp.localFetch("/api/prepare-trending-media", {
       method: "POST",

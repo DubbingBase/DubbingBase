@@ -59,8 +59,8 @@ export function buildOgImagePath(ref: OgImageRef, locale: string): string {
 }
 
 /**
- * The image a page advertises when shared. With generated cards off (the Cloudflare Worker, which
- * has no renderer) or an unusable id it is the page's own `fallback` picture, so a link never
+ * The image a page advertises when shared. With generated cards off (`OG_IMAGES_ENABLED=false`)
+ * or an unusable id it is the page's own `fallback` picture, so a link never
  * previews a broken image.
  */
 export function getOgImageMetadata(options: {

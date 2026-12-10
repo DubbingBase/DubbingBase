@@ -286,7 +286,7 @@ async function loadProviderDetails(
 ): Promise<Map<number, ProviderGameDetails>> {
   const details = new Map<number, ProviderGameDetails>();
   const igdb = useIgdbClient();
-  // Workers keep about six outbound connections open; more only queues.
+  // At most six concurrent provider calls; more only queues and invites provider 429s.
   for (let start = 0; start < games.length; start += 6) {
     await Promise.all(
       games.slice(start, start + 6).map(async ({ contentId, igdbCharacterIds }) => {
@@ -369,7 +369,7 @@ async function loadTmdbDetails(
   const language = tmdbLanguage(locale);
   const [titleField, dateField] =
     kind === "movie" ? (["title", "release_date"] as const) : (["name", "first_air_date"] as const);
-  // Workers keep about six outbound connections open; more only queues.
+  // At most six concurrent provider calls; more only queues and invites provider 429s.
   for (let start = 0; start < titles.length; start += 6) {
     await Promise.all(
       titles.slice(start, start + 6).map(async ({ contentId, withCast }) => {

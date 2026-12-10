@@ -38,11 +38,9 @@ function readMaxAge(cacheControl: string): number {
 }
 
 /**
- * `Cache-Control` as sent to browsers and to the Worker's own Cloudflare cache
- * (`[cache] enabled` in wrangler.toml). That cache is driven by `Cache-Control`
- * and does not read `Cloudflare-CDN-Cache-Control`, so without `s-maxage` it
- * would keep a page only for the short browser `max-age`. `s-maxage` gives
- * shared caches the longer edge lifetime while browsers keep the short one.
+ * `Cache-Control` as sent to browsers and to shared caches in front of the server (Cloudflare's
+ * CDN). `s-maxage` gives shared caches the longer edge lifetime while browsers keep the short
+ * `max-age`; `Cloudflare-CDN-Cache-Control` states the same edge lifetime for Cloudflare itself.
  */
 export function getPublicCacheControl(profile: CacheProfile): string {
   const browser = PUBLIC_CACHE_CONTROL[profile];

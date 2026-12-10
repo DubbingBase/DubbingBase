@@ -436,7 +436,7 @@ jobs:
       - name: Check i18n keys
         run: pnpm i18n:check
 
-  # Job 7: Build website before release validation; main deployment reuses this artifact
+  # Job 7: Build the Node website before release validation; the VPS deployment reuses this artifact
   build-website:
     needs: [detect]
     if: |
@@ -461,58 +461,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --filter=@app/website... --filter=dubbing-base-monorepo --config.minimum-release-age=0 --config.minimum-release-age-strict=false
 
-      - name: Build website
-        if: github.ref == 'refs/heads/main'
-        env:
-          NUXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-          NUXT_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          NUXT_SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          NUXT_TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          NUXT_TVDB_API_KEY: ${{ secrets.TVDB_API_KEY }}
-          NUXT_IGDB_CLIENT_ID: ${{ secrets.IGDB_CLIENT_ID }}
-          NUXT_IGDB_CLIENT_SECRET: ${{ secrets.IGDB_CLIENT_SECRET }}
-          NUXT_GOOGLE_AI_KEY: ${{ secrets.GOOGLE_AI_KEY || secrets.NUXT_GOOGLE_AI_KEY || secrets.GEMINI_API_KEY }}
-          NUXT_DISCORD_WEBHOOK_DISCOVERY_URL: ${{ secrets.DISCORD_WEBHOOK_DISCOVERY_URL || secrets.NUXT_DISCORD_WEBHOOK_DISCOVERY_URL || secrets.DISCORD_DISCOVERY_WEBHOOK_URL }}
-          NUXT_DISCORD_WEBHOOK_CHECK_URL: ${{ secrets.DISCORD_WEBHOOK_CHECK_URL || secrets.NUXT_DISCORD_WEBHOOK_CHECK_URL || secrets.DISCORD_CHECK_WEBHOOK_URL }}
-          NUXT_DISCORD_WEBHOOK_EXTRACT_URL: ${{ secrets.DISCORD_WEBHOOK_EXTRACT_URL || secrets.NUXT_DISCORD_WEBHOOK_EXTRACT_URL || secrets.DISCORD_EXTRACT_WEBHOOK_URL }}
-          NUXT_DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL || secrets.NUXT_DISCORD_WEBHOOK_URL || secrets.DISCORD_ADMIN_WEBHOOK_LOG_URL }}
-          NITRO_PRESET: cloudflare-module
-        run: pnpm --filter=@app/website build
-
-      - name: Build website with non-production values
-        if: github.ref != 'refs/heads/main'
-        env:
-          NUXT_PUBLIC_SUPABASE_URL: https://mock.supabase.co
-          NUXT_PUBLIC_SUPABASE_KEY: mock-publishable-key
-          SUPABASE_PUBLISHABLE_KEY: mock-publishable-key
-          NUXT_SUPABASE_URL: https://mock.supabase.co
-          NUXT_SUPABASE_SECRET_KEY: mock-secret-key
-          NUXT_TMDB_API_KEY: mock-tmdb-key
-          NUXT_TVDB_API_KEY: mock-tvdb-key
-          NUXT_IGDB_CLIENT_ID: mock-igdb-client-id
-          NUXT_IGDB_CLIENT_SECRET: mock-igdb-client-secret
-          NUXT_GOOGLE_AI_KEY: mock-google-ai-key
-          NUXT_DISCORD_WEBHOOK_DISCOVERY_URL: https://example.invalid/discovery
-          NUXT_DISCORD_WEBHOOK_CHECK_URL: https://example.invalid/check
-          NUXT_DISCORD_WEBHOOK_EXTRACT_URL: https://example.invalid/extract
-          NUXT_DISCORD_WEBHOOK_URL: https://example.invalid/admin
-          NITRO_PRESET: cloudflare-module
-        run: pnpm --filter=@app/website build
-
-      - name: Upload production website build
-        if: github.ref == 'refs/heads/main' && needs.detect.outputs.website == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: website-build
-          path: apps/website/.output/**
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 1
-
-      # The Node build for the VPS replaces .output, so it runs after the Cloudflare artifact is
-      # uploaded. It uses mock values: the VPS reads its real secrets at start from a systemd
-      # environment file, and SITE_URL keeps canonical URLs on the production domain.
+      # The VPS reads its real secrets at start from a systemd environment file, so the build uses
+      # mock values on every branch. SITE_URL keeps canonical URLs on the production domain.
       - name: Build website for the VPS
         env:
           NUXT_PUBLIC_SUPABASE_URL: https://mock.supabase.co
@@ -521,7 +471,6 @@ jobs:
           NUXT_SUPABASE_URL: https://mock.supabase.co
           NUXT_SUPABASE_SECRET_KEY: mock-secret-key
           SITE_URL: https://dubbingbase.com
-          NITRO_PRESET: node-server
         run: pnpm --filter=@app/website build
 
       - name: Upload VPS website build
@@ -679,59 +628,8 @@ jobs:
         run: pnpm exec supabase db push --include-all --yes --remote
         working-directory: packages/database
 
-  # Job 8: Deploy website to Cloudflare Workers (main only)
-  deploy-website:
-    needs: [detect, release-validation, deploy-supabase]
-    if: |
-      always() &&
-      !cancelled() &&
-      github.ref == 'refs/heads/main' &&
-      needs.detect.outputs.website == 'true' &&
-      needs.release-validation.result == 'success' &&
-      (
-        (
-          needs.detect.outputs.database == 'true' &&
-          needs.deploy-supabase.result == 'success'
-        ) ||
-        (
-          needs.detect.outputs.database != 'true' &&
-          needs.deploy-supabase.result == 'skipped'
-        )
-      )
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup PNPM
-        uses: pnpm/action-setup@v4
-        with:
-          version: 12.4.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: "pnpm"
-
-      - name: Install dependencies
-        run: pnpm install --filter=@app/website... --filter=dubbing-base-monorepo --config.minimum-release-age=0 --config.minimum-release-age-strict=false
-
-      - name: Download production-compatible website build
-        uses: actions/download-artifact@v4
-        with:
-          name: website-build
-          path: apps/website/.output
-
-      - name: Deploy to Cloudflare Workers
-        working-directory: apps/website
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm exec wrangler deploy
-
-  # Job 9: Deploy the Node build to the VPS (main only). Off until the repository variable
-  # VPS_DEPLOY_ENABLED is "true", so the pipeline keeps working before the server exists.
+  # Job 8: Deploy the Node build to the VPS (main only). Runs only while the repository variable
+  # VPS_DEPLOY_ENABLED is "true"; it is the website's only deployment.
   # Setup and the one-time server steps are in docs/vps-deployment.md.
   deploy-vps:
     needs: [detect, release-validation, deploy-supabase]

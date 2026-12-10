@@ -8,75 +8,16 @@ import { AdvertisementClient } from "./api/advertisement";
 import { ToyClient } from "./api/toy";
 import { WikipediaCache } from "./cache/wikipedia";
 import { getSqliteCache } from "./cache/sqlite-store";
-import { readProperty } from "@app/shared-logic";
 
-let _resolvedKv: CacheKv | null = null;
 let _cache: SimpleCache | null = null;
 
-function readPath(value: unknown, ...keys: string[]): unknown {
-  let current = value;
-  for (const key of keys) current = readProperty(current, key);
-  return current;
+/** The production server's SQLite key-value store; null in development and tests (no caching). */
+export function getCacheKv(): CacheKv | null {
+  return getSqliteCache()?.kv ?? null;
 }
 
-function isCacheKv(value: unknown): value is CacheKv {
-  return (
-    typeof readProperty(value, "get") === "function" &&
-    typeof readProperty(value, "put") === "function"
-  );
-}
-
-function findCacheKv(...values: unknown[]): CacheKv | null {
-  for (const value of values) {
-    if (isCacheKv(value)) return value;
-  }
-  return null;
-}
-
-export function getCloudflareKv(event?: unknown): CacheKv | null {
-  if (_resolvedKv) return _resolvedKv;
-
-  const eventContext = readPath(event, "context");
-  const candidates = [
-    readPath(eventContext, "cloudflare", "env", "CACHE_KV"),
-    readPath(eventContext, "env", "CACHE_KV"),
-    readPath(eventContext, "CACHE_KV"),
-  ];
-
-  // Check useEvent() context (Nitro / H3).
-  try {
-    const currentContext = readPath(useEvent(), "context");
-    candidates.push(
-      readPath(currentContext, "cloudflare", "env", "CACHE_KV"),
-      readPath(currentContext, "env", "CACHE_KV"),
-      readPath(currentContext, "CACHE_KV"),
-    );
-  } catch {
-    // useEvent not available in this scope.
-  }
-
-  // Check worker globals, then the Node SSR fallback.
-  candidates.push(
-    readPath(globalThis, "CACHE_KV"),
-    readPath(globalThis, "__env__", "CACHE_KV"),
-    readPath(globalThis, "env", "CACHE_KV"),
-  );
-  if (typeof process !== "undefined") {
-    candidates.push(readPath(process, "env", "CACHE_KV"));
-  }
-
-  // Node deployment (the VPS): no KV binding, so fall back to the SQLite cache.
-  _resolvedKv = findCacheKv(...candidates) ?? getSqliteCache()?.kv ?? null;
-  return _resolvedKv;
-}
-
-export function useCache(event?: unknown): SimpleCache {
-  if (event) {
-    getCloudflareKv(event);
-  }
-  if (!_cache) {
-    _cache = new SimpleCache(() => getCloudflareKv());
-  }
+export function useCache(): SimpleCache {
+  _cache ??= new SimpleCache(getCacheKv);
   return _cache;
 }
 
