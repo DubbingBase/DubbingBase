@@ -39,7 +39,7 @@ describe("HTTP cache headers", () => {
   });
 
   it("gives shared caches the edge lifetime through s-maxage while browsers keep max-age", () => {
-    // The Worker's own Cloudflare cache reads Cache-Control, not Cloudflare-CDN-Cache-Control.
+    // Shared caches that ignore Cloudflare-CDN-Cache-Control still read `s-maxage`.
     expect(getPublicCacheControl("page")).toContain("s-maxage=21600");
     expect(getPublicCacheControl("page")).toContain("max-age=60,");
   });

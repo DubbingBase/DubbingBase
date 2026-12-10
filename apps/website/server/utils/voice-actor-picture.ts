@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { isPictureLicense, readProperty, type PictureCredit } from "@app/shared-logic";
-import type { H3Event } from "h3";
+import { isPictureLicense, type PictureCredit } from "@app/shared-logic";
 import type { useSupabaseAdmin } from "./db/client";
 
 /** Who may replace an existing picture or change its credit; first pictures and credits are open. */
@@ -21,7 +20,6 @@ export class PictureError extends Error {
 
 export const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 const IMMUTABLE_CACHE_SECONDS = "31536000";
-const RATE_LIMITER_BINDING = "PROFILE_PICTURE_UPLOAD_LIMITER";
 
 type ImageContentType = "image/jpeg" | "image/png" | "image/webp";
 export interface PictureType {
@@ -95,15 +93,11 @@ type UploadRateLimiter = {
   limit: (options: { key: string }) => Promise<{ success: boolean }>;
 };
 
-function isUploadRateLimiter(value: unknown): value is UploadRateLimiter {
-  return typeof readProperty(value, "limit") === "function";
-}
-
-/** Same limit as the Cloudflare binding in wrangler.toml: 10 uploads per 60 seconds per key. */
+/** At most 10 uploads per 60 seconds per key. */
 const NODE_LIMIT = 10;
 const NODE_PERIOD_MS = 60_000;
 
-/** In-process fixed-window limiter for the Node deployment, which has no Cloudflare binding. */
+/** In-process fixed-window limiter, shared by every request this server process handles. */
 export function createInMemoryUploadLimiter(now: () => number = Date.now): UploadRateLimiter {
   const windows = new Map<string, { resetAt: number; count: number }>();
   return {
@@ -122,16 +116,8 @@ export function createInMemoryUploadLimiter(now: () => number = Date.now): Uploa
 
 const nodeUploadLimiter = createInMemoryUploadLimiter();
 
-/**
- * The Cloudflare limiter binding on Workers (a Worker without it refuses uploads), an in-memory
- * limiter on a production Node server, and none in development and tests.
- */
-export function getUploadRateLimiter(event: H3Event): UploadRateLimiter | undefined {
-  const cloudflare = readProperty(event.context, "cloudflare");
-  const env = readProperty(cloudflare, "env");
-  const binding = readProperty(env, RATE_LIMITER_BINDING);
-  if (isUploadRateLimiter(binding)) return binding;
-  if (cloudflare) throw new PictureError(503, "Upload protection is unavailable");
+/** The in-memory limiter on a production server, and none in development and tests. */
+export function getUploadRateLimiter(): UploadRateLimiter | undefined {
   return process.env.NODE_ENV === "production" ? nodeUploadLimiter : undefined;
 }
 

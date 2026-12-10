@@ -26,20 +26,18 @@ async function readTextUpTo(response: Response, maxBytes: number): Promise<strin
   }
 }
 
+/** Header set on an answer served from the store, so callers can tell it from a provider answer. */
+export const PROVIDER_CACHE_HEADER = "x-provider-cache";
+
 /** The lifetime `edgeCache()` asks for on a 2xx answer, or 0 when the request opted out. */
 function readTtl(init: RequestInit | undefined): number {
-  const cf: unknown = Reflect.get(init ?? {}, "cf");
-  const byStatus: unknown =
-    typeof cf === "object" && cf !== null ? Reflect.get(cf, "cacheTtlByStatus") : null;
-  const ttl: unknown =
-    typeof byStatus === "object" && byStatus !== null ? Reflect.get(byStatus, "200-299") : 0;
+  const ttl: unknown = Reflect.get(init ?? {}, "providerCacheTtl");
   return typeof ttl === "number" ? ttl : 0;
 }
 
 /**
- * On a Node server there is no Cloudflare edge, so the `cf` fetch option that `edgeCache()` adds
- * does nothing. This wraps `fetch` and keeps the 2xx text answers of those GET requests in the
- * SQLite store for the lifetime asked for, so provider calls behave as they do on the Worker.
+ * Wraps `fetch` and keeps the 2xx text answers of the GET requests that carry the `edgeCache()`
+ * option in the SQLite store for the lifetime asked for.
  * Requests without the option, other methods and non-text answers pass straight through.
  */
 export function createEdgeCachingFetch(
@@ -65,7 +63,7 @@ export function createEdgeCachingFetch(
 
     const hit = await store.match(key).catch(() => undefined);
     if (hit) {
-      hit.headers.set("cf-cache-status", "HIT");
+      hit.headers.set(PROVIDER_CACHE_HEADER, "HIT");
       return hit;
     }
 

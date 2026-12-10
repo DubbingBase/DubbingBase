@@ -10,7 +10,7 @@ export interface CacheKeyInput {
   params?: Readonly<Record<string, string | number | boolean | null | undefined>>;
 }
 
-/** A deterministic 64-bit FNV-1a hash over UTF-8 bytes; works in Node and Workers. */
+/** A deterministic 64-bit FNV-1a hash over UTF-8 bytes; works in any JavaScript runtime. */
 export function hashCacheValue(value: string): string {
   let hash = BigInt("0xcbf29ce484222325");
   for (const byte of new TextEncoder().encode(value)) {

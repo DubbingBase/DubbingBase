@@ -2,7 +2,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SimpleCache } from "../cache";
 import { PodcastClient } from "./podcast";
 
-afterEach(() => vi.unstubAllGlobals());
+const storeMocks: { kv: unknown } = vi.hoisted(() => ({ kv: null }));
+vi.mock("../cache/sqlite-store", () => ({
+  getSqliteCache: () => ({ http: null, kv: storeMocks.kv }),
+}));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  storeMocks.kv = null;
+});
 
 describe("Podcast persistence policy", () => {
   it("fetches search results directly", async () => {
@@ -28,7 +36,7 @@ describe("Podcast persistence policy", () => {
           }),
         ),
     );
-    vi.stubGlobal("CACHE_KV", { get, put });
+    storeMocks.kv = { get, put };
     vi.stubGlobal("fetch", fetchMock);
     const client = new PodcastClient();
 

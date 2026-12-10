@@ -23,4 +23,4 @@ mise run curl-function movie --body '{"id": 366672}' | jq '.characterProfilePict
 mise run curl-function show --body '{"id": 1399}' | jq '.characterProfilePictures'
 ```
 
-_Note_: External metadata is cached in Cloudflare KV through the Worker cache binding. For cache issues, inspect the route's cache key and its use of `useCache(event)`; DubbingBase data remains in Supabase.
+_Note_: External metadata is cached in the server's SQLite cache. For cache issues, inspect the route's cache key and its use of `useCache()`; DubbingBase data remains in Supabase.

@@ -59,7 +59,7 @@ export const route = defineApiRoute({
   }),
   handler: async ({ event, auth, params, file, fields }) => {
     try {
-      const limiter = getUploadRateLimiter(event);
+      const limiter = getUploadRateLimiter();
       if (limiter)
         await enforceUploadLimit(limiter, `voice-actor-picture-upload-user:${auth.userId}`);
 

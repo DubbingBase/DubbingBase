@@ -98,12 +98,10 @@ export function shouldSkipRoutine(options?: DiscordWebhookOptions): boolean {
     config = undefined;
   }
   const configuredValue = readProperty(config, "discordNotifyRoutine");
-  const cloudflareValue = options.event?.context.cloudflare?.env?.DISCORD_NOTIFY_ROUTINE;
 
   return (
     configuredValue !== true &&
     configuredValue !== "true" &&
-    cloudflareValue !== "true" &&
     process.env.DISCORD_NOTIFY_ROUTINE !== "true"
   );
 }
@@ -116,7 +114,6 @@ function getDiscordWebhookUrls(queue?: string, event?: H3Event): string[] {
     config = useRuntimeConfig();
   }
   const configValue = (key: string): unknown => readProperty(config, key);
-  const cfEnv = event?.context?.cloudflare?.env;
   const targetUrls = new Set<string>();
 
   const addUrls = (raw: unknown) => {
@@ -135,25 +132,16 @@ function getDiscordWebhookUrls(queue?: string, event?: H3Event): string[] {
   // 1. Check queue-specific webhook variables
   if (queue === "wiki_discovery" || queue === "discovery") {
     addUrls(configValue("discordWebhookDiscoveryUrl"));
-    addUrls(cfEnv?.NUXT_DISCORD_WEBHOOK_DISCOVERY_URL);
-    addUrls(cfEnv?.DISCORD_WEBHOOK_DISCOVERY_URL);
-    addUrls(cfEnv?.DISCORD_DISCOVERY_WEBHOOK_URL);
     addUrls(process.env.NUXT_DISCORD_WEBHOOK_DISCOVERY_URL);
     addUrls(process.env.DISCORD_WEBHOOK_DISCOVERY_URL);
     addUrls(process.env.DISCORD_DISCOVERY_WEBHOOK_URL);
   } else if (isWikiCheckQueue(queue)) {
     addUrls(configValue("discordWebhookCheckUrl"));
-    addUrls(cfEnv?.NUXT_DISCORD_WEBHOOK_CHECK_URL);
-    addUrls(cfEnv?.DISCORD_WEBHOOK_CHECK_URL);
-    addUrls(cfEnv?.DISCORD_CHECK_WEBHOOK_URL);
     addUrls(process.env.NUXT_DISCORD_WEBHOOK_CHECK_URL);
     addUrls(process.env.DISCORD_WEBHOOK_CHECK_URL);
     addUrls(process.env.DISCORD_CHECK_WEBHOOK_URL);
   } else if (queue === "wiki_extract" || queue === "extract") {
     addUrls(configValue("discordWebhookExtractUrl"));
-    addUrls(cfEnv?.NUXT_DISCORD_WEBHOOK_EXTRACT_URL);
-    addUrls(cfEnv?.DISCORD_WEBHOOK_EXTRACT_URL);
-    addUrls(cfEnv?.DISCORD_EXTRACT_WEBHOOK_URL);
     addUrls(process.env.NUXT_DISCORD_WEBHOOK_EXTRACT_URL);
     addUrls(process.env.DISCORD_WEBHOOK_EXTRACT_URL);
     addUrls(process.env.DISCORD_EXTRACT_WEBHOOK_URL);
@@ -164,9 +152,6 @@ function getDiscordWebhookUrls(queue?: string, event?: H3Event): string[] {
     addUrls(configValue("discordWebhookUrl"));
     addUrls(configValue("discordWebhookUrl2"));
     addUrls(configValue("discordWebhookUrl3"));
-    addUrls(cfEnv?.NUXT_DISCORD_WEBHOOK_URL);
-    addUrls(cfEnv?.DISCORD_WEBHOOK_URL);
-    addUrls(cfEnv?.DISCORD_ADMIN_WEBHOOK_LOG_URL);
     addUrls(process.env.NUXT_DISCORD_WEBHOOK_URL);
     addUrls(process.env.DISCORD_WEBHOOK_URL);
     addUrls(process.env.DISCORD_ADMIN_WEBHOOK_LOG_URL);

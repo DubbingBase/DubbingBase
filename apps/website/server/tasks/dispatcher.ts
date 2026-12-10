@@ -23,12 +23,9 @@ export default defineTask({
   async run(event) {
     if (scheduledTasksDisabled()) return SCHEDULED_TASKS_DISABLED_RESULT;
 
-    const cf = readProperty(event?.context, "cloudflare");
     const config = useRuntimeConfig();
     const nitroApp = useNitroApp();
-    const headers = internalRequestHeaders(
-      resolveInternalSecret(config.supabaseSecretKey, readProperty(cf, "env")),
-    );
+    const headers = internalRequestHeaders(resolveInternalSecret(config.supabaseSecretKey));
     const startedAt = performance.now();
     const discordDigestScope = {};
 

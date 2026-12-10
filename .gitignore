@@ -39,10 +39,9 @@ packages/database/supabase/seed.sql
 packages/database/supabase/supabase.lock
 packages/database/supabase/buckets
 
-# Nuxt & Cloudflare
+# Nuxt
 .nuxt
 .output
-.wrangler
 lighthouse-report.json
 .lighthouseci/
 test-results

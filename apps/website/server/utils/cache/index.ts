@@ -50,7 +50,7 @@ export type GetOrFetchOptions =
       ttl?: never;
     }
   | {
-      /** Bypasses KV reads and writes while still coalescing in-flight work. */
+      /** Bypasses cache reads and writes while still coalescing in-flight work. */
       cachePolicy: "none";
       ttl?: never;
     };
@@ -65,7 +65,7 @@ function ttlSeconds(ttl: CacheTTLPreset): number {
   return typeof ttl === "number" ? Math.max(60, ttl) : CACHE_TTL[ttl];
 }
 
-/** Cloudflare KV adapter for external API responses; it has no local data tier. */
+/** Key-value adapter for external API responses, backed by the server's SQLite store. */
 export class SimpleCache {
   private get enabled(): boolean {
     return !(
@@ -87,12 +87,12 @@ export class SimpleCache {
         if (cached !== null && cached !== undefined) return cached;
       }
     } catch {
-      // A KV read failure behaves like a cache miss.
+      // A cache read failure behaves like a miss.
     }
     return null;
   }
 
-  /** Persists a fetched value to KV using the selected expiration lifetime. */
+  /** Persists a fetched value using the selected expiration lifetime. */
   async set<T>(key: string, data: T, ttl: CacheTTLPreset): Promise<boolean> {
     if (!this.enabled) return false;
     try {
@@ -106,7 +106,7 @@ export class SimpleCache {
         return true;
       }
     } catch (kvErr) {
-      console.warn("[SimpleCache] KV put error:", kvErr);
+      console.warn("[SimpleCache] put error:", kvErr);
     }
     return false;
   }

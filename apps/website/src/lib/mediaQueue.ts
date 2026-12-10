@@ -1,4 +1,4 @@
-/** Queue a media fetch through the authenticated Worker API. */
+/** Queue a media fetch through the authenticated API. */
 export async function enqueueMedia(params: {
   tmdbId: number;
   mediaType: string;

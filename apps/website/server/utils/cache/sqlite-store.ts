@@ -5,7 +5,7 @@ import { readProperty } from "@app/shared-logic";
 import { asString } from "../narrow";
 import type { CacheKv } from "./index";
 
-/** Same shape as the Workers Cache API subset used by `edge.ts`. */
+/** The match/put subset of the Web Cache API used by `edge.ts`. */
 export interface HttpCacheStore {
   match(request: Request): Promise<Response | undefined>;
   put(request: Request, response: Response): Promise<void>;
@@ -18,10 +18,10 @@ const SEARCH_TTL_MS = 24 * 60 * 60 * 1000;
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
 /**
- * Persistent cache for the Node deployment (the VPS), where Cloudflare KV and the Workers Cache
- * API do not exist. One SQLite file holds the KV-style provider cache and the HTTP-style cache that
- * backs the IGDB POST cache and the stale-while-error fallback. Expired rows are ignored on read
- * and deleted by an hourly sweep.
+ * Persistent cache of the production Node server (the VPS). One SQLite file holds the KV-style
+ * provider cache and the HTTP-style cache that backs the provider GET cache, the IGDB POST cache
+ * and the stale-while-error fallback. Expired rows are ignored on read and deleted by an hourly
+ * sweep.
  */
 export class SqliteCache {
   constructor(private readonly db: DatabaseSync) {
@@ -142,14 +142,13 @@ export class SqliteCache {
 let shared: SqliteCache | null | undefined;
 
 /**
- * The process-wide store, or null where it does not apply: Workers (which have KV and the Cache API),
- * development and tests. The file is `CACHE_SQLITE_PATH`, defaulting to `.data/cache.sqlite`.
+ * The process-wide store, or null where it does not apply: development and tests. The file is `CACHE_SQLITE_PATH`, defaulting to `.data/cache.sqlite`.
  * A store that cannot be opened is logged and skipped, so the site still runs, uncached.
  */
 export function getSqliteCache(): SqliteCache | null {
   if (shared !== undefined) return shared;
   shared = null;
-  if (process.env.NODE_ENV !== "production" || Reflect.get(globalThis, "caches")) return shared;
+  if (process.env.NODE_ENV !== "production") return shared;
 
   const path = process.env.CACHE_SQLITE_PATH || ".data/cache.sqlite";
   try {

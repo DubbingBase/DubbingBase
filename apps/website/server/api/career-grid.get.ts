@@ -732,9 +732,7 @@ export default defineEventHandler(async (event) => {
       template = res.template;
     }
 
-    // Note: satori/resvg rendering requires Node.js or edge runtime
-    // In Cloudflare Workers this would need to be handled differently
-    // For now, return the template data for client-side rendering
+    // Return the template data for client-side rendering
     return {
       svgWidth,
       svgHeight,

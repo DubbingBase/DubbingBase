@@ -1,14 +1,20 @@
-import { describe, expect, it, vi } from "vitest";
-import { edgeCache, fetchWithEdgePostCache } from "./edge";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { HttpCacheStore } from "./sqlite-store";
+
+const storeMocks: { http: HttpCacheStore | null } = vi.hoisted(() => ({ http: null }));
+vi.mock("./sqlite-store", () => ({
+  getSqliteCache: () => (storeMocks.http ? { http: storeMocks.http } : null),
+}));
+
+import { edgeCache, fetchWithEdgePostCache, recallStale, rememberStale } from "./edge";
+
+afterEach(() => {
+  storeMocks.http = null;
+});
 
 describe("edgeCache", () => {
-  it("keeps only successful responses for the lifetime", () => {
-    expect(edgeCache(3600)).toEqual({
-      cf: {
-        cacheEverything: true,
-        cacheTtlByStatus: { "200-299": 3600, "404": 60, "500-599": 0 },
-      },
-    });
+  it("asks for the lifetime of successful responses", () => {
+    expect(edgeCache(3600)).toEqual({ providerCacheTtl: 3600 });
   });
 
   it("is a no-op for a zero lifetime", () => {
@@ -16,23 +22,19 @@ describe("edgeCache", () => {
   });
 });
 
-describe("fetchWithEdgePostCache", () => {
-  function fakeCaches() {
-    const store = new Map<string, Response>();
-    return {
-      store,
-      default: {
-        match: async (request: Request) => store.get(request.url)?.clone(),
-        put: async (request: Request, response: Response) => {
-          store.set(request.url, response);
-        },
-      },
-    };
-  }
+function fakeStore(): HttpCacheStore {
+  const store = new Map<string, Response>();
+  return {
+    match: async (request: Request) => store.get(request.url)?.clone(),
+    put: async (request: Request, response: Response) => {
+      store.set(request.url, response);
+    },
+  };
+}
 
-  it("serves a repeat POST from the Cache API and stores only 2xx", async () => {
-    const caches = fakeCaches();
-    vi.stubGlobal("caches", caches);
+describe("fetchWithEdgePostCache", () => {
+  it("serves a repeat POST from the store and stores only 2xx", async () => {
+    storeMocks.http = fakeStore();
     const send = vi.fn(async () => new Response(JSON.stringify([{ id: 1 }])));
 
     const first = await fetchWithEdgePostCache("igdb:games:abc", 3600, send);
@@ -46,16 +48,26 @@ describe("fetchWithEdgePostCache", () => {
     await fetchWithEdgePostCache("igdb:games:down", 3600, failing);
     await fetchWithEdgePostCache("igdb:games:down", 3600, failing);
     expect(failing).toHaveBeenCalledTimes(2);
-    vi.unstubAllGlobals();
   });
 
-  it("passes straight through without a Cache API or with a zero lifetime", async () => {
+  it("passes straight through without a store or with a zero lifetime", async () => {
     const send = vi.fn(async () => new Response("[]"));
     await fetchWithEdgePostCache("x", 3600, send);
-    vi.stubGlobal("caches", fakeCaches());
+    storeMocks.http = fakeStore();
     await fetchWithEdgePostCache("x", 0, send);
     await fetchWithEdgePostCache("x", 0, send);
     expect(send).toHaveBeenCalledTimes(3);
-    vi.unstubAllGlobals();
+  });
+});
+
+describe("stale copies", () => {
+  it("recalls what was remembered and is a no-op without a store", async () => {
+    await rememberStale("a", '{"id":1}', 60);
+    await expect(recallStale("a")).resolves.toBeNull();
+
+    storeMocks.http = fakeStore();
+    await rememberStale("a", '{"id":1}', 60);
+    await expect((await recallStale("a"))?.json()).resolves.toEqual({ id: 1 });
+    await expect(recallStale("b")).resolves.toBeNull();
   });
 });

@@ -53,7 +53,7 @@ async function contributionMedia(
       };
     }
     if (contentType === "video_game") {
-      const game = await useIgdbClient(useCache(event)).getGame(contentId);
+      const game = await useIgdbClient(useCache()).getGame(contentId);
       return {
         title: game?.name,
         imageUrl: game?.cover?.image_id ? `igdb:${game.cover.image_id}` : undefined,

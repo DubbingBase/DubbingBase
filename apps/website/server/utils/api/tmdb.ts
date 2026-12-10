@@ -1,6 +1,7 @@
 import { readProperty } from "@app/shared-logic";
 import { isRetryableMediaRequestStatus } from "../retryable-request";
 import { edgeCache, recallStale, rememberStale, type EdgeCacheInit } from "../cache/edge";
+import { PROVIDER_CACHE_HEADER } from "../cache/edge-fetch";
 
 const TMDB_MAX_RETRY_DELAY_MS = 1000;
 const HOUR = 60 * 60;
@@ -16,10 +17,9 @@ function isOutage(error: unknown): boolean {
 }
 
 /**
- * Edge lifetime (seconds) for a TMDB endpoint in Cloudflare's own HTTP cache,
- * or 0 to bypass it. This is not KV: it costs no writes and absorbs repeated
- * identical calls (actor pages, voice-actor fan-out) in the same data center.
- * Searches and trending lists stay uncached.
+ * Lifetime (seconds) for a TMDB endpoint in the server's HTTP-style provider cache,
+ * or 0 to bypass it. It absorbs repeated identical calls (actor pages,
+ * voice-actor fan-out). Searches and trending lists stay uncached.
  */
 export function tmdbEdgeCacheTtl(endpoint: string): number {
   if (endpoint.startsWith("search/") || endpoint.startsWith("trending/")) return 0;
@@ -104,14 +104,13 @@ export class TMDBClient {
       }
       if (!response) throw new Error(`TMDB API error: no response for ${endpoint}`);
 
-      // One line per edge-cacheable call (sampled by Workers observability), to
-      // measure the edge hit rate: group by `cache` (HIT, MISS, EXPIRED, ...).
+      // One line per cacheable call, to measure the hit rate: group by `cache` (HIT or none).
       if (tmdbEdgeCacheTtl(endpoint) > 0) {
         console.info(
           "[TMDB] edge",
           JSON.stringify({
             kind: endpoint.split("/")[0],
-            cache: response.headers.get("cf-cache-status") ?? "none",
+            cache: response.headers.get(PROVIDER_CACHE_HEADER) ?? "none",
             status: response.status,
             attempts,
           }),
@@ -126,9 +125,9 @@ export class TMDBClient {
       if (!isTmdbResponse(data)) {
         throw new Error(`TMDB API returned an invalid response for ${endpoint}`);
       }
-      // An edge HIT already means a recent copy exists; keep the long-lived
+      // A cache HIT already means a recent copy exists; keep the long-lived
       // fallback only when this call actually reached TMDB.
-      if (tmdbEdgeCacheTtl(endpoint) > 0 && response.headers.get("cf-cache-status") !== "HIT") {
+      if (tmdbEdgeCacheTtl(endpoint) > 0 && response.headers.get(PROVIDER_CACHE_HEADER) !== "HIT") {
         await rememberStale(url.toString(), JSON.stringify(data), STALE_TTL_SECONDS);
       }
       return data;

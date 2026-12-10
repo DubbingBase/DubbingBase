@@ -29,9 +29,8 @@ const FALLBACK_IMAGE = "/android-chrome-512x512.png";
 
 /**
  * `GET /og/<type>/<id>.png?lang=fr`: the 1200x630 preview shown when a page is shared.
- * Only the Node build registers it (see nuxt.config.ts); the Worker keeps the static icon.
  * The renderer lives in `server/og`, not `server/utils`: Nitro auto-imports every export of
- * `utils`, which would pull the native rasterizer into the Worker bundle and break its build.
+ * `utils`, which would pull the native rasterizer into every server entry point.
  */
 export default defineEventHandler(async (event) => {
   const target = parseOgPath(getRouterParam(event, "_") ?? "");

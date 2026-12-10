@@ -11,10 +11,15 @@ const routeMocks = vi.hoisted(() => ({
   useSupabaseAdmin: vi.fn(),
   requireUser: vi.fn(),
   notifyContributionEdit: vi.fn(),
+  getUploadRateLimiter: vi.fn(),
 }));
 
 vi.mock("../db/client", () => ({ useSupabaseAdmin: routeMocks.useSupabaseAdmin }));
 vi.mock("../auth", () => ({ requireUser: routeMocks.requireUser }));
+vi.mock("../voice-actor-picture", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../voice-actor-picture")>()),
+  getUploadRateLimiter: routeMocks.getUploadRateLimiter,
+}));
 vi.mock("../notifications/contribution", () => ({
   notifyContributionEdit: routeMocks.notifyContributionEdit,
 }));
@@ -94,7 +99,8 @@ async function post(
     user?: User | "anonymous";
     bytes?: Buffer;
     type?: string;
-    cloudflare?: boolean;
+    /** An upload limiter is active, as on a production server. */
+    limited?: boolean;
     mock?: MockOptions;
     credit?: Record<string, string>;
   } = {},
@@ -109,6 +115,7 @@ async function post(
     routeMocks.requireUser.mockResolvedValue(options.user);
   }
   const limiter = vi.fn(async () => options.mock?.limiter ?? { success: true });
+  routeMocks.getUploadRateLimiter.mockReturnValue(options.limited ? { limit: limiter } : undefined);
   const form = new FormData();
   form.append(
     "file",
@@ -119,14 +126,7 @@ async function post(
   const credit = options.credit ?? { picture_author: "Jane Doe", picture_license: "cc-by-4.0" };
   for (const [name, value] of Object.entries(credit)) form.append(name, value);
   const app = createApp();
-  app.use(
-    "/",
-    defineEventHandler((event) => {
-      if (options.cloudflare)
-        event.context.cloudflare = { env: { PROFILE_PICTURE_UPLOAD_LIMITER: { limit: limiter } } };
-      return handler(event);
-    }),
-  );
+  app.use("/", defineEventHandler(handler));
   const response = await toWebHandler(app)(
     new Request("http://localhost/", {
       method: "POST",
@@ -259,11 +259,11 @@ describe("POST /api/upload-profile-picture", () => {
   });
 
   it("limits uploads per IP address and per account", async () => {
-    const denied = await post({ cloudflare: true, mock: { limiter: { success: false } } });
+    const denied = await post({ limited: true, mock: { limiter: { success: false } } });
     expect(denied.response.status).toBe(429);
     expect(denied.upload).not.toHaveBeenCalled();
 
-    const allowed = await post({ cloudflare: true });
+    const allowed = await post({ limited: true });
     expect(allowed.response.status).toBe(200);
     expect(allowed.limiter).toHaveBeenCalledWith({ key: "voice-actor-picture-upload:192.0.2.1" });
     expect(allowed.limiter).toHaveBeenCalledWith({ key: "voice-actor-picture-upload-user:user-1" });

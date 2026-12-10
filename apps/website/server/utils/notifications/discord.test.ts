@@ -18,6 +18,13 @@ import {
 
 import { notifyContributionEdit } from "./contribution";
 
+const backgroundTasks = vi.hoisted((): Promise<unknown>[] => []);
+vi.mock("../background", () => ({
+  scheduleBackgroundTask: (_event: unknown, task: () => Promise<void>) => {
+    backgroundTasks.push(task());
+  },
+}));
+
 const { fetchMediaSummary, profileLookup, profileFrom } = vi.hoisted(() => {
   const profileLookup = vi.fn();
   const profileFrom = vi.fn(() => ({
@@ -335,14 +342,6 @@ describe("Discord digest grouping", () => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMediaSummary.mockResolvedValue({ title: "Test Film", poster_path: "/poster.jpg" });
     const event = fakeEvent();
-    const tasks: Promise<unknown>[] = [];
-    event.context.cloudflare = {
-      ctx: {
-        waitUntil: (task) => {
-          tasks.push(task);
-        },
-      },
-    };
     const id = "8947df06-8d81-47a2-8591-0e484fd6ede9";
 
     notifyContributionEdit(
@@ -360,7 +359,7 @@ describe("Discord digest grouping", () => {
         tone: "removal",
       },
     );
-    await Promise.all(tasks);
+    await Promise.all(backgroundTasks.splice(0));
 
     const body: unknown = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
     const embeds = readProperty(body, "embeds");
@@ -385,14 +384,6 @@ describe("Discord digest grouping", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     fetchMediaSummary.mockRejectedValue(new Error("Provider unavailable"));
     const event = fakeEvent();
-    const tasks: Promise<unknown>[] = [];
-    event.context.cloudflare = {
-      ctx: {
-        waitUntil: (task) => {
-          tasks.push(task);
-        },
-      },
-    };
 
     notifyContributionEdit(
       event,
@@ -406,7 +397,7 @@ describe("Discord digest grouping", () => {
         path: "/movie/42",
       },
     );
-    await Promise.all(tasks);
+    await Promise.all(backgroundTasks.splice(0));
 
     expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain('"title":"Film #42"');
     expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain("[Community contributor]");
@@ -421,14 +412,6 @@ describe("Discord digest grouping", () => {
       error: null,
     });
     const event = fakeEvent();
-    const tasks: Promise<unknown>[] = [];
-    event.context.cloudflare = {
-      ctx: {
-        waitUntil: (task) => {
-          tasks.push(task);
-        },
-      },
-    };
     notifyContributionEdit(
       event,
       { id: "editor", app_metadata: {} },
@@ -439,7 +422,7 @@ describe("Discord digest grouping", () => {
         path: "/voice-actor/7",
       },
     );
-    await Promise.all(tasks);
+    await Promise.all(backgroundTasks.splice(0));
 
     expect(profileFrom).toHaveBeenCalledWith("voice_actors");
     const body: unknown = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
