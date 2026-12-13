@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CONSENT_DURATION,
+  clearAnalyticsTrackingStorage,
   createAnalyticsConsent,
   hasAnalyticsConsent,
   parseAnalyticsConsent,
@@ -40,6 +41,32 @@ describe("analytics consent", () => {
     expect(hasAnalyticsConsent(choice, choice.expiresAt - 1)).toBe(true);
     expect(hasAnalyticsConsent(choice, choice.expiresAt)).toBe(false);
     expect(hasAnalyticsConsent(createAnalyticsConsent(false, false, now), now)).toBe(false);
+  });
+
+  it("cleans only tracking keys belonging to this PostHog project", () => {
+    const values = new Map([
+      ["ph_test_posthog", "id"],
+      ["ph_test_posthog_session", "session"],
+      ["ph_test_window_id", "window"],
+      ["ph_other_posthog", "other"],
+      ["__ph_opt_in_out_test", "0"],
+      ["dubbingbase-analytics-consent", "choice"],
+      ["dubbingbase-theme", "dark"],
+      ["sb-example-auth-token", "auth"],
+    ]);
+    const storage = {
+      get length() { return values.size; },
+      key: (index: number) => [...values.keys()][index] ?? null,
+      removeItem: (key: string) => { values.delete(key); },
+    };
+    clearAnalyticsTrackingStorage(storage, "test");
+    expect([...values.keys()]).toEqual([
+      "ph_other_posthog",
+      "__ph_opt_in_out_test",
+      "dubbingbase-analytics-consent",
+      "dubbingbase-theme",
+      "sb-example-auth-token",
+    ]);
   });
 
   it("requires analytics for replay", () => {

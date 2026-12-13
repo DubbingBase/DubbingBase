@@ -71,3 +71,16 @@ export function hasAnalyticsConsent(
 ): boolean {
   return Boolean(consent?.analytics && consent.expiresAt > now);
 }
+
+/** Remove only the tracking state of this project, not the user's consent or
+ * unrelated application storage. The SDK's opt-out marker is a preference.
+ */
+export function clearAnalyticsTrackingStorage(
+  storage: Pick<Storage, "length" | "key" | "removeItem">,
+  token: string,
+): void {
+  for (let index = storage.length - 1; index >= 0; index--) {
+    const key = storage.key(index);
+    if (key?.startsWith("ph_" + token + "_")) storage.removeItem(key);
+  }
+}

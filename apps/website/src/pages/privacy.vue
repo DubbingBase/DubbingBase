@@ -120,6 +120,10 @@
         >{{ $t("legal.privacy.cnilExemptionBody") }}
       </li>
       <li>
+        <strong>{{ $t("legal.privacy.analyticsRetention") }}</strong>
+        >{{ $t("legal.privacy.analyticsRetentionBody") }}
+      </li>
+      <li>
         <strong>{{ $t("legal.privacy.essentialCookies") }}</strong
         >{{ $t("legal.privacy.essentialCookiesBody") }}
       </li>

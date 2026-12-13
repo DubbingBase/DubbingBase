@@ -16,8 +16,8 @@ export function useAnalyticsConsent() {
     try {
       consent.value = parseAnalyticsConsent(window.localStorage.getItem(ANALYTICS_CONSENT_KEY));
     } catch {
-      consent.value = null;
       storageFailed.value = true;
+      consent.value = null;
     }
     ready.value = true;
   }

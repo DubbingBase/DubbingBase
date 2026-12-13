@@ -59,10 +59,12 @@ const errorTypes = new Set([
   "DOMException",
 ]);
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value))
-    : undefined;
+  return isRecord(value) ? value : undefined;
 }
 
 function number(value: unknown): value is number {
@@ -76,7 +78,7 @@ function scalar(value: unknown): value is string | number | boolean {
 function cleanFrame(value: unknown, origin: string): Record<string, unknown> | null {
   const frame = record(value);
   if (!frame) return null;
-  const filename = frame.filename;
+  const filename = frame.filename ?? frame.abs_path;
   if (typeof filename !== "string") return null;
   try {
     const url = new URL(filename, origin);
@@ -154,7 +156,7 @@ function cleanHeatmaps(value: unknown, origin: string): Record<string, unknown> 
       const point = record(raw);
       if (!point || !number(point.x) || !number(point.y) ||
         typeof point.type !== "string" ||
-        !["click", "rageclick", "mousemove", "scrolldepth"].includes(point.type)) return [];
+        !["click", "rageclick", "mousemove", "scrolldepth", "scroll"].includes(point.type)) return [];
       return [{
         x: point.x,
         y: point.y,
@@ -213,6 +215,10 @@ export function cleanAnalyticsProperties(
     clean.$initial_referrer = initialReferrer;
     clean.$initial_referring_domain = new URL(initialReferrer).hostname;
   }
+  for (const key of ["$session_entry_url", "$initial_current_url", "$prev_pageview_pathname"]) {
+    const safe = safeAnalyticsUrl(source[key], origin);
+    if (safe) clean[key] = key === "$prev_pageview_pathname" ? new URL(safe).pathname : safe;
+  }
   const heatmaps = cleanHeatmaps(source.$heatmap_data, origin);
   if (Object.keys(heatmaps).length > 0) clean.$heatmap_data = heatmaps;
 
@@ -223,6 +229,8 @@ export function cleanAnalyticsProperties(
     }
   } else if (name === "$pageview" || name === "$pageleave") {
     if (!url) return null;
+  } else if (name === "$heatmap") {
+    if (!Object.keys(heatmaps).length) return null;
   } else if (name === "$autocapture") {
     if (!url || !interactionAllowed || source.$event_type !== "click") return null;
     const elements = cleanElements(source.$elements);

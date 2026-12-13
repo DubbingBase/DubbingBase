@@ -1,5 +1,9 @@
 import type { PostHog, PostHogConfig } from "posthog-js";
-import { ANALYTICS_CONSENT_KEY, hasAnalyticsConsent } from "~/utils/analytics-consent";
+import {
+  ANALYTICS_CONSENT_KEY,
+  clearAnalyticsTrackingStorage,
+  hasAnalyticsConsent,
+} from "~/utils/analytics-consent";
 import {
   publicAnalyticsPath,
   replayRouteAllowed,
@@ -18,6 +22,7 @@ type PendingEvent = {
   accountId: string | null;
 };
 
+const POSTHOG_TOKEN = "phc_me2esmRfMkokDSbTzKQfNHaUZgpBOAqgi2921wCYOtP";
 const MAX_PENDING_EVENTS = 50;
 const MAX_EXPIRY_CHECK_DELAY = 24 * 60 * 60 * 1000;
 
@@ -53,6 +58,7 @@ export default defineNuxtPlugin({
     let navigating = false;
     let identityReady = false;
     let reloading = false;
+    let withdrawn = false;
     let replayRequested = false;
     let interactionsEnabled = false;
     let expiryTimer: number | undefined;
@@ -74,6 +80,20 @@ export default defineNuxtPlugin({
       } catch {
         // Analytics and SDK errors must never affect product interactions.
       }
+    }
+
+    function clearTrackingStorage(): void {
+      safeCall(() => clearAnalyticsTrackingStorage(window.localStorage, POSTHOG_TOKEN));
+      safeCall(() => clearAnalyticsTrackingStorage(window.sessionStorage, POSTHOG_TOKEN));
+      // Remove only legacy cookies belonging to this project, if present.
+      safeCall(() => {
+        for (const cookie of document.cookie.split(";")) {
+          const key = cookie.trim().split("=")[0];
+          if (!key?.startsWith("ph_" + POSTHOG_TOKEN + "_")) continue;
+          document.cookie = key + "=; Max-Age=0; Path=/; SameSite=Lax";
+          document.cookie = key + "=; Max-Age=0; Path=/; Domain=dubbingbase.com; SameSite=Lax";
+        }
+      });
     }
 
     function stopReplay(): void {
@@ -178,7 +198,7 @@ export default defineNuxtPlugin({
         const { default: sdk } = await import("posthog-js");
         // Consent can be withdrawn or expire while the lazy chunk loads.
         if (!allowed()) return;
-        sdk.init("phc_me2esmRfMkokDSbTzKQfNHaUZgpBOAqgi2921wCYOtP", {
+        sdk.init(POSTHOG_TOKEN, {
           api_host: "https://n.dubbingbase.com",
           defaults: "2026-05-30",
           person_profiles: "identified_only",
@@ -280,12 +300,16 @@ export default defineNuxtPlugin({
     }
 
     function withdraw(): void {
+      withdrawn = true;
       pending.length = 0;
       lastPath = null;
       identityReady = false;
       stopReplay();
       const sdk = posthog;
-      if (!sdk) return;
+      if (!sdk) {
+        clearTrackingStorage();
+        return;
+      }
       safeCall(() => sdk.opt_out_capturing());
       safeCall(() => sdk.set_config({
         disable_persistence: true,
@@ -298,6 +322,7 @@ export default defineNuxtPlugin({
         disable_session_recording: true,
       }));
       interactionsEnabled = false;
+      clearTrackingStorage();
 
       // Dispose SDK listeners/timers after withdrawal. Do not reload if
       // storage failed: that could restore a stale persisted acceptance.
@@ -308,6 +333,7 @@ export default defineNuxtPlugin({
     }
 
     readConsent();
+    if (!hasAnalyticsConsent(consent.value)) clearTrackingStorage();
     setAnalyticsCapture((event) => {
       track(event.name, "properties" in event ? event.properties : {});
     });
@@ -318,7 +344,7 @@ export default defineNuxtPlugin({
         if (previous?.analytics || posthog) withdraw();
         return;
       }
-      if (posthog && !identityReady) {
+      if (posthog && withdrawn) {
         // A withdrawal with unavailable storage leaves the SDK opted out in
         // this document. Resume only on a fresh document with a saved choice.
         if (!storageFailed.value) {
@@ -334,6 +360,7 @@ export default defineNuxtPlugin({
           replay_consent: next.replay,
         });
       }
+      if (posthog && !identityReady) safeCall(syncIdentity);
       activate();
       syncFeatures();
     }, { flush: "sync" });
@@ -342,8 +369,9 @@ export default defineNuxtPlugin({
       navigating = true;
       syncFeatures();
     });
-    router.afterEach((_to, _from, failure) => {
-      if (failure) {
+    router.afterEach((to, from, failure) => {
+      // Query/hash-only transitions reuse the page and may not emit page:finish.
+      if (failure || to.path === from.path) {
         navigating = false;
         syncFeatures();
       }
