@@ -124,6 +124,13 @@
         >{{ $t("legal.privacy.essentialCookiesBody") }}
       </li>
     </ul>
+    <button
+      type="button"
+      class="rounded-xl border theme-border theme-focus px-4 py-2 text-sm font-semibold"
+      @click="settingsOpen = true"
+    >
+      {{ $t("analyticsConsent.settings") }}
+    </button>
   </div>
 </template>
 
@@ -131,6 +138,7 @@
 import { formatLegalDate } from "~/utils/legal-date";
 
 const { t } = useI18n();
+const { settingsOpen } = useAnalyticsConsent();
 
 useHead({
   title: computed(() => t("seo.privacyPageTitle")),

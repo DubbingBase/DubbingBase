@@ -154,6 +154,7 @@ import SearchResultItem from "../components/SearchResultItem.vue";
 import type { SearchFilter } from "../utils/search-routes";
 import { getSearchResultRoute } from "../utils/search-routes";
 import { searchTypeOptions } from "../utils/search-type-display";
+import { trackAnalytics } from "~/utils/analytics";
 
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -261,6 +262,10 @@ const performSearch = async (
         })),
       };
       error.value = false;
+      trackAnalytics({
+        name: "search_performed",
+        properties: { filter, result_count: data.results.length },
+      });
     }
   } catch {
     if (version === searchVersion && !controller.signal.aborted) {
@@ -301,6 +306,10 @@ const scheduleSearch = (value: string, debounce: boolean): void => {
     );
     if (cached) {
       results.value = cached.results;
+      trackAnalytics({
+        name: "search_performed",
+        properties: { filter, result_count: cached.results.length },
+      });
       loading.value = false;
       error.value = false;
       return;
@@ -333,6 +342,10 @@ const keepInputFocus = (event: PointerEvent): void => {
 };
 
 const handleSelect = (item: SearchResult): void => {
+  trackAnalytics({
+    name: "search_result_selected",
+    properties: { entity_type: item.media_type },
+  });
   void router.push(localePath(getSearchResultRoute(item)));
 };
 

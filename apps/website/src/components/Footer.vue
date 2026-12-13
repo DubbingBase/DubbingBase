@@ -177,6 +177,15 @@
               }}</NuxtLink>
             </li>
             <li>
+              <button
+                type="button"
+                class="theme-hover-text transition text-left theme-focus"
+                @click="settingsOpen = true"
+              >
+                {{ t("analyticsConsent.settings") }}
+              </button>
+            </li>
+            <li>
               <NuxtLink :to="localePath('/terms')" class="theme-hover-text transition">{{
                 t("footer.terms")
               }}</NuxtLink>
@@ -207,4 +216,5 @@ import { TwitterIcon, InstagramIcon, MailIcon, MessageSquareIcon } from "lucide-
 
 const { t } = useI18n();
 const localePath = useLocalePathPrefix();
+const { settingsOpen } = useAnalyticsConsent();
 </script>

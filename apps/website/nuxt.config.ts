@@ -272,7 +272,7 @@ export default defineNuxtConfig({
     // so each new page can hydrate without requesting every individual icon module.
     optimizeDeps: {
       include: isE2E
-        ? ["lucide-vue-next", "posthog-js/dist/module.slim", "@vueuse/core", "reka-ui"]
+        ? ["lucide-vue-next", "posthog-js", "@vueuse/core", "reka-ui"]
         : [],
     },
     // The website never uses Supabase realtime, so production builds swap its client for a stub

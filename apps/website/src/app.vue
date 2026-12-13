@@ -3,6 +3,7 @@
     <NuxtLoadingIndicator color="#3B82F6" :height="3" />
     <ClientOnly>
       <PwaLifecycleBanner />
+      <AnalyticsConsentBanner />
     </ClientOnly>
     <LanguageBanner />
     <Header />

@@ -401,6 +401,7 @@ import {
   validHttpUrl,
 } from "../../utils/structured-data";
 import type { Movie, WithContext } from "schema-dts";
+import { trackAnalytics } from "~/utils/analytics";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -445,6 +446,9 @@ const { data, pending, error } = await useAsyncData(
 if (import.meta.server && error.value) throw error.value;
 
 const movie = computed(() => data.value?.movie);
+onMounted(() => {
+  if (movie.value && !error.value) trackAnalytics({ name: "movie_viewed" });
+});
 const dubbingProjectData = computed(() => {
   const projects: MediaDetailDubbingProject[] = [];
   const projectVoiceActorCounts = new WeakMap<MediaDetailDubbingProject, number>();
