@@ -5,7 +5,7 @@
     </h1>
     <p class="text-sm theme-text-muted mb-8">
       <strong>{{ $t("legal.lastUpdated") }}</strong>
-      {{ formatLegalDate() }}
+      {{ formatLegalDate(new Date("2026-12-13T00:00:00Z")) }}
     </p>
 
     <p class="mb-6">{{ $t("legal.privacy.intro") }}</p>

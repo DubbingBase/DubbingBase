@@ -1,7 +1,7 @@
 <template>
   <section
     v-if="ready && (!consent || settingsOpen)"
-    class="fixed inset-x-0 bottom-0 z-50 p-3 sm:p-5"
+    class="ph-no-capture fixed inset-x-0 bottom-0 z-50 p-3 sm:p-5"
     aria-labelledby="analytics-consent-title"
   >
     <div
@@ -92,5 +92,11 @@ watch(settingsOpen, (open) => {
 });
 watch(analytics, (enabled) => {
   if (!enabled) replay.value = false;
+});
+watch(consent, (choice) => {
+  if (settingsOpen.value) {
+    analytics.value = choice?.analytics ?? false;
+    replay.value = choice?.replay ?? false;
+  }
 });
 </script>

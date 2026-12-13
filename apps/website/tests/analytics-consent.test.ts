@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CONSENT_DURATION,
   createAnalyticsConsent,
+  hasAnalyticsConsent,
   parseAnalyticsConsent,
 } from "../src/utils/analytics-consent";
 import {
@@ -27,6 +28,18 @@ describe("analytics consent", () => {
     expect(parseAnalyticsConsent(null, now)).toBeNull();
     expect(parseAnalyticsConsent(JSON.stringify({ ...choice, version: 99 }), now)).toBeNull();
     expect(parseAnalyticsConsent(JSON.stringify({ ...choice, analytics: false }), now)).toBeNull();
+  });
+
+  it("stores the exact decision time and rejects stale versions or extended expiry", () => {
+    const choice = createAnalyticsConsent(true, false, now);
+    expect(choice.decidedAt).toBe(now);
+    expect(choice.expiresAt).toBe(now + CONSENT_DURATION);
+    expect(parseAnalyticsConsent(JSON.stringify({ ...choice, version: 1 }), now)).toBeNull();
+    expect(parseAnalyticsConsent(JSON.stringify({ ...choice, expiresAt: choice.expiresAt + 1 }), now)).toBeNull();
+    expect(parseAnalyticsConsent(JSON.stringify(choice), now - 1)).toBeNull();
+    expect(hasAnalyticsConsent(choice, choice.expiresAt - 1)).toBe(true);
+    expect(hasAnalyticsConsent(choice, choice.expiresAt)).toBe(false);
+    expect(hasAnalyticsConsent(createAnalyticsConsent(false, false, now), now)).toBe(false);
   });
 
   it("requires analytics for replay", () => {

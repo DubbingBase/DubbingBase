@@ -1,16 +1,16 @@
 {
   "analyticsConsent": {
     "title": "Tus preferencias de privacidad",
-    "description": "Usamos estadísticas opcionales para entender cómo se utiliza DubbingBase. La reproducción de sesiones es una opción independiente para mejorar la usabilidad. Puedes rechazar ambas y cambiar tus preferencias en cualquier momento.",
+    "description": "Con tu permiso, usamos PostHog para medir visitas, clics, errores y rendimiento. Si inicias sesión, las estadísticas se vinculan a tu identificador de cuenta. La reproducción de sesiones enmascaradas es una opción independiente. Puedes rechazar ambas y cambiar tus preferencias en cualquier momento.",
     "accept": "Aceptar todo",
     "reject": "Rechazar todo",
     "settings": "Configuración de cookies",
     "save": "Guardar preferencias",
     "cancel": "Cancelar",
     "analytics": "Estadísticas de audiencia y uso",
-    "analyticsBody": "Mide visitas e interacciones mediante un identificador de navegador seudónimo.",
+    "analyticsBody": "Mide el uso, los clics, los mapas de calor, los errores y el rendimiento mediante un identificador persistente del navegador y, si inicias sesión, tu identificador interno de cuenta. No enviamos tu correo electrónico ni el contenido de formularios.",
     "replay": "Reproducción de sesiones",
-    "replayBody": "Registra interacciones enmascaradas en determinadas páginas públicas para mejorar la usabilidad."
+    "replayBody": "Registra una muestra de sesiones enmascaradas en determinadas páginas públicas sin iniciar sesión (aproximadamente el 10 % de las sesiones elegibles)."
   },
   "app": {
     "title": "DubbingBase",
@@ -1216,7 +1216,7 @@
       "yourRights": "4. Sus derechos",
       "cookies": "5. Cookies y análisis",
       "hostedWithin": " Todas nuestras bases de datos de Supabase y servidores de autenticación están alojados ",
-      "anonymizedData": "Estadísticas opcionales:",
+      "anonymizedData": "Datos recopilados:",
       "supabaseBackend": " como nuestro proveedor de backend para los servicios de base de datos y autenticación.",
       "intro": "En DubbingBase, estamos comprometidos a proteger su privacidad y garantizar la seguridad de sus datos personales. Esta política de privacidad explica cómo recopilamos, usamos y almacenamos sus datos en cumplimiento del Reglamento General de Protección de Datos (RGPD).",
       "backups": "Copias de seguridad:",
@@ -1245,10 +1245,12 @@
       "essentialCookiesBody": " El almacenamiento esencial permite iniciar sesión y guardar el tema y las preferencias de consentimiento. El almacenamiento estadístico opcional requiere tu autorización.",
       "legitimateInterestBody": " La exhibición pública de datos profesionales fácticos relacionados con obras públicas se procesa bajo la base legal del interés legítimo y el derecho público a la información.",
       "exerciseRights": "Para ejercer cualquiera de estos derechos, envíe un correo electrónico a ",
-      "posthogPurpose": " para medir visitas e interacciones y, con autorización independiente, reproducir sesiones enmascaradas.",
+      "posthogPurpose": " en su región europea para medir visitas, clics, mapas de calor, rendimiento y errores y, con autorización independiente, registrar sesiones enmascaradas.",
       "rightsIntro": "Según el RGPD, usted tiene los siguientes derechos respecto a sus datos personales:",
       "inactiveAccountsBody": " Las cuentas de usuario inactivas durante más de 3 años serán eliminadas.",
-      "anonymizedDataBody": " PostHog utiliza un identificador de navegador seudónimo e información sobre el navegador y el dispositivo. No asociamos deliberadamente las estadísticas con tu cuenta o correo electrónico.",
+      "anonymizedDataBody": " PostHog utiliza un identificador seudónimo del navegador, información del navegador y dispositivo, interacciones y métricas de diagnóstico. Si inicias sesión y has autorizado las estadísticas, usamos tu identificador interno de cuenta para vincularlas a tu cuenta, sin enviar tu correo electrónico ni nombre. Las direcciones IP se descartan al recibir los eventos. La reproducción se limita a páginas públicas elegibles sin iniciar sesión.",
+      "analyticsRetention": "Conservación de estadísticas:",
+      "analyticsRetentionBody": " Los eventos están sujetos a una política de conservación de 12 meses. Los mapas de calor se conservan durante 90 días. La configuración actual del encargado del tratamiento conserva las nuevas grabaciones durante 30 días. Los perfiles identificados se conservan por separado hasta su eliminación; puedes solicitar que se eliminen mediante el contacto anterior.",
       "weUse": "Usamos ",
       "claimedProfilesIntro": " Cuando un actor de doblaje \"reclama\" su página para añadir una biografía personal o información de contacto, estos datos se procesan basándose en su ",
       "dataCollectedBody": " Cuando se registra, recopilamos su dirección de correo electrónico y una versión segura con hash de su contraseña. También recopilamos automáticamente registros técnicos (como direcciones IP) necesarios para fines de seguridad y depuración.",

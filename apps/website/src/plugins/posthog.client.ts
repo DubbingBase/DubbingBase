@@ -1,37 +1,48 @@
-import type { PostHog } from "posthog-js";
-import { ANALYTICS_CONSENT_KEY } from "~/utils/analytics-consent";
+import type { PostHog, PostHogConfig } from "posthog-js";
+import { ANALYTICS_CONSENT_KEY, hasAnalyticsConsent } from "~/utils/analytics-consent";
 import {
   publicAnalyticsPath,
   replayRouteAllowed,
   safeAnalyticsUrl,
-  safeReferrer,
   setAnalyticsCapture,
 } from "~/utils/analytics";
+import { cleanAnalyticsProperties } from "~/utils/analytics-payload";
 
 // Injected at build time by nuxt.config.ts.
 declare const __VERSION__: string;
 
 type PendingEvent = {
   name: string;
-  properties: Record<string, string | number>;
+  properties: Record<string, string | number | boolean>;
   timestamp: Date;
+  accountId: string | null;
 };
 
 const MAX_PENDING_EVENTS = 50;
-const safeProperties = new Set([
-  "distinct_id", "$device_id", "$session_id", "$window_id", "$lib", "$lib_version",
-  "$browser", "$browser_version", "$os", "$os_version", "$device_type", "$user_agent",
-  "$screen_height", "$screen_width", "$viewport_height", "$viewport_width",
-  "$process_person_profile", "$is_identified", "$time", "$timezone", "$timezone_offset",
-  "$prev_pageview_duration", "$prev_pageview_max_scroll_percentage",
-  "$prev_pageview_last_scroll_percentage", "$prev_pageview_id", "$pageview_id",
-  "$geoip_disable", "application", "app_version", "filter", "result_count", "entity_type",
-]);
+const MAX_EXPIRY_CHECK_DELAY = 24 * 60 * 60 * 1000;
+
+const clickCapture: PostHogConfig["autocapture"] = {
+  dom_event_allowlist: ["click"],
+  element_allowlist: ["a", "button"],
+  capture_copied_text: false,
+  capture_value_css_selector_allowlist: [],
+  css_selector_ignorelist: [
+    ".ph-no-autocapture",
+    "[data-ph-no-autocapture]",
+    ".ph-no-capture",
+    "form",
+    "input",
+    "textarea",
+    "select",
+    "[contenteditable]",
+    "[data-ph-private]",
+  ],
+};
 
 export default defineNuxtPlugin({
   name: "posthog",
   setup(nuxtApp) {
-    const { consent, readConsent } = useAnalyticsConsent();
+    const { consent, readConsent, storageFailed } = useAnalyticsConsent();
     const router = useRouter();
     const user = useSupabaseUser();
     const error = useError();
@@ -40,21 +51,80 @@ export default defineNuxtPlugin({
     let loading = false;
     let mounted = false;
     let navigating = false;
+    let identityReady = false;
+    let reloading = false;
+    let replayRequested = false;
+    let interactionsEnabled = false;
+    let expiryTimer: number | undefined;
     let lastPath: string | null = null;
     const pending: PendingEvent[] = [];
 
+    function allowed(): boolean {
+      return enabled && !reloading && hasAnalyticsConsent(consent.value);
+    }
+
+    function accountId(): string | null {
+      const id = user.value?.id;
+      return id ? "account:" + id : null;
+    }
+
+    function safeCall(action: () => void): void {
+      try {
+        action();
+      } catch {
+        // Analytics and SDK errors must never affect product interactions.
+      }
+    }
+
+    function stopReplay(): void {
+      if (!posthog || !replayRequested) return;
+      replayRequested = false;
+      safeCall(() => posthog?.stopSessionRecording());
+    }
+
+    function syncIdentity(): void {
+      if (!posthog || !allowed()) return;
+      const sdk = posthog;
+      identityReady = false;
+      const target = accountId();
+      const current = sdk.get_distinct_id();
+
+      // Never merge anonymous replay history or another account into a login.
+      // Reset to a fresh anonymous identity before identifying the account.
+      if ((target && current !== target) || (!target && current.startsWith("account:"))) {
+        stopReplay();
+        sdk.reset(true);
+      }
+      sdk.register({ application: "website", app_version: __VERSION__ });
+      identityReady = true;
+      if (target && sdk.get_distinct_id() !== target) sdk.identify(target);
+    }
+
     function capture(event: PendingEvent): void {
-      if (!enabled || !consent.value?.analytics) return;
+      if (!allowed()) return;
       if (!posthog) {
         if (pending.length === MAX_PENDING_EVENTS) pending.shift();
         pending.push(event);
         return;
       }
-      try {
-        posthog.capture(event.name, event.properties, { timestamp: event.timestamp });
-      } catch {
-        // Telemetry must not interrupt product interactions.
-      }
+      // A lazy import may finish after a login/logout. Never reattribute an
+      // earlier event to a different authenticated account.
+      if (!identityReady || event.accountId !== accountId()) return;
+      safeCall(() =>
+        posthog?.capture(event.name, event.properties, { timestamp: event.timestamp }),
+      );
+    }
+
+    function track(name: string, properties: PendingEvent["properties"] = {}): void {
+      capture({
+        name,
+        properties: {
+          $current_url: safeAnalyticsUrl(window.location.href, window.location.origin) ?? "",
+          ...properties,
+        },
+        timestamp: new Date(),
+        accountId: accountId(),
+      });
     }
 
     function recordPage(): void {
@@ -63,108 +133,123 @@ export default defineNuxtPlugin({
         lastPath = null;
         return;
       }
-      if (!consent.value?.analytics || path === lastPath) return;
+      if (!allowed() || path === lastPath) return;
       lastPath = path;
-      capture({
-        name: "$pageview",
-        properties: { $current_url: window.location.origin + path },
-        timestamp: new Date(),
-      });
+      track("$pageview", { $current_url: window.location.origin + path });
     }
 
-    function canRecordReplay(): boolean {
+    function interactionAllowed(): boolean {
       return Boolean(
-        mounted && !navigating && !error.value && !user.value &&
-        consent.value?.analytics && consent.value.replay &&
+        allowed() && mounted && !navigating && !error.value &&
         replayRouteAllowed(new URL(window.location.href)),
       );
     }
 
-    function syncReplay(): void {
-      if (!posthog) return;
+    function canRecordReplay(): boolean {
+      return Boolean(interactionAllowed() && !user.value && consent.value?.replay);
+    }
+
+    function syncFeatures(): void {
+      const sdk = posthog;
+      if (!sdk) return;
+      const next = interactionAllowed();
+      if (next !== interactionsEnabled) {
+        interactionsEnabled = next;
+        safeCall(() => sdk.set_config({
+          autocapture: next ? clickCapture : false,
+          capture_heatmaps: next,
+        }));
+      }
       if (canRecordReplay()) {
-        posthog.startSessionRecording();
+        if (!replayRequested) {
+          replayRequested = true;
+          // Default start respects the project's 10% sample; do not override it.
+          safeCall(() => sdk.startSessionRecording());
+        }
       } else {
-        posthog.stopSessionRecording();
+        stopReplay();
       }
     }
 
     async function initialize(): Promise<void> {
-      if (!enabled || !consent.value?.analytics || posthog || loading) return;
+      if (!allowed() || posthog || loading) return;
       loading = true;
       try {
         const { default: sdk } = await import("posthog-js");
-        // Consent can be withdrawn while the lazy chunk is loading.
-        if (!consent.value?.analytics) return;
+        // Consent can be withdrawn or expire while the lazy chunk loads.
+        if (!allowed()) return;
         sdk.init("phc_me2esmRfMkokDSbTzKQfNHaUZgpBOAqgi2921wCYOtP", {
           api_host: "https://n.dubbingbase.com",
           defaults: "2026-05-30",
-          person_profiles: "never",
+          person_profiles: "identified_only",
           persistence: "localStorage",
           opt_out_capturing_persistence_type: "localStorage",
           opt_out_persistence_by_default: true,
           capture_pageview: false,
           capture_pageleave: true,
+          // Enable click capture and heatmaps only on eligible public routes.
           autocapture: false,
-          capture_exceptions: false,
-          capture_dead_clicks: false,
           capture_heatmaps: false,
+          capture_exceptions: {
+            capture_unhandled_errors: true,
+            capture_unhandled_rejections: true,
+            capture_console_errors: false,
+          },
+          capture_dead_clicks: false,
           disable_surveys: true,
           advanced_disable_flags: true,
           disable_session_recording: true,
-          capture_performance: false,
+          disable_capture_url_hashes: true,
+          capture_performance: {
+            web_vitals: true,
+            network_timing: false,
+            web_vitals_attribution: false,
+          },
           enable_recording_console_log: false,
           mask_all_text: true,
           mask_all_element_attributes: true,
           session_recording: {
+            sampleRate: 0.1,
             maskAllInputs: true,
+            maskAllElementAttributes: true,
             maskTextSelector: "*",
-            blockSelector: "header, footer, form, input, textarea, select, [contenteditable], [data-ph-private], img, video, canvas, iframe",
+            blockSelector: "header, footer, form, input, textarea, select, [contenteditable], [data-ph-private], .ph-no-capture, img, video, canvas, iframe",
             recordHeaders: false,
             recordBody: false,
             maskCapturedNetworkRequestFn: () => null,
           },
           before_send(event) {
-            if (!event || !consent.value?.analytics) return null;
+            if (!event || !allowed() || !identityReady) return null;
             if (event.event === "$snapshot") return canRecordReplay() ? event : null;
+
             const source: Record<string, unknown> = event.properties ?? {};
-            const properties: Record<string, unknown> = {};
-            for (const [key, value] of Object.entries(source)) {
-              if (safeProperties.has(key) &&
-                (typeof value === "string" || typeof value === "number" || typeof value === "boolean")) {
-                properties[key] = value;
-              }
+            const distinctId = source.distinct_id;
+            const target = accountId();
+            if (typeof distinctId === "string" &&
+              (target ? distinctId !== target : distinctId.startsWith("account:"))) {
+              return null;
             }
-            const origin = window.location.origin;
-            const url = safeAnalyticsUrl(source.$current_url, origin);
-            if (url) {
-              properties.$current_url = url;
-              properties.$pathname = new URL(url).pathname;
-              properties.$host = window.location.host;
-            }
-            const referrer = safeReferrer(source.$referrer, origin);
-            if (referrer) {
-              properties.$referrer = referrer;
-              properties.$referring_domain = new URL(referrer).hostname;
-            }
-            const initialReferrer = safeReferrer(source.$initial_referrer, origin);
-            if (initialReferrer) {
-              properties.$initial_referrer = initialReferrer;
-              properties.$initial_referring_domain = new URL(initialReferrer).hostname;
-            }
-            if ((event.event === "$pageview" || event.event === "$pageleave") && !url) return null;
+            const properties = cleanAnalyticsProperties(
+              event.event,
+              source,
+              window.location.origin,
+              interactionAllowed(),
+            );
+            if (!properties) return null;
             properties.application = "website";
             properties.app_version = __VERSION__;
             event.properties = properties;
             return event;
           },
         });
+
         sdk.opt_in_capturing({ captureEventName: false });
-        sdk.register({ application: "website", app_version: __VERSION__ });
         posthog = sdk;
+        syncIdentity();
         for (const event of pending.splice(0)) capture(event);
-        syncReplay();
+        syncFeatures();
       } catch {
+        identityReady = false;
         pending.length = 0;
       } finally {
         loading = false;
@@ -172,70 +257,113 @@ export default defineNuxtPlugin({
     }
 
     function activate(): void {
-      if (!mounted || !enabled || !consent.value?.analytics) return;
+      if (!mounted || !allowed()) return;
       recordPage();
       window.setTimeout(() => void initialize(), 0);
     }
 
-    function refreshConsent(): void {
-      // Preserve the choice for this document when storage is unavailable.
-      try {
-        window.localStorage.getItem(ANALYTICS_CONSENT_KEY);
-      } catch {
+    function scheduleExpiry(): void {
+      if (expiryTimer !== undefined) window.clearTimeout(expiryTimer);
+      const choice = consent.value;
+      if (!choice) return;
+      const remaining = choice.expiresAt - Date.now();
+      if (remaining <= 0) {
+        consent.value = null;
         return;
       }
+      expiryTimer = window.setTimeout(scheduleExpiry, Math.min(remaining, MAX_EXPIRY_CHECK_DELAY));
+    }
+
+    function refreshConsent(): void {
       readConsent();
+      scheduleExpiry();
+    }
+
+    function withdraw(): void {
+      pending.length = 0;
+      lastPath = null;
+      identityReady = false;
+      stopReplay();
+      const sdk = posthog;
+      if (!sdk) return;
+      safeCall(() => sdk.opt_out_capturing());
+      safeCall(() => sdk.set_config({
+        disable_persistence: true,
+        disable_external_dependency_loading: true,
+        capture_heatmaps: false,
+        autocapture: false,
+        capture_exceptions: false,
+        capture_performance: false,
+        capture_pageleave: false,
+        disable_session_recording: true,
+      }));
+      interactionsEnabled = false;
+
+      // Dispose SDK listeners/timers after withdrawal. Do not reload if
+      // storage failed: that could restore a stale persisted acceptance.
+      if (!storageFailed.value) {
+        reloading = true;
+        window.location.reload();
+      }
     }
 
     readConsent();
     setAnalyticsCapture((event) => {
-      capture({
-        name: event.name,
-        properties: "properties" in event ? event.properties : {},
-        timestamp: new Date(),
-      });
+      track(event.name, "properties" in event ? event.properties : {});
     });
 
     watch(consent, (next, previous) => {
-      if (!next?.analytics) {
-        pending.length = 0;
-        lastPath = null;
-        if (posthog) {
-          posthog.stopSessionRecording();
-          posthog.opt_out_capturing();
-          // Dispose remote SDK timers and listeners on withdrawal.
+      scheduleExpiry();
+      if (!hasAnalyticsConsent(next)) {
+        if (previous?.analytics || posthog) withdraw();
+        return;
+      }
+      if (posthog && !identityReady) {
+        // A withdrawal with unavailable storage leaves the SDK opted out in
+        // this document. Resume only on a fresh document with a saved choice.
+        if (!storageFailed.value) {
+          reloading = true;
           window.location.reload();
         }
-      } else if (previous?.replay && !next.replay && posthog) {
-        posthog.stopSessionRecording();
-        window.location.reload();
-      } else {
-        activate();
-        syncReplay();
+        return;
       }
+      if (next && next.decidedAt !== previous?.decidedAt) {
+        track("analytics_consent_granted", {
+          consent_version: next.version,
+          consent_decided_at: next.decidedAt,
+          replay_consent: next.replay,
+        });
+      }
+      activate();
+      syncFeatures();
     }, { flush: "sync" });
 
     router.beforeEach(() => {
       navigating = true;
-      posthog?.stopSessionRecording();
+      syncFeatures();
     });
     router.afterEach((_to, _from, failure) => {
       if (failure) {
         navigating = false;
-        syncReplay();
+        syncFeatures();
       }
     });
     nuxtApp.hook("page:finish", () => {
       navigating = false;
       if (mounted) recordPage();
-      syncReplay();
+      syncFeatures();
     });
-    watch(user, syncReplay, { flush: "sync" });
-    watch(error, syncReplay, { flush: "sync" });
+    watch(() => user.value?.id, () => {
+      if (!allowed()) return;
+      safeCall(syncIdentity);
+      syncFeatures();
+    }, { flush: "sync" });
+    watch(error, syncFeatures, { flush: "sync" });
 
     nuxtApp.hook("app:mounted", () => {
       mounted = true;
       navigating = false;
+      scheduleExpiry();
       activate();
       window.addEventListener("storage", (event) => {
         if (event.key === ANALYTICS_CONSENT_KEY || event.key === null) refreshConsent();

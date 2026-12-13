@@ -1,11 +1,12 @@
 export const ANALYTICS_CONSENT_KEY = "dubbingbase-analytics-consent";
-export const CONSENT_VERSION = 1;
+export const CONSENT_VERSION = 2;
 export const CONSENT_DURATION = 180 * 24 * 60 * 60 * 1000;
 
 export interface AnalyticsConsent {
   version: number;
   analytics: boolean;
   replay: boolean;
+  decidedAt: number;
   expiresAt: number;
 }
 
@@ -18,6 +19,7 @@ export function createAnalyticsConsent(
     version: CONSENT_VERSION,
     analytics,
     replay: analytics && replay,
+    decidedAt: now,
     expiresAt: now + CONSENT_DURATION,
   };
 }
@@ -38,11 +40,15 @@ export function parseAnalyticsConsent(
       typeof value.analytics !== "boolean" ||
       !("replay" in value) ||
       typeof value.replay !== "boolean" ||
+      !("decidedAt" in value) ||
+      typeof value.decidedAt !== "number" ||
+      !Number.isFinite(value.decidedAt) ||
+      value.decidedAt > now ||
       !("expiresAt" in value) ||
       typeof value.expiresAt !== "number" ||
       !Number.isFinite(value.expiresAt) ||
       value.expiresAt <= now ||
-      value.expiresAt > now + CONSENT_DURATION ||
+      value.expiresAt !== value.decidedAt + CONSENT_DURATION ||
       (value.replay && !value.analytics)
     ) {
       return null;
@@ -51,9 +57,17 @@ export function parseAnalyticsConsent(
       version: value.version,
       analytics: value.analytics,
       replay: value.replay,
+      decidedAt: value.decidedAt,
       expiresAt: value.expiresAt,
     };
   } catch {
     return null;
   }
+}
+
+export function hasAnalyticsConsent(
+  consent: AnalyticsConsent | null,
+  now = Date.now(),
+): boolean {
+  return Boolean(consent?.analytics && consent.expiresAt > now);
 }

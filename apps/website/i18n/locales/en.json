@@ -1,16 +1,16 @@
 {
   "analyticsConsent": {
     "title": "Your privacy choices",
-    "description": "We use optional analytics to understand how DubbingBase is used. Session replay is a separate option for understanding usability. You can refuse both and change your choice at any time.",
+    "description": "With your permission, we use PostHog to measure visits, clicks, errors and performance. If you sign in, analytics are linked to your account ID. Masked session replay is a separate choice. You can refuse both and change your choice at any time.",
     "accept": "Accept all",
     "reject": "Reject all",
     "settings": "Cookie settings",
     "save": "Save choices",
     "cancel": "Cancel",
     "analytics": "Audience and product analytics",
-    "analyticsBody": "Measures visits and interactions using a pseudonymous browser identifier.",
+    "analyticsBody": "Measures usage, clicks, heatmaps, errors and performance with a persistent browser ID and, when signed in, your internal account ID. We do not send your email or form contents.",
     "replay": "Session replay",
-    "replayBody": "Records masked interactions on selected public pages to help improve usability."
+    "replayBody": "Records a sample of masked sessions on selected public pages while signed out (approximately 10% of eligible sessions)."
   },
   "app": {
     "title": "DubbingBase",
@@ -1216,7 +1216,7 @@
       "yourRights": "4. Your Rights",
       "cookies": "5. Cookies and Analytics",
       "hostedWithin": " All our Supabase databases and authentication servers are hosted within the ",
-      "anonymizedData": "Optional analytics:",
+      "anonymizedData": "Data collected:",
       "supabaseBackend": " as our backend provider for database and authentication services.",
       "intro": "At DubbingBase, we are committed to protecting your privacy and ensuring the security of your personal data. This Privacy Policy explains how we collect, use, and store your data in compliance with the General Data Protection Regulation (GDPR).",
       "backups": "Backups:",
@@ -1245,10 +1245,12 @@
       "essentialCookiesBody": " Essential storage supports login, theme and consent preferences. Optional analytics storage is used only with your permission.",
       "legitimateInterestBody": " The public display of professional, factual data related to public works is processed under the legal basis of legitimate interest and public right to information.",
       "exerciseRights": "To exercise any of these rights, please send an email to ",
-      "posthogPurpose": " to measure visits and interactions and, if separately authorized, replay masked sessions.",
+      "posthogPurpose": " in its European region to measure visits, clicks, heatmaps, performance and errors and, with separate permission, record masked sessions.",
       "rightsIntro": "Under the GDPR, you have the following rights regarding your personal data:",
       "inactiveAccountsBody": " User accounts inactive for more than 3 years will be deleted.",
-      "anonymizedDataBody": " PostHog uses a pseudonymous browser identifier and browser/device information. We do not intentionally associate analytics with your account or email.",
+      "anonymizedDataBody": " PostHog uses a pseudonymous browser identifier, browser/device information, interactions and diagnostic metrics. If you sign in after granting analytics permission, we use your internal account ID to link analytics to your account, without sending your email or name. IP addresses are discarded at event ingestion. Session replay is restricted to eligible public pages while signed out.",
+      "analyticsRetention": "Analytics retention:",
+      "analyticsRetentionBody": " Events are subject to a 12-month retention policy. Heatmaps are retained for 90 days. The current processor configuration retains new session recordings for 30 days. Identified person profiles are stored separately until deleted; you can request deletion using the contact above.",
       "weUse": "We use ",
       "claimedProfilesIntro": " When a voice actor \"claims\" their page to add a personal biography or contact information, this data is processed based on their ",
       "dataCollectedBody": " When you register, we collect your email address and a securely hashed version of your password. We also automatically collect technical logs (like IP addresses) necessary for security and debugging purposes.",
