@@ -161,6 +161,7 @@
 import { ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { readErrorMessage } from "~/utils/error-message";
+import { trackAnalytics } from "~/utils/analytics";
 
 // SEO configuration
 useSeoMeta({
@@ -221,6 +222,8 @@ const handleRegister = async () => {
       authMessage.value = error.message;
       return;
     }
+
+    if (data.user) trackAnalytics({ name: "signup_submitted" });
 
     if (data.user && data.session === null) {
       // Typically implies email confirmation is required

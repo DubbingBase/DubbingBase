@@ -749,6 +749,7 @@ import {
   wikidataUrl,
 } from "../../utils/structured-data";
 import type { ProfilePage, WithContext } from "schema-dts";
+import { trackAnalytics } from "~/utils/analytics";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -829,6 +830,11 @@ const voiceActorData = useVoiceActorData(data);
 const claimed = computed(() => data.value?.claimed === true);
 const { voiceActor, profilePicture, backdropPath, loading, searchQuery, filteredEnhancedWork } =
   voiceActorData;
+onMounted(() => {
+  if (data.value?.voiceActor && !error.value && !mergedIntoId) {
+    trackAnalytics({ name: "voice_actor_viewed" });
+  }
+});
 
 // The credit shown under the hero; only a complete credit (author and a known licence) is shown.
 const pictureCredit = computed(() => {

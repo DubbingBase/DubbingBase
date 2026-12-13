@@ -1,5 +1,6 @@
 import { ref } from "vue";
 import { readErrorMessage } from "~/utils/error-message";
+import { trackAnalytics } from "~/utils/analytics";
 
 export const useReports = () => {
   const supabase = useSupabaseClient();
@@ -21,6 +22,7 @@ export const useReports = () => {
         body: { target_url: targetUrl, reason, details },
       });
 
+      trackAnalytics({ name: "content_report_submitted" });
       return true;
     } catch (err: unknown) {
       error.value = readErrorMessage(err) || "An error occurred while submitting the report.";

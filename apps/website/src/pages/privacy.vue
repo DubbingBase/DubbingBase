@@ -5,7 +5,7 @@
     </h1>
     <p class="text-sm theme-text-muted mb-8">
       <strong>{{ $t("legal.lastUpdated") }}</strong>
-      {{ formatLegalDate() }}
+      {{ formatLegalDate(new Date("2026-12-13T00:00:00Z")) }}
     </p>
 
     <p class="mb-6">{{ $t("legal.privacy.intro") }}</p>
@@ -107,23 +107,33 @@
       {{ $t("legal.privacy.cookies") }}
     </h2>
     <p class="mb-4">
-      {{ $t("legal.privacy.weUse") }}<strong>{{ $t("legal.privacy.posthogName") }}</strong
-      >{{ $t("legal.privacy.posthogPurpose") }}
+      {{ $t("legal.privacy.analyticsPurpose") }}
     </p>
     <ul class="list-disc pl-6 mb-12 space-y-2">
       <li>
-        <strong>{{ $t("legal.privacy.anonymizedData") }}</strong
-        >{{ $t("legal.privacy.anonymizedDataBody") }}
+        <strong>{{ $t("legal.privacy.analyticsData") }}</strong
+        >{{ $t("legal.privacy.analyticsDataBody") }}
       </li>
       <li>
         <strong>{{ $t("legal.privacy.cnilExemption") }}</strong
         >{{ $t("legal.privacy.cnilExemptionBody") }}
       </li>
       <li>
+        <strong>{{ $t("legal.privacy.analyticsRetention") }}</strong>
+        >{{ $t("legal.privacy.analyticsRetentionBody") }}
+      </li>
+      <li>
         <strong>{{ $t("legal.privacy.essentialCookies") }}</strong
         >{{ $t("legal.privacy.essentialCookiesBody") }}
       </li>
     </ul>
+    <button
+      type="button"
+      class="rounded-xl border theme-border theme-focus px-4 py-2 text-sm font-semibold"
+      @click="settingsOpen = true"
+    >
+      {{ $t("analyticsConsent.settings") }}
+    </button>
   </div>
 </template>
 
@@ -131,6 +141,7 @@
 import { formatLegalDate } from "~/utils/legal-date";
 
 const { t } = useI18n();
+const { settingsOpen } = useAnalyticsConsent();
 
 useHead({
   title: computed(() => t("seo.privacyPageTitle")),
