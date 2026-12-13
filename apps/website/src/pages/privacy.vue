@@ -107,13 +107,12 @@
       {{ $t("legal.privacy.cookies") }}
     </h2>
     <p class="mb-4">
-      {{ $t("legal.privacy.weUse") }}<strong>{{ $t("legal.privacy.posthogName") }}</strong
-      >{{ $t("legal.privacy.posthogPurpose") }}
+      {{ $t("legal.privacy.analyticsPurpose") }}
     </p>
     <ul class="list-disc pl-6 mb-12 space-y-2">
       <li>
-        <strong>{{ $t("legal.privacy.anonymizedData") }}</strong
-        >{{ $t("legal.privacy.anonymizedDataBody") }}
+        <strong>{{ $t("legal.privacy.analyticsData") }}</strong
+        >{{ $t("legal.privacy.analyticsDataBody") }}
       </li>
       <li>
         <strong>{{ $t("legal.privacy.cnilExemption") }}</strong
