@@ -15,16 +15,39 @@ const MAX_BLOB_ROWS = 2000;
 const MAX_SEARCH_ROWS = 2000;
 const MAX_SEARCH_BYTES = 128 * 1024;
 const SEARCH_TTL_MS = 24 * 60 * 60 * 1000;
-const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
+const SWEEP_INTERVAL_MS = 10 * 60 * 1000;
+/** Delay before the first sweep, so a backlog left by an older version drains soon after start. */
+const FIRST_SWEEP_DELAY_MS = 30 * 1000;
+/** Rows deleted per statement while trimming, so the synchronous driver never blocks for long. */
+const TRIM_BATCH_ROWS = 200;
+
+/** Newest-row caps for the two tables whose rows have no cheap expiry index. */
+export interface SqliteCacheLimits {
+  maxHttpRows: number;
+  maxKvRows: number;
+}
+
+/**
+ * About 6 KB per provider response, so the HTTP cache stays near 1.5 GB and fits the page cache of
+ * the VPS. Without a cap it grew to 16 GB, far past the RAM, and every read went to the disk.
+ */
+const DEFAULT_LIMITS: SqliteCacheLimits = { maxHttpRows: 250_000, maxKvRows: 500_000 };
 
 /**
  * Persistent cache of the production Node server (the VPS). One SQLite file holds the KV-style
  * provider cache and the HTTP-style cache that backs the provider GET cache, the IGDB POST cache
- * and the stale-while-error fallback. Expired rows are ignored on read and deleted by an hourly
- * sweep.
+ * and the stale-while-error fallback. Expired rows are ignored on read. `blob_cache` and
+ * `search_cache` also drop them in the sweep (small, or indexed on expiry); `kv_cache` and
+ * `http_cache` instead keep only their newest rows, oldest written first out: `expires_at` is
+ * stored after the large value there, so an expiry scan would read every row's overflow pages.
  */
 export class SqliteCache {
-  constructor(private readonly db: DatabaseSync) {
+  private sweeping = false;
+
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly limits: SqliteCacheLimits = DEFAULT_LIMITS,
+  ) {
     db.exec(`
       PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS kv_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL);
@@ -130,12 +153,51 @@ export class SqliteCache {
     },
   };
 
-  sweep(): void {
-    const now = Date.now();
-    this.db.prepare("DELETE FROM kv_cache WHERE expires_at <= ?").run(now);
-    this.db.prepare("DELETE FROM http_cache WHERE expires_at <= ?").run(now);
-    this.db.prepare("DELETE FROM blob_cache WHERE expires_at <= ?").run(now);
-    this.db.prepare("DELETE FROM search_cache WHERE expires_at <= ?").run(now);
+  /**
+   * Drops expired binary and search rows, then trims the KV and HTTP tables to their newest rows.
+   * Trimming runs in small batches with a yield in between, since the driver is synchronous and a
+   * large backlog would otherwise freeze the server. Returns the number of rows trimmed.
+   */
+  async sweep(): Promise<number> {
+    if (this.sweeping) return 0;
+    this.sweeping = true;
+    try {
+      const now = Date.now();
+      this.db.prepare("DELETE FROM blob_cache WHERE expires_at <= ?").run(now);
+      this.db.prepare("DELETE FROM search_cache WHERE expires_at <= ?").run(now);
+      const trimmed =
+        (await this.trimToNewest("kv_cache", this.limits.maxKvRows)) +
+        (await this.trimToNewest("http_cache", this.limits.maxHttpRows));
+      // Give the write-ahead log back after a big trim instead of leaving it at its high-water mark.
+      if (trimmed > 0) this.db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+      return trimmed;
+    } finally {
+      this.sweeping = false;
+    }
+  }
+
+  /**
+   * Keeps rows whose rowid is within `maxRows` of the newest one. `INSERT OR REPLACE` gives a
+   * rewritten key a fresh rowid, so rowid order is write order and the window never holds more than
+   * `maxRows` rows. Finding the newest rowid and deleting a rowid range both avoid reading values.
+   */
+  private async trimToNewest(table: "kv_cache" | "http_cache", maxRows: number): Promise<number> {
+    const newest = readProperty(
+      this.db.prepare(`SELECT max(rowid) AS newest FROM ${table}`).get(),
+      "newest",
+    );
+    if (typeof newest !== "number") return 0;
+    const cutoff = newest - maxRows;
+    const remove = this.db.prepare(
+      `DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE rowid <= ? ORDER BY rowid LIMIT ?)`,
+    );
+    let trimmed = 0;
+    for (;;) {
+      const removed = Number(remove.run(cutoff, TRIM_BATCH_ROWS).changes);
+      trimmed += removed;
+      if (removed < TRIM_BATCH_ROWS) return trimmed;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
   }
 }
 
@@ -155,7 +217,11 @@ export function getSqliteCache(): SqliteCache | null {
     const sqlite = process.getBuiltinModule("node:sqlite");
     mkdirSync(dirname(path), { recursive: true });
     shared = new SqliteCache(new sqlite.DatabaseSync(path));
-    setInterval(() => shared?.sweep(), SWEEP_INTERVAL_MS).unref();
+    const sweep = (): void => {
+      shared?.sweep().catch((error: unknown) => console.error("[Cache] Sweep failed.", error));
+    };
+    setInterval(sweep, SWEEP_INTERVAL_MS).unref();
+    setTimeout(sweep, FIRST_SWEEP_DELAY_MS).unref();
     console.info(`[Cache] Using SQLite cache at ${path}`);
   } catch (error) {
     console.error(`[Cache] SQLite cache unavailable at ${path}; running without one.`, error);
