@@ -58,6 +58,12 @@ The Node build renders the share-preview cards itself (`GET /og/<type>/<id>.png`
   images), so they survive restarts and deploys: 6 hours for productions, 1 hour for people, 7 days
   for the home card, 60 seconds for a card built while an image failed to download. After a design change, bump
   `OG_TEMPLATE_VERSION` in `apps/website/shared/og-image.ts`.
+- The SQLite cache file is bounded: every 10 minutes the server keeps only the newest 250,000 provider
+  responses (`http_cache`) and 500,000 key-value rows (`kv_cache`), oldest written first out. The file
+  itself does not shrink after a trim (freed pages are reused); to give disk back, stop the service and
+  run `VACUUM` on `cache.sqlite`, or delete the file, since everything in it is rebuilt on demand. Check
+  the size with `ls -lh /var/lib/dubbingbase/cache.sqlite*`; it should stay near the RAM of the machine
+  or below, so reads are served from the page cache.
 - `NUXT_PUBLIC_OG_IMAGES_ENABLED=false` in `/etc/dubbingbase.env` switches the cards off and makes
   pages advertise their own poster again.
 - `Cache-Control` is `public, max-age=<at most 300>, s-maxage=<time left in our cache>`, so a

@@ -1,8 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SqliteCache } from "./sqlite-store";
+import { SqliteCache, type SqliteCacheLimits } from "./sqlite-store";
 
-function createCache(): SqliteCache {
-  return new SqliteCache(new (process.getBuiltinModule("node:sqlite").DatabaseSync)(":memory:"));
+function createCache(limits?: SqliteCacheLimits): SqliteCache {
+  return new SqliteCache(
+    new (process.getBuiltinModule("node:sqlite").DatabaseSync)(":memory:"),
+    limits,
+  );
+}
+
+function jsonResponse(body: string): Response {
+  return new Response(body, {
+    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
+  });
 }
 
 afterEach(() => vi.useRealTimers());
@@ -79,5 +88,62 @@ describe("SqliteCache", () => {
     }
     expect(cache.search.get("search-0")).toBeNull();
     expect(cache.search.get("search-2000")?.value).toBe("[]");
+  });
+
+  it("trims the HTTP and KV tables to their newest rows across several batches", async () => {
+    const cache = createCache({ maxHttpRows: 100, maxKvRows: 50 });
+    for (let i = 0; i < 1000; i++) {
+      await cache.http.put(
+        new Request(`https://edge-cache.invalid/${i}`),
+        jsonResponse(`{"i":${i}}`),
+      );
+      await cache.kv.put(`k${i}`, JSON.stringify(i), { expirationTtl: 3600 });
+    }
+
+    expect(await cache.sweep()).toBe(900 + 950);
+
+    expect(await cache.http.match(new Request("https://edge-cache.invalid/899"))).toBeUndefined();
+    expect(
+      await (await cache.http.match(new Request("https://edge-cache.invalid/900")))?.json(),
+    ).toEqual({
+      i: 900,
+    });
+    expect(await cache.http.match(new Request("https://edge-cache.invalid/999"))).toBeDefined();
+    expect(await cache.kv.get("k949", { type: "json" })).toBeNull();
+    expect(await cache.kv.get("k950", { type: "json" })).toBe(950);
+    expect(await cache.sweep()).toBe(0);
+  });
+
+  it("counts a rewritten key once and keeps it as the newest row", async () => {
+    const cache = createCache({ maxHttpRows: 3, maxKvRows: 3 });
+    for (const id of ["a", "b", "c", "d"]) {
+      await cache.http.put(
+        new Request(`https://edge-cache.invalid/${id}`),
+        jsonResponse(`"${id}"`),
+      );
+    }
+    // Rewriting "a" moves it to the newest end, so "b" becomes the oldest.
+    await cache.http.put(new Request("https://edge-cache.invalid/a"), jsonResponse('"a2"'));
+    await cache.sweep();
+
+    expect(await cache.http.match(new Request("https://edge-cache.invalid/b"))).toBeUndefined();
+    expect(
+      await (await cache.http.match(new Request("https://edge-cache.invalid/a")))?.json(),
+    ).toBe("a2");
+    expect(await cache.http.match(new Request("https://edge-cache.invalid/c"))).toBeDefined();
+    expect(await cache.http.match(new Request("https://edge-cache.invalid/d"))).toBeDefined();
+  });
+
+  it("still drops expired binary and search rows in the sweep", async () => {
+    vi.useFakeTimers();
+    const cache = createCache();
+    cache.blob.put("image", new Uint8Array([1]), 60);
+    cache.search.put("games", "[]");
+    vi.advanceTimersByTime(86_401_000);
+
+    // Nothing to trim, so the sweep never waits on a timer the fake clock would hold back.
+    await cache.sweep();
+    expect(cache.blob.get("image")).toBeNull();
+    expect(cache.search.get("games")).toBeNull();
   });
 });
