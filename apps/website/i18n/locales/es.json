@@ -1632,6 +1632,8 @@
     "nationalityQuebecois": "Quebequés",
     "resetImageSelection": "Restablecer selección de imagen",
     "saveProfile": "Guardar perfil",
+    "profileLoadFailed": "No se pudo cargar el perfil. Recarga la página antes de editarlo.",
+    "linkedWorksLoadFailed": "No se pudieron cargar los créditos vinculados.",
     "saveConflict": "Otra persona modificó este perfil. Tus cambios siguen en esta página; copia lo que quieras conservar antes de recargar.",
     "profileRefreshFailed": "La imagen se subió, pero no se pudo actualizar el perfil. Tus cambios siguen aquí; vuelve a intentar actualizar o guardar.",
     "retryProfileRefresh": "Reintentar actualización del perfil",

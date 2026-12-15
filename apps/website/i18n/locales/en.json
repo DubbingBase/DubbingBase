@@ -1632,6 +1632,8 @@
     "nationalityQuebecois": "Québécois",
     "resetImageSelection": "Reset image selection",
     "saveProfile": "Save profile",
+    "profileLoadFailed": "The profile could not be loaded. Reload the page before editing.",
+    "linkedWorksLoadFailed": "The linked credits could not be loaded.",
     "saveConflict": "This profile changed in another editor. Your edits remain on this page; copy anything you want to keep before reloading.",
     "profileRefreshFailed": "The picture uploaded, but the profile could not be refreshed. Your edits are still here; retry the refresh or save again.",
     "retryProfileRefresh": "Retry profile refresh",

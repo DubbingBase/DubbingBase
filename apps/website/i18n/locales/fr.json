@@ -1632,6 +1632,8 @@
     "nationalityQuebecois": "Québécois(e)",
     "resetImageSelection": "Réinitialiser la sélection d’image",
     "saveProfile": "Enregistrer le profil",
+    "profileLoadFailed": "Impossible de charger la fiche. Rechargez la page avant de la modifier.",
+    "linkedWorksLoadFailed": "Impossible de charger les crédits liés.",
     "saveConflict": "Ce profil a été modifié par une autre personne. Vos modifications restent sur cette page ; copiez ce que vous souhaitez garder avant de recharger.",
     "profileRefreshFailed": "La photo a été envoyée, mais le profil n’a pas pu être actualisé. Vos modifications sont conservées ; réessayez l’actualisation ou enregistrez à nouveau.",
     "retryProfileRefresh": "Réessayer l’actualisation du profil",

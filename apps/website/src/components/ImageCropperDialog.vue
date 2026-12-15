@@ -17,7 +17,7 @@
         }}</DialogDescription>
 
         <div
-          :ref="setContainer"
+          ref="container"
           class="image-cropper-stage h-[clamp(180px,45dvh,380px)] w-full overflow-hidden rounded-xl border theme-border theme-input"
         />
         <p v-if="errorMessage" role="alert" class="mt-2 text-sm theme-status-danger-text">
@@ -115,7 +115,7 @@ const CROPPER_TEMPLATE = `
 
 let cropper: Cropper | null = null;
 let objectUrl: string | null = null;
-let container: HTMLElement | null = null;
+const container = ref<HTMLElement | null>(null);
 const ready = ref(false);
 const applying = ref(false);
 const errorMessage = ref("");
@@ -148,39 +148,29 @@ async function setup() {
   if (!import.meta.client) return;
   disposeCropper();
   errorMessage.value = "";
-  if (!props.file || !container) return;
-  const target = container;
+  if (!props.file || !container.value) return;
+  const target = container.value;
   const url = URL.createObjectURL(props.file);
   objectUrl = url;
-  // cropperjs registers custom elements on import, so it must only load in the browser.
-  const { default: CropperClass } = await import("cropperjs");
-  if (objectUrl !== url) return; // superseded while loading
-  const image = new Image();
-  image.alt = "";
-  image.src = url;
-  cropper = new CropperClass(image, { container: target, template: CROPPER_TEMPLATE });
   try {
-    await cropper.getCropperImage()?.$ready();
-    if (objectUrl !== url) return;
-    ready.value = true;
+    // cropperjs registers custom elements on import, so it must only load in the browser.
+    const { default: CropperClass } = await import("cropperjs");
+    if (objectUrl !== url) return; // superseded while loading
+    const image = new Image();
+    image.alt = "";
+    image.src = url;
+    cropper = new CropperClass(image, { container: target, template: CROPPER_TEMPLATE });
+    const cropperImage = cropper.getCropperImage();
+    if (!cropperImage) throw new Error("Missing cropper image");
+    await cropperImage.$ready();
+    if (objectUrl === url) ready.value = true;
   } catch {
-    errorMessage.value = t("imageCropper.loadError");
+    if (objectUrl === url) errorMessage.value = t("imageCropper.loadError");
   }
 }
 
-// The dialog content is portalled and mounted lazily; initialise once its stage element exists.
-function setContainer(el: unknown) {
-  container = el instanceof HTMLElement ? el : null;
-  if (container) void setup();
-}
-
-watch(
-  () => props.file,
-  () => {
-    if (props.file && container) void setup();
-    if (!props.file) disposeCropper();
-  },
-);
+// A stable template ref does not reinitialise the cropper when readiness triggers a render.
+watch([() => props.file, container], setup, { flush: "post" });
 
 async function apply() {
   const file = props.file;

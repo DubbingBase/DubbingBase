@@ -21,8 +21,12 @@
       </NuxtLink>
     </div>
 
+    <p v-if="profileUnavailable" role="alert" class="theme-status-danger rounded-xl p-3 text-sm">
+      {{ $t("voiceActorEdit.profileLoadFailed") }}
+    </p>
+
     <!-- Main Workspace -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div v-else class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <!-- Profile Image Card (Left column) -->
       <div
         class="theme-surface-overlay border theme-border rounded-2xl p-6 flex flex-col items-center text-center space-y-5 h-fit shadow-xl"
@@ -367,7 +371,7 @@
         <div class="flex justify-end pt-4 border-t theme-border">
           <button
             type="submit"
-            :disabled="isSaving"
+            :disabled="isSaving || (isEditMode && !initialProfile)"
             class="py-3 px-8 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:from-[var(--app-color-surface-muted)] disabled:to-[var(--app-color-surface-muted)] disabled:text-[var(--app-color-text-muted)] text-white font-semibold rounded-xl text-sm shadow-lg transition-all duration-200 flex items-center justify-center"
           >
             <span
@@ -382,7 +386,7 @@
 
     <!-- Linked Works & Filmography (Bidirectional Linking) -->
     <div
-      v-if="isEditMode"
+      v-if="isEditMode && !profileUnavailable"
       class="theme-surface-overlay border theme-border rounded-2xl p-6 space-y-4 shadow-xl"
     >
       <div class="flex justify-between items-center border-b theme-border pb-3">
@@ -402,7 +406,10 @@
         </button>
       </div>
 
-      <div class="overflow-x-auto">
+      <p v-if="linkedWorksError" role="status" class="theme-status-danger rounded-xl p-3 text-sm">
+        {{ $t("voiceActorEdit.linkedWorksLoadFailed") }}
+      </p>
+      <div v-else class="overflow-x-auto">
         <table class="w-full text-left text-sm theme-text-secondary">
           <thead
             class="theme-input text-xs font-semibold uppercase theme-text-muted border-b theme-border"
@@ -600,6 +607,7 @@
               {{ $t("voiceActorEdit.noResults") }}
             </p>
             <button
+              v-if="canCreateInternalMedia"
               @click="showCreateMedia = true"
               class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl"
             >
@@ -638,7 +646,7 @@
             </button>
           </div>
 
-          <div class="pt-2 border-t theme-border">
+          <div v-if="canCreateInternalMedia" class="pt-2 border-t theme-border">
             <button
               @click="showCreateMedia = true"
               class="w-full py-2.5 border border-dashed theme-border theme-hover-border-strong theme-text-muted theme-hover-text text-xs font-semibold rounded-xl transition-all"
@@ -818,7 +826,7 @@
         </div>
 
         <div
-          v-if="showCreateMedia"
+          v-if="canCreateInternalMedia && showCreateMedia"
           class="mt-4 p-4 theme-input border theme-border rounded-xl space-y-3"
         >
           <p class="text-xs font-semibold theme-text-muted uppercase tracking-wider">
@@ -905,7 +913,8 @@
     <!-- Toast Notifications -->
     <div
       v-if="toast.show"
-      class="fixed bottom-6 right-6 z-50 p-4 rounded-xl border shadow-2xl text-sm max-w-sm flex items-center space-x-3"
+      :role="toast.type === 'error' ? 'alert' : 'status'"
+      class="fixed bottom-6 right-6 z-[60] p-4 rounded-xl border shadow-2xl text-sm max-w-sm flex items-center space-x-3"
       :class="
         toast.type === 'success'
           ? 'theme-status-success'
@@ -928,7 +937,7 @@ import {
 } from "~/composables/useMetadataCreation";
 import { useVoiceActorProfileRecord } from "~/composables/useVoiceActorProfileRecord";
 import { useVoiceActorPictureCredit } from "~/composables/useVoiceActorPictureCredit";
-import { ref, shallowRef, onMounted, computed, watch } from "vue";
+import { ref, shallowRef, computed, watch } from "vue";
 import { getMediaEditorRoute } from "~/lib/media-editor-routes";
 import { createStableRequestIdFactory } from "~/utils/dubbing-project-save";
 import {
@@ -1255,56 +1264,76 @@ function getMediaTypeLabel(contentType?: string | null) {
 }
 
 const numId = Number(id);
-const { data: initialData } = await useAsyncData(
-  `voice-actor-${id}`,
+const { data: initialProfile, status: profileStatus } = await useAsyncData(
+  `voice-actor-edit-profile-${id}`,
   async () => {
-    if (!isEditMode.value || isNaN(numId)) return null;
-    const { data: va, error: vaErr } = await supabase
-      .from("voice_actors")
-      .select("*")
-      .eq("id", numId)
-      .single();
-
-    if (vaErr) throw vaErr;
-
-    return {
-      voiceActor: va,
-      linkedWorks: await fetchLinkedWorks(numId),
-      isLinked: user.value ? await isLinkedTo(user.value.id, numId) : false,
-    };
+    if (!isEditMode.value || !Number.isSafeInteger(numId) || numId <= 0) return null;
+    return getProfile(numId);
   },
+  { getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp) },
+);
+const profileUnavailable = computed(
+  () => isEditMode.value && profileStatus.value !== "pending" && !initialProfile.value,
+);
+
+// A filmography or ownership lookup must not discard a profile we successfully loaded.
+const {
+  data: initialWorks,
+  error: linkedWorksError,
+  refresh: refreshLinkedWorks,
+} = await useAsyncData(
+  `voice-actor-edit-works-${id}`,
+  async () => (isEditMode.value && initialProfile.value ? fetchLinkedWorks(numId) : []),
   { getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp) },
 );
 
 watch(
-  initialData,
-  (data) => {
-    if (data) {
-      if (data.voiceActor) {
-        firstname.value = data.voiceActor.firstname;
-        lastname.value = data.voiceActor.lastname;
-        bio.value = data.voiceActor.bio || "";
-        nationality.value = data.voiceActor.nationality || "";
-        dateOfBirth.value = data.voiceActor.date_of_birth || "";
-        awards.value = data.voiceActor.awards || "";
-        yearsActive.value = data.voiceActor.years_active || "";
-
-        socialMedia.value = displayedSocialLinks(data.voiceActor.social_media_links);
-
-        tmdbId.value = data.voiceActor.tmdb_id ? String(data.voiceActor.tmdb_id) : "";
-        profilePicture.value = data.voiceActor.profile_picture || "";
-        wikidataId.value = data.voiceActor.wikidata_id || "";
-        profileRecord.value = data.voiceActor;
-        profileBaseline = voiceActorProfilePayload(data.voiceActor);
-      }
-      linkedWorks.value = data.linkedWorks;
-      isLinked.value = data.isLinked;
-    }
+  initialProfile,
+  (profile) => {
+    if (!profile) return;
+    firstname.value = profile.firstname;
+    lastname.value = profile.lastname;
+    bio.value = profile.bio || "";
+    nationality.value = profile.nationality || "";
+    dateOfBirth.value = profile.date_of_birth || "";
+    awards.value = profile.awards || "";
+    yearsActive.value = profile.years_active || "";
+    socialMedia.value = displayedSocialLinks(profile.social_media_links);
+    tmdbId.value = profile.tmdb_id ? String(profile.tmdb_id) : "";
+    profilePicture.value = profile.profile_picture || "";
+    wikidataId.value = profile.wikidata_id || "";
+    profileRecord.value = profile;
+    profileBaseline = voiceActorProfilePayload(profile);
   },
   { immediate: true },
 );
 
-const fetchVoiceActor = async () => {}; // Dummy
+watch(
+  initialWorks,
+  (works) => {
+    linkedWorks.value = works ?? [];
+  },
+  { immediate: true },
+);
+
+watch(
+  () => user.value?.sub,
+  async (userId, _, onCleanup) => {
+    let current = true;
+    onCleanup(() => {
+      current = false;
+    });
+    isLinked.value = false;
+    if (!userId || !isEditMode.value || !initialProfile.value) return;
+    try {
+      const linked = await isLinkedTo(userId, numId);
+      if (current) isLinked.value = linked;
+    } catch {
+      // Fail closed on picture replacement if ownership cannot be checked.
+    }
+  },
+  { immediate: true },
+);
 
 const retryPictureRefresh = async (): Promise<boolean> => {
   const pending = pendingPictureRefresh.value;
@@ -1341,7 +1370,7 @@ const retryPictureRefresh = async (): Promise<boolean> => {
 };
 
 const saveVoiceActor = async () => {
-  if (isSaving.value) return;
+  if (isSaving.value || (isEditMode.value && !initialProfile.value)) return;
   if (!firstname.value || !lastname.value) {
     showToast("First name and Last name are required.", "error");
     return;
@@ -1524,6 +1553,9 @@ const saveVoiceActor = async () => {
 const showLinkWorkModal = ref(false);
 const linkWorkStep = ref(1);
 const selectedMediaType = ref("movie");
+const canCreateInternalMedia = computed(
+  () => isAdmin.value && ["advertisement", "toy"].includes(selectedMediaType.value),
+);
 const mediaSearchQuery = ref("");
 const dubbingLanguage = ref("");
 const mediaSearchLoading = ref(false);
@@ -1709,7 +1741,7 @@ async function submitWorkLink(opts: {
     });
     voiceActorWorkRequestIds.clear();
     showToast(`Linked to "${selectedMedia.value.title || selectedMedia.value.name}"`, "success");
-    linkedWorks.value = await fetchLinkedWorks(numId);
+    await refreshLinkedWorks();
     closeLinkWorkModal();
   } catch (err: unknown) {
     showToast(getRequestErrorMessage(err, "Failed to link work"), "error");
@@ -1719,7 +1751,7 @@ async function submitWorkLink(opts: {
 }
 
 async function createAndLink() {
-  if (!createMediaName.value) return;
+  if (!canCreateInternalMedia.value || !createMediaName.value) return;
   creditsRequestId += 1;
   linkWorkCastLoading.value = false;
   isCreatingMedia.value = true;
