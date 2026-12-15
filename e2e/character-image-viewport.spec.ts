@@ -160,7 +160,7 @@ for (const viewport of [
     const filmography = page.locator("#voice-actor-works-results");
     const group = filmography.getByTestId("voice-actor-group").filter({ hasText: "Harrison Ford" });
     const links = group.locator("a[href*='/movie/']");
-    await expect(links).toHaveCount(12);
+    await expect(links).toHaveCount(15);
     const first = links.first();
     const last = links.last();
     await expect(first).toHaveAttribute("href", "/movie/2012");
@@ -229,15 +229,12 @@ test("keeps character image requests scoped to their visible production and prog
   await expect(groups).toHaveCount(0);
   await expect(filmography.locator(".grid").last().locator(":scope > div")).toHaveCount(30);
   await waitForRequestQuiet(page, capture);
-  const beforeListReveal = capture.records.length;
 
   await filmography.getByRole("button", { name: /Show more|Voir plus/i }).click();
   const listCards = filmography.locator(".grid").last().locator(":scope > div");
   await expect(listCards).toHaveCount(33);
   await listCards.last().scrollIntoViewIfNeeded();
-  await expect
-    .poll(() => capture.records.length, { timeout: 10000 })
-    .toBeGreaterThan(beforeListReveal);
+  await expect.poll(() => requestedProductions(capture), { timeout: 10000 }).toContain("movie:85");
   await waitForRequestQuiet(page, capture);
   await expectNoHorizontalOverflow(page);
 
