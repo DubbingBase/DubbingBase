@@ -44,21 +44,11 @@
           :entity-name="studio.name"
           @reverted="onHistoryReverted"
         />
-        <NuxtLink
+        <DetailsEditLink
           v-if="user"
           :to="localePath(`/studio/${studio.id}/edit`)"
-          class="text-sm theme-primary-text theme-hover-primary-text transition-colors flex items-center gap-1.5 font-medium"
-        >
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-            />
-          </svg>
-          <span class="hidden sm:inline">{{ $t("studioEdit.titleEdit") }}</span>
-        </NuxtLink>
+          :label="$t('studioEdit.titleEdit')"
+        />
         <DetailsShareButton :title="studio.name" />
       </template>
     </DetailsActionBar>
@@ -107,15 +97,13 @@
             />
           </div>
         </div>
-        <PaginatedResponsiveGrid
+        <ProgressiveResponsiveGrid
           :items="projectItems"
-          :pagination-label="$t('studio.dubbingProjectsCount', { count: projectTotal })"
           :total-items="projectTotal"
-          :page="projectsPage"
-          :page-size="12"
+          :batch-size="24"
           grid-class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6"
           :item-key="(project) => project.id"
-          @update:page="setProjectsPage"
+          @show-more="showMoreProjects"
         >
           <template #default="{ item: project }">
             <NuxtLink
@@ -184,7 +172,7 @@
               </div>
             </NuxtLink>
           </template>
-        </PaginatedResponsiveGrid>
+        </ProgressiveResponsiveGrid>
       </section>
 
       <!-- Voice Actors Roster -->
@@ -208,15 +196,13 @@
             </div>
           </div>
         </div>
-        <PaginatedResponsiveGrid
+        <ProgressiveResponsiveGrid
           :items="rosterItems"
-          :pagination-label="$t('search.voiceActor')"
           :total-items="rosterTotal"
-          :page="rosterPage"
-          :page-size="12"
+          :batch-size="24"
           grid-class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4"
           :item-key="(va) => va.id"
-          @update:page="setRosterPage"
+          @show-more="showMoreRoster"
         >
           <template #default="{ item: va }">
             <NuxtLink :key="va.id" :to="localePath(`/voice-actor/${va.id}`)" class="group">
@@ -249,7 +235,7 @@
               </div>
             </NuxtLink>
           </template>
-        </PaginatedResponsiveGrid>
+        </ProgressiveResponsiveGrid>
       </section>
     </div>
   </DetailsPage>
@@ -262,11 +248,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-  displayDubbingLanguage,
-  filterDetailCollectionItems,
-  paginateDetailCollection,
-} from "@app/shared-logic";
+import { displayDubbingLanguage, filterDetailCollectionItems } from "@app/shared-logic";
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useStudioData, fetchStudioDetails } from "@app/shared-logic";
@@ -275,6 +257,7 @@ import { refDebounced } from "@vueuse/core";
 import DetailsPage from "../../components/layout/details/DetailsPage.vue";
 import DetailsHero from "../../components/layout/details/DetailsHero.vue";
 import DetailsActionBar from "../../components/layout/details/DetailsActionBar.vue";
+import DetailsEditLink from "../../components/layout/details/DetailsEditLink.vue";
 import DetailsShareButton from "../../components/layout/details/DetailsShareButton.vue";
 import PersonSkeleton from "../../components/PersonSkeleton.vue";
 
@@ -345,25 +328,29 @@ async function onHistoryReverted(): Promise<void> {
 }
 
 const searchInput = ref("");
-const { page: projectsPage, setPage: setProjectsPage } = useUrlPagination("projectsPage");
-const { page: rosterPage, setPage: setRosterPage } = useUrlPagination("rosterPage");
+const visibleProjectsCount = ref(24);
+const visibleRosterCount = ref(24);
 const debouncedSearch = refDebounced(searchInput, 150);
 
 watch(debouncedSearch, () => {
-  void setProjectsPage(1);
+  visibleProjectsCount.value = 24;
 });
+
+function showMoreProjects() {
+  visibleProjectsCount.value += 24;
+}
+
+function showMoreRoster() {
+  visibleRosterCount.value += 24;
+}
 
 const filteredProjects = computed(() =>
   filterDetailCollectionItems(dubbedProjects.value, debouncedSearch.value),
 );
 const projectTotal = computed(() => filteredProjects.value.length);
-const projectItems = computed(() =>
-  paginateDetailCollection(filteredProjects.value, projectsPage.value, 12),
-);
+const projectItems = computed(() => filteredProjects.value.slice(0, visibleProjectsCount.value));
 const rosterTotal = computed(() => voiceActorsRoster.value.length);
-const rosterItems = computed(() =>
-  paginateDetailCollection(voiceActorsRoster.value, rosterPage.value, 12),
-);
+const rosterItems = computed(() => voiceActorsRoster.value.slice(0, visibleRosterCount.value));
 
 const getProfileUrl = (path: string) =>
   mediaImage(path, { storageBucket: "voice_actor_profile_pictures" });

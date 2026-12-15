@@ -3,6 +3,7 @@ import {
   groupVoiceActorWorks,
   paginateVoiceActorWorks,
   paginateVoiceActorWorkItems,
+  sliceVoiceActorWorkGroups,
   type VoiceActorWorkLike,
 } from "@app/shared-logic";
 
@@ -89,10 +90,12 @@ describe("groupVoiceActorWorks", () => {
     expect(groups[0]?.works).toEqual(unresolvedWorks);
   });
 
-  it("sorts groups by full counts, then actor name, with unknown last on a tie", () => {
+  it("sorts identified actors by full counts then name, placing unknown last regardless of count", () => {
     const works = [
       work("zulu-one", 20, "Zulu", 20),
-      work("unknown", null),
+      work("unknown-1", null),
+      work("unknown-2", null),
+      work("unknown-3", null),
       work("beta-one", 30, "Beta", 30),
       work("zulu-two", 20, "Zulu", 20),
       work("alpha-one", 10, "Alpha", 10),
@@ -107,7 +110,7 @@ describe("groupVoiceActorWorks", () => {
       "actor:10",
       "actor:unknown",
     ]);
-    expect(groups.map((group) => group.worksCount)).toEqual([2, 2, 1, 1]);
+    expect(groups.map((group) => group.worksCount)).toEqual([2, 2, 1, 3]);
   });
 
   it("sorts equal-count accented names with a fixed locale", () => {
@@ -217,5 +220,50 @@ describe("prepared voice actor collections", () => {
       expect(result.pagination).toEqual({ page: 3, pageSize: 12, totalItems: 30, totalPages: 3 });
       expect(result.data).toEqual(items.slice(24));
     }
+  });
+});
+
+describe("sliceVoiceActorWorkGroups", () => {
+  it("loads whole ordered actor groups without ever splitting a group across batches", () => {
+    const works = [
+      ...Array.from({ length: 15 }, (_, index) => work(`harrison-${index}`, 3, "Harrison Ford", 3)),
+      ...Array.from({ length: 10 }, (_, index) => work(`bill-${index}`, 4, "Bill Murray", 4)),
+      ...Array.from({ length: 8 }, (_, index) => work(`bruce-${index}`, 5, "Bruce Willis", 5)),
+    ];
+    const groups = groupVoiceActorWorks(works);
+
+    const firstBatch = sliceVoiceActorWorkGroups(groups, 20);
+    expect(
+      firstBatch.map((group) => [group.actor.name, group.works.length, group.worksCount]),
+    ).toEqual([
+      ["Harrison Ford", 15, 15],
+      ["Bill Murray", 10, 10],
+    ]);
+
+    const secondBatch = sliceVoiceActorWorkGroups(groups, 25 + 20);
+    expect(
+      secondBatch.map((group) => [group.actor.name, group.works.length, group.worksCount]),
+    ).toEqual([
+      ["Harrison Ford", 15, 15],
+      ["Bill Murray", 10, 10],
+      ["Bruce Willis", 8, 8],
+    ]);
+  });
+
+  it("loads an oversized group in full and reveals subsequent groups on the next batch", () => {
+    const works = [
+      ...Array.from({ length: 80 }, (_, index) => work(`harrison-${index}`, 3, "Harrison Ford", 3)),
+      ...Array.from({ length: 5 }, (_, index) => work(`bill-${index}`, 4, "Bill Murray", 4)),
+    ];
+    const groups = groupVoiceActorWorks(works);
+    const firstBatch = sliceVoiceActorWorkGroups(groups, 30);
+
+    expect(firstBatch).toHaveLength(1);
+    expect(firstBatch[0]?.works).toHaveLength(80);
+    expect(firstBatch[0]?.worksCount).toBe(80);
+
+    const secondBatch = sliceVoiceActorWorkGroups(groups, 80 + 30);
+    expect(secondBatch).toHaveLength(2);
+    expect(secondBatch[1]?.works).toHaveLength(5);
   });
 });

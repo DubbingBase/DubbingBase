@@ -1,9 +1,9 @@
 <template>
-  <!-- A project can credit hundreds of people: render one bounded page of cards at a time. -->
-  <PaginatedResponsiveGrid
+  <!-- A project can credit hundreds of people: render bounded batches of cards progressively. -->
+  <ProgressiveResponsiveGrid
     :items="members"
     :item-key="(member) => member.key"
-    :page-size="MEDIA_CAST_PAGE_SIZE"
+    :batch-size="MEDIA_CAST_PAGE_SIZE"
     grid-class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
   >
     <template #default="{ item: member }">
@@ -44,7 +44,7 @@
         </div>
       </div>
     </template>
-  </PaginatedResponsiveGrid>
+  </ProgressiveResponsiveGrid>
 </template>
 
 <script setup lang="ts">

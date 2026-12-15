@@ -150,6 +150,7 @@ interface VoiceActorPageMedia {
   release_date?: string | null;
   first_air_date?: string | null;
   popularity?: number;
+  vote_count?: number;
   credits: { cast: TmdbCastMember[] };
 }
 
@@ -224,6 +225,7 @@ function projectVoiceActorPageMedia(
         ? { first_air_date: value.first_air_date }
         : {}),
       ...(typeof value.popularity === "number" ? { popularity: value.popularity } : {}),
+      ...(typeof value.vote_count === "number" ? { vote_count: value.vote_count } : {}),
       credits: { cast },
     },
   };
@@ -414,40 +416,39 @@ export class MediaService {
 
     // Independent tail work (backdrop person credits, Wikipedia fallback)
     // starts now so it overlaps the media fan-out instead of running after it.
-    const tmdbPersonPromise = tmdbPersonId
-      ? (async () => {
-          const cache = useCache();
-          const cacheKey = buildCacheKey({
-            provider: "tmdb",
-            resource: "voice-actor-page-backdrop",
-            id: tmdbPersonId,
-            language: tmdbLanguage,
-          });
-          let fetchedFromTmdb = false;
+    const fetchPersonBackdrop = async () => {
+      if (!tmdbPersonId) return null;
+      const cache = useCache();
+      const cacheKey = buildCacheKey({
+        provider: "tmdb",
+        resource: "voice-actor-page-backdrop",
+        id: tmdbPersonId,
+        language: tmdbLanguage,
+      });
+      let fetchedFromTmdb = false;
 
-          try {
-            const person = await cache.getOrFetch(
-              VOICE_ACTOR_PAGE_TMDB_BACKDROP_NAMESPACE,
-              cacheKey,
-              async () => {
-                fetchedFromTmdb = true;
-                const personData = await this.tmdbClient.get(
-                  `person/${tmdbPersonId}`,
-                  { append_to_response: "movie_credits,tv_credits" },
-                  tmdbLanguage,
-                );
-                return { backdropPath: voiceActorBackdropPath(personData) };
-              },
-              { cachePolicy: "read-only" },
+      try {
+        const person = await cache.getOrFetch(
+          VOICE_ACTOR_PAGE_TMDB_BACKDROP_NAMESPACE,
+          cacheKey,
+          async () => {
+            fetchedFromTmdb = true;
+            const personData = await this.tmdbClient.get(
+              `person/${tmdbPersonId}`,
+              { append_to_response: "movie_credits,tv_credits" },
+              tmdbLanguage,
             );
-            if (fetchedFromTmdb) await cache.set(cacheKey, person, "STABLE");
-            return person;
-          } catch (e) {
-            console.error("Failed to compute voice actor backdrop:", e);
-            return null;
-          }
-        })()
-      : null;
+            return { backdropPath: voiceActorBackdropPath(personData) };
+          },
+          { cachePolicy: "read-only" },
+        );
+        if (fetchedFromTmdb) await cache.set(cacheKey, person, "STABLE");
+        return person;
+      } catch (e) {
+        console.error("Failed to compute voice actor backdrop:", e);
+        return null;
+      }
+    };
     const wikipediaPromise =
       options.includePotentialWikipediaUrl !== false &&
       !voiceActor.tmdb_id &&
@@ -502,6 +503,7 @@ export class MediaService {
               (book.first_publish_year ? `${book.first_publish_year}-01-01` : "1970-01-01"),
             media_type: "audiobook" as const,
             popularity: book.popularity || 0,
+            vote_count: typeof book.vote_count === "number" ? book.vote_count : 0,
             credits: { cast: [] },
           };
           return {
@@ -539,7 +541,7 @@ export class MediaService {
             name: game.name,
             overview: game.summary || "",
             poster_path: game.cover?.image_id ?? null,
-            backdrop_path: game.artworks?.[0]?.image_id ?? game.screenshots?.[0]?.image_id ?? null,
+            backdrop_path: game.screenshots?.[0]?.image_id ?? game.artworks?.[0]?.image_id ?? null,
             release_date: game.first_release_date
               ? new Date(game.first_release_date * 1000).toISOString().split("T")[0]
               : "1970-01-01",
@@ -547,7 +549,8 @@ export class MediaService {
               ? new Date(game.first_release_date * 1000).toISOString().split("T")[0]
               : "1970-01-01",
             media_type: "video_game" as const,
-            popularity: 0,
+            popularity: typeof game.rating === "number" ? game.rating : 0,
+            vote_count: typeof game.rating_count === "number" ? game.rating_count : 0,
             credits: { cast: [] },
           };
           return {
@@ -590,6 +593,7 @@ export class MediaService {
             first_air_date: podcast.release_date || "1970-01-01",
             media_type: "podcast" as const,
             popularity: podcast.popularity || 0,
+            vote_count: 0,
             credits: { cast: [] },
           };
           return {
@@ -624,6 +628,7 @@ export class MediaService {
             first_air_date: ad?.year ? `${ad.year}-01-01` : "1970-01-01",
             media_type: "advertisement" as const,
             popularity: 0,
+            vote_count: 0,
             credits: { cast: [] },
           };
           return {
@@ -658,6 +663,7 @@ export class MediaService {
             first_air_date: toy?.release_year ? `${toy.release_year}-01-01` : "1970-01-01",
             media_type: "toy" as const,
             popularity: 0,
+            vote_count: 0,
             credits: { cast: [] },
           };
           return {
@@ -715,7 +721,7 @@ export class MediaService {
         resource: "voice-actor-page-media",
         id: voiceActorId,
         language: tmdbLanguage,
-        params: { targetSignature },
+        params: { targetSignature, v: 2 },
       });
       let fetchedFromTmdb = false;
       const cachedTmdbMedia = await cache.getOrFetch(
@@ -790,6 +796,7 @@ export class MediaService {
         first_air_date: string | null | undefined;
         media_type: string;
         popularity: number;
+        vote_count: number;
         credits?: { cast?: TmdbCastMember[] };
       }
     >();
@@ -850,6 +857,7 @@ export class MediaService {
         first_air_date: fullMedia.first_air_date,
         media_type: contentType,
         popularity: fullMedia.popularity || 0,
+        vote_count: typeof fullMedia.vote_count === "number" ? fullMedia.vote_count : 0,
       };
 
       if (!compactMediasMap.has(mediaKey)) {
@@ -878,19 +886,19 @@ export class MediaService {
       });
     }
 
-    // 4. Compute backdrop from most popular TMDB credit
-    // (person fetch already ran concurrently with the media fan-out above)
+    // 4. Compute backdrop from the voice actor's most popular dubbed media,
+    // falling back to their TMDB person credits only when no dubbed work has one.
     let backdropPath: string | null = null;
     try {
-      if (tmdbPersonId) {
-        const personBackdrop = await tmdbPersonPromise;
+      const sorted = [...enhancedWorks].sort(
+        (a, b) => (b.media.popularity || 0) - (a.media.popularity || 0),
+      );
+      const best = sorted.find((w) => w.media.backdrop_path);
+      if (best) {
+        backdropPath = best.media.backdrop_path || null;
+      } else if (tmdbPersonId) {
+        const personBackdrop = await fetchPersonBackdrop();
         backdropPath = personBackdrop?.backdropPath ?? null;
-      } else {
-        const sorted = [...enhancedWorks].sort(
-          (a, b) => (b.media.popularity || 0) - (a.media.popularity || 0),
-        );
-        const best = sorted.find((w) => w.media.backdrop_path);
-        if (best) backdropPath = best.media.backdrop_path || null;
       }
     } catch (e) {
       console.error("Failed to compute voice actor backdrop:", e);

@@ -81,14 +81,13 @@
         <section>
           <DetailsCastHeader :title="$t('details.episodes')" :searchable="false" />
 
-          <PaginatedResponsiveGrid
+          <ProgressiveResponsiveGrid
             :items="episodeItems"
             :total-items="episodeTotal"
-            :page="episodesPage"
-            :page-size="12"
+            :batch-size="24"
             grid-class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6"
             :item-key="(episode) => episode.episode_number"
-            @update:page="setEpisodesPage"
+            @show-more="showMoreEpisodes"
           >
             <template #default="{ item: episode }">
               <NuxtLink
@@ -137,7 +136,7 @@
                 </div>
               </NuxtLink>
             </template>
-          </PaginatedResponsiveGrid>
+          </ProgressiveResponsiveGrid>
         </section>
       </template>
     </MediaDetailsLayout>
@@ -371,7 +370,13 @@ function projectVoiceActorCount(project: SeasonPageDubbingProject): number {
   return project.voice_actor_count;
 }
 
-const { page: episodesPage, setPage: setEpisodesPage } = useUrlPagination("episodesPage");
+const visibleEpisodesCount = ref(24);
+watch([showId, seasonNumber], () => {
+  visibleEpisodesCount.value = 24;
+});
+function showMoreEpisodes() {
+  visibleEpisodesCount.value += 24;
+}
 type SeasonEpisode = {
   episode_number: number;
   name?: string | null;
@@ -384,8 +389,7 @@ const seasonEpisodes = computed<SeasonEpisode[]>(() =>
 );
 const episodeTotal = computed(() => seasonEpisodes.value.length);
 const episodeItems = computed(() => {
-  const start = (episodesPage.value - 1) * 12;
-  return seasonEpisodes.value.slice(start, start + 12).map((episode) => ({
+  return seasonEpisodes.value.slice(0, visibleEpisodesCount.value).map((episode) => ({
     ...episode,
     detailLocation: {
       path: localePath(

@@ -230,20 +230,17 @@ test.describe("Voice Actor Profile & Filmography", () => {
     expect(serverRenderedMarkup).toContain("Film 2012");
     await expect(harrisonGroup).toHaveCount(1);
     await expect(harrisonGroup.locator("p")).toContainText("15");
-    await expect(harrisonGroup.locator("a[href*='/movie/']")).toHaveCount(12);
+    await expect(harrisonGroup.locator("a[href*='/movie/']")).toHaveCount(15);
     await expect(harrisonGroup.locator("a[href*='/actor/3']")).toHaveCount(1);
-    await expect(harrisonGroup.locator("nav")).toHaveCount(1);
-    await expect(harrisonGroup.locator("nav")).toContainText("Harrison Ford credits");
-    await expect(filmography.locator("nav")).toHaveCount(2);
-    await expect(filmography.locator("nav").last()).toContainText("Actor groups");
-    await expect(groups).toHaveCount(12);
+    await expect(harrisonGroup.getByRole("button", { name: /Show more|Voir plus/i })).toHaveCount(
+      0,
+    );
+    await expect(filmography.locator("nav")).toHaveCount(0);
+    await expect(groups).toHaveCount(16);
 
     const harrisonWorkLinks = harrisonGroup.locator("a[href*='/movie/']");
     await expect(harrisonWorkLinks.first()).toHaveAttribute("href", /\/movie\/2012$/);
-    await harrisonGroup.locator("nav button").last().click();
-    await expect(harrisonWorkLinks).toHaveCount(3);
     await expect(harrisonWorkLinks.last()).toHaveAttribute("href", /\/movie\/85$/);
-    await expect(page).not.toHaveURL(/worksPage=2/);
 
     const sortSelect = filmography.locator("select");
     await sortSelect.selectOption("oldest");
@@ -251,10 +248,9 @@ test.describe("Voice Actor Profile & Filmography", () => {
     await sortSelect.selectOption("newest");
     await expect(harrisonWorkLinks.first()).toHaveAttribute("href", /\/movie\/2012$/);
 
-    await filmography.locator("nav button").last().click();
-    await expect(page).toHaveURL(/worksPage=2/);
-    await expect(groups).toHaveCount(7);
-    await expect(harrisonGroup).toHaveCount(0);
+    await filmography.getByRole("button", { name: /Show more|Voir plus/i }).click();
+    await expect(groups).toHaveCount(19);
+    await expect(harrisonGroup).toHaveCount(1);
 
     const unknownGroup = groups.filter({
       hasText: /Unknown actor|Acteur inconnu|Actor desconocido|不明な俳優/,
@@ -269,11 +265,9 @@ test.describe("Voice Actor Profile & Filmography", () => {
       .filter({ hasText: /List|Liste/i })
       .first();
     await listButton.click();
-    await expect(page).not.toHaveURL(/worksPage=2/);
     await expect(groups).toHaveCount(0);
-    await expect(filmography.locator(".grid").last().locator(":scope > div")).toHaveCount(20);
-    await expect(filmography.locator("nav")).toHaveCount(1);
-    await expect(filmography.locator("nav")).toContainText("Credits");
+    await expect(filmography.locator(".grid").last().locator(":scope > div")).toHaveCount(30);
+    await expect(filmography.locator("nav")).toHaveCount(0);
 
     const groupedButton = filmography
       .locator("button")
@@ -294,13 +288,11 @@ test.describe("Voice Actor Profile & Filmography", () => {
     await expect(originalActorColumn.locator("img")).toHaveCount(0);
     await expect(originalActorColumn.locator("svg")).toHaveCount(1);
 
-    await filmography.locator("nav button").last().click();
-    await expect(page).toHaveURL(/worksPage=2/);
-    await expect(filmography.locator(".grid").last().locator(":scope > div")).toHaveCount(13);
+    await filmography.getByRole("button", { name: /Show more|Voir plus/i }).click();
+    await expect(filmography.locator(".grid").last().locator(":scope > div")).toHaveCount(33);
 
     await groupedButton.click();
-    await expect(page).not.toHaveURL(/worksPage=2/);
-    await expect(groups).toHaveCount(12);
+    await expect(groups).toHaveCount(16);
     await expect(harrisonGroup).toHaveCount(1);
     expect(hydrationMessages).toEqual([]);
     api.expectNoErrors();

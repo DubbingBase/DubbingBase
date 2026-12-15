@@ -1,8 +1,6 @@
 <template>
   <DialogRoot v-model:open="isOpen">
-    <button
-      type="button"
-      class="text-sm theme-text-muted theme-hover-text transition-colors flex items-center gap-1.5 min-h-8 theme-focus rounded-lg"
+    <DetailsActionButton
       :aria-label="$t('history.title')"
       :title="$t('history.title')"
       data-testid="history-trigger"
@@ -10,7 +8,7 @@
     >
       <HistoryIcon class="w-4 h-4" aria-hidden="true" />
       <span class="hidden sm:inline">{{ $t("history.button") }}</span>
-    </button>
+    </DetailsActionButton>
 
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40" />
@@ -410,6 +408,7 @@ import {
   isSafeHref,
   type HistoryFilter,
 } from "../utils/entity-history-view";
+import DetailsActionButton from "./layout/details/DetailsActionButton.vue";
 import { useMediaImage } from "~/composables/useMediaImage";
 
 const mediaImage = useMediaImage();

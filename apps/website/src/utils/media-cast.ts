@@ -1,5 +1,5 @@
 import { resolveMediaImage } from "@app/shared-logic";
-export const MEDIA_CAST_PAGE_SIZE = 24;
+export const MEDIA_CAST_PAGE_SIZE = 48;
 
 export interface CastActorReference {
   id: number;

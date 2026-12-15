@@ -335,9 +335,10 @@
             <DetailsEmptyState v-if="appearances.length === 0">
               {{ $t("characterIdentity.noAppearances") }}
             </DetailsEmptyState>
-            <PaginatedResponsiveGrid
+            <ProgressiveResponsiveGrid
               v-else
               :items="appearanceViews"
+              :batch-size="12"
               :item-key="(view) => view.appearance.mediaId"
               grid-class="grid gap-6"
             >
@@ -547,7 +548,7 @@
                   </div>
                 </article>
               </template>
-            </PaginatedResponsiveGrid>
+            </ProgressiveResponsiveGrid>
           </section>
         </div>
       </div>

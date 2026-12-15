@@ -60,14 +60,11 @@
           v-if="isUserDropdownOpen && filteredUsers.length > 0"
           class="absolute z-40 left-0 right-0 mt-1.5 max-h-60 overflow-y-auto theme-surface-overlay border theme-border rounded-xl shadow-2xl divide-y theme-divide"
         >
-          <PaginatedResponsiveGrid
+          <ProgressiveResponsiveGrid
             :items="filteredUsers"
-            :pagination-label="$t('admin.userVaProfiles.selectUserAccount')"
-            :page="userSearchPage"
-            :page-size="8"
+            :batch-size="8"
             :item-key="(u) => u.id"
             grid-class="divide-y theme-divide"
-            @update:page="userSearchPage = $event"
           >
             <template #default="{ item: u }">
               <div
@@ -79,7 +76,7 @@
                 <span class="text-xs theme-text-muted font-mono mt-0.5">{{ u.id }}</span>
               </div>
             </template>
-          </PaginatedResponsiveGrid>
+          </ProgressiveResponsiveGrid>
         </div>
         <!-- Loader / Empty feedback in dropdown -->
         <div
@@ -254,10 +251,10 @@
       <div v-else-if="existingLinks.length === 0" class="theme-text-muted text-sm py-4 text-center">
         {{ $t("admin.userVaProfiles.noProfilesLinked") }}
       </div>
-      <PaginatedResponsiveGrid
+      <ProgressiveResponsiveGrid
         v-else
         :items="existingLinks"
-        :pagination-label="$t('admin.userVaProfiles.existingLinks')"
+        :batch-size="12"
         :item-key="(link) => link.id"
         grid-class="space-y-3"
       >
@@ -316,7 +313,7 @@
             </div>
           </div>
         </template>
-      </PaginatedResponsiveGrid>
+      </ProgressiveResponsiveGrid>
     </div>
 
     <!-- Toast Notifications -->
@@ -477,10 +474,6 @@ const handleUserInput = () => {
 
 // Filter users list based on input
 const debouncedUserQuery = refDebounced(userQuery, 150);
-const userSearchPage = ref(1);
-watch(debouncedUserQuery, () => {
-  userSearchPage.value = 1;
-});
 const filteredUsers = computed(() => {
   if (!debouncedUserQuery.value.trim()) return allUsers.value;
   const q = debouncedUserQuery.value.toLowerCase().trim();

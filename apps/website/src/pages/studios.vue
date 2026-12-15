@@ -66,13 +66,14 @@
 
     <!-- Studios Grid -->
     <div v-else>
-      <PaginatedResponsiveGrid
+      <ProgressiveResponsiveGrid
         :items="studios"
         :total-items="totalStudios"
-        :page-size="pageSize"
-        :page="page"
+        :batch-size="pageSize"
+        :loading="loadingMoreStudios"
+        :item-key="(studio) => studio.id"
         grid-class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6"
-        @update:page="page = $event"
+        @show-more="loadMoreStudios"
       >
         <template #default="{ item: studio }">
           <NuxtLink :to="localePath('/studio/' + studio.id)" class="group cursor-pointer block">
@@ -100,7 +101,7 @@
             </p>
           </NuxtLink>
         </template>
-      </PaginatedResponsiveGrid>
+      </ProgressiveResponsiveGrid>
       <span class="block text-xs theme-text-muted mt-4">{{
         $t("studio.studiosCount", {
           shown: studios.length,
@@ -113,7 +114,7 @@
 
 <script setup lang="ts">
 import { absoluteUrl, collectionPageNodes, jsonLdScript } from "../utils/structured-data";
-import { ref, computed, watch } from "vue";
+import { ref, computed } from "vue";
 import { refDebounced } from "@vueuse/core";
 import type { Tables } from "@app/supabase/types";
 import { useMediaImage } from "~/composables/useMediaImage";
@@ -137,36 +138,44 @@ interface StudiosPage {
 }
 
 const pageSize = 20;
-const page = ref(1);
 
 const {
-  data,
+  items: studios,
+  firstPageItems: firstPageStudios,
+  totalItems: totalStudios,
   pending: loading,
   error,
-} = await useAsyncData<StudiosPage>(
-  "studios-page",
-  () =>
-    $fetch<StudiosPage>("/api/get-studio-details", {
+  loadingMore: loadingMoreStudios,
+  loadMore: loadMoreStudios,
+} = await useProgressiveDetailCollection<Studio>({
+  key: () => `studios-page:${debouncedSearch.value.trim()}`,
+  fetchPage: async (page) => {
+    const response = await $fetch<StudiosPage>("/api/get-studio-details", {
       query: {
         limit: pageSize,
-        offset: (page.value - 1) * pageSize,
+        offset: (page - 1) * pageSize,
         query: debouncedSearch.value.trim() || undefined,
         view: "directory",
       },
-    }),
-  {
-    getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
-    watch: [debouncedSearch, page],
+    });
+    return {
+      data: response.studios,
+      pagination: {
+        page,
+        pageSize,
+        totalItems: response.total,
+        totalPages: Math.max(1, Math.ceil(response.total / pageSize)),
+      },
+    };
   },
-);
-
-const studios = computed(() => data.value?.studios ?? []);
-const totalStudios = computed(() => data.value?.total ?? 0);
+  watch: [debouncedSearch],
+  cacheHydration: true,
+});
 
 useHead({
   script: computed(() => {
     // Only the unfiltered first page is what the server renders and what crawlers get.
-    const isFirstPage = debouncedSearch.value.trim() === "" && page.value === 1;
+    const isUnfiltered = debouncedSearch.value.trim() === "";
     return [
       jsonLdScript(
         collectionPageNodes({
@@ -178,8 +187,8 @@ useHead({
             { name: t("nav.home"), url: absoluteUrl(siteUrl, localePath("/")) },
             { name: t("footer.studios"), url: absoluteUrl(siteUrl, localePath("/studios")) },
           ],
-          items: isFirstPage
-            ? studios.value.map((studio) => ({
+          items: isUnfiltered
+            ? firstPageStudios.value.map((studio) => ({
                 name: studio.name,
                 url: absoluteUrl(siteUrl, localePath(`/studio/${studio.id}`)),
                 image: mediaImage(studio.logo_url, { storageBucket: "studio_logos" }),
@@ -189,10 +198,6 @@ useHead({
       ),
     ];
   }),
-});
-
-watch(debouncedSearch, () => {
-  page.value = 1;
 });
 
 useHead({

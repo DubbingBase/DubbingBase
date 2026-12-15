@@ -160,7 +160,7 @@ for (const viewport of [
     const filmography = page.locator("#voice-actor-works-results");
     const group = filmography.getByTestId("voice-actor-group").filter({ hasText: "Harrison Ford" });
     const links = group.locator("a[href*='/movie/']");
-    await expect(links).toHaveCount(12);
+    await expect(links).toHaveCount(15);
     const first = links.first();
     const last = links.last();
     await expect(first).toHaveAttribute("href", "/movie/2012");
@@ -191,7 +191,7 @@ for (const viewport of [
   });
 }
 
-test("keeps character image requests scoped to their visible production and pagination", async ({
+test("keeps character image requests scoped to their visible production and progressive loading", async ({
   page,
 }) => {
   test.setTimeout(120000);
@@ -212,35 +212,29 @@ test("keeps character image requests scoped to their visible production and pagi
     portraitUrl,
   );
 
-  const beforeInnerPage = capture.records.length;
   const harrisonWorkLinks = harrisonGroup.locator("a[href*='/movie/']");
-  await harrisonGroup.locator("nav button").last().click();
-  await expect(harrisonWorkLinks).toHaveCount(3);
+  await expect(harrisonWorkLinks).toHaveCount(15);
   await expect(harrisonWorkLinks.last()).toHaveAttribute("href", /\/movie\/85$/);
+  const beforeGroupReveal = capture.records.length;
+  await filmography.getByRole("button", { name: /Show more|Voir plus/i }).click();
+  await expect(groups).toHaveCount(19);
+  await groups.last().scrollIntoViewIfNeeded();
   await expect
     .poll(() => capture.records.length, { timeout: 10000 })
-    .toBeGreaterThan(beforeInnerPage);
+    .toBeGreaterThan(beforeGroupReveal);
   await waitForRequestQuiet(page, capture);
-  await filmography.locator("nav button").last().click();
-  await expect(page).toHaveURL(/worksPage=2/);
-  await expect(groups).toHaveCount(7);
-  await expect(harrisonGroup).toHaveCount(0);
 
   const listButton = filmography.getByRole("button", { name: /List|Liste/i }).first();
   await listButton.click();
   await expect(groups).toHaveCount(0);
-  await expect(page).not.toHaveURL(/worksPage=2/);
-  await expect(filmography.locator(".grid").last().locator(":scope > div")).toHaveCount(20);
+  await expect(filmography.locator(".grid").last().locator(":scope > div")).toHaveCount(30);
   await waitForRequestQuiet(page, capture);
-  const beforeListPageTwo = capture.records.length;
 
-  await filmography.locator("nav button").last().click();
-  await expect(page).toHaveURL(/worksPage=2/);
-  await expect(filmography.locator(".grid").last().locator(":scope > div")).toHaveCount(13);
-  await filmography.scrollIntoViewIfNeeded();
-  await expect
-    .poll(() => capture.records.length, { timeout: 10000 })
-    .toBeGreaterThan(beforeListPageTwo);
+  await filmography.getByRole("button", { name: /Show more|Voir plus/i }).click();
+  const listCards = filmography.locator(".grid").last().locator(":scope > div");
+  await expect(listCards).toHaveCount(33);
+  await listCards.last().scrollIntoViewIfNeeded();
+  await expect.poll(() => requestedProductions(capture), { timeout: 10000 }).toContain("movie:85");
   await waitForRequestQuiet(page, capture);
   await expectNoHorizontalOverflow(page);
 
@@ -301,7 +295,7 @@ test("shows a placeholder after a broken TVDB portrait without another request",
   expect(requestedProductions(capture).filter((key) => key === "movie:2012")).toHaveLength(1);
 });
 
-test("loads only current actor filmography cards across pagination", async ({ page }) => {
+test("loads only revealed actor filmography cards across progressive loading", async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1280, height: 900 });
   const capture = await installCharacterImageMock(page);
@@ -345,13 +339,10 @@ test("loads only current actor filmography cards across pagination", async ({ pa
     .flatMap((record) => record.productions);
   expect(requestedOnReturn.filter((production) => firstRowProductions.has(production))).toEqual([]);
 
-  await filmography.locator("nav button").last().click();
-  await expect(page).toHaveURL(/filmographyPage=2/);
-  await expect(cards).toHaveCount(1);
-  await expect(cards).toHaveAttribute("href", /\/movie\/9012$/);
-  await filmography
-    .getByRole("heading")
-    .evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await filmography.getByRole("button", { name: /Show more|Voir plus/i }).click();
+  await expect(cards).toHaveCount(13);
+  await expect(cards.last()).toHaveAttribute("href", /\/movie\/9012$/);
+  await cards.last().scrollIntoViewIfNeeded();
   await expect.poll(() => requestedProductions(capture)).toContain("movie:9012");
   await waitForRequestQuiet(page, capture);
   expect(capture.maxInFlight).toBeLessThanOrEqual(4);

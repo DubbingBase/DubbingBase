@@ -31,16 +31,15 @@
       </template>
 
       <template #actions-right>
-        <button
+        <DetailsActionButton
           v-if="podcast.feed_url"
-          type="button"
+          hover="primary"
           @click="openExternalUrl(podcast.feed_url)"
-          class="px-3 py-1.5 theme-surface-muted theme-hover-surface-muted text-xs font-semibold theme-text rounded-xl border theme-border flex items-center gap-1.5 transition-colors"
         >
-          <RadioIcon class="w-3.5 h-3.5 theme-primary-text" />
+          <RadioIcon class="w-4 h-4 theme-primary-text" />
           <span>{{ $t("podcast.rssFeed") }}</span>
-          <ExternalLinkIcon class="w-3 h-3 opacity-60" />
-        </button>
+          <ExternalLinkIcon class="w-3.5 h-3.5 opacity-60" />
+        </DetailsActionButton>
 
         <DetailsStudioLink
           v-if="activeDubProject?.studio_data"
@@ -93,20 +92,20 @@
             }}
           </DetailsEmptyState>
 
-          <PaginatedResponsiveGrid
+          <ProgressiveResponsiveGrid
             v-else
             :items="castItems"
             :total-items="castTotal"
-            :page="castPage"
-            :page-size="12"
+            :batch-size="MEDIA_CAST_PAGE_SIZE"
+            :loading="loadingMoreCast"
             grid-class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
             :item-key="(item) => item.work_id"
-            @update:page="setCastPage"
+            @show-more="loadMoreCast"
           >
             <template #default="{ item }">
               <DetailsVoiceCastCard :item="item" :fallback-role="$t('common.roleCharacter')" />
             </template>
-          </PaginatedResponsiveGrid>
+          </ProgressiveResponsiveGrid>
         </section>
       </template>
     </MediaDetailsLayout>
@@ -120,15 +119,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
+import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { refDebounced } from "@vueuse/core";
 import MediaSkeleton from "../../components/MediaSkeleton.vue";
 import { detailProjectVoiceActorCount, toCrewCardMembers } from "../../utils/detail-dub-projects";
+import { MEDIA_CAST_PAGE_SIZE } from "../../utils/media-cast";
 import MediaDetailsLayout from "../../components/layout/MediaDetailsLayout.vue";
 import DetailsDubTabs from "../../components/layout/details/DetailsDubTabs.vue";
 import DetailsStudioLink from "../../components/layout/details/DetailsStudioLink.vue";
+import DetailsActionButton from "../../components/layout/details/DetailsActionButton.vue";
 import DetailsEditLink from "../../components/layout/details/DetailsEditLink.vue";
 import DetailsReportButton from "../../components/layout/details/DetailsReportButton.vue";
 import DetailsMetaChip from "../../components/layout/details/DetailsMetaChip.vue";
@@ -175,7 +176,6 @@ const isReportModalOpen = ref(false);
 const currentUrl = computed(() => route.fullPath);
 const siteUrl = useSiteConfig().url;
 const pageUrl = computed(() => absoluteUrl(siteUrl, localePath(`/podcast/${podcastId.value}`)));
-const { page: castPage, setPage: setCastPage } = useUrlPagination("castPage");
 
 // Instant Hydration Data Fetching
 const { data, pending, error } = await useAsyncData(
@@ -215,38 +215,27 @@ const coverUrl = computed(() => {
 const castSearchQuery = ref("");
 const debouncedCastSearch = refDebounced(castSearchQuery, 150);
 
-watch([debouncedCastSearch, activeDubId], ([search, dub], [previousSearch, previousDub]) => {
-  if (
-    search !== previousSearch ||
-    (typeof previousDub === "number" &&
-      previousDub > 0 &&
-      typeof dub === "number" &&
-      dub > 0 &&
-      dub !== previousDub)
-  ) {
-    void setCastPage(1);
-  }
-});
-
-const { data: castData } = await useAsyncData(
-  () =>
-    `podcast-cast-${podcastId.value}-${activeDubId.value}-${castPage.value}-${debouncedCastSearch.value}`,
-  () =>
+const {
+  items: castItems,
+  totalItems: castTotal,
+  loadingMore: loadingMoreCast,
+  loadMore: loadMoreCast,
+} = await useProgressiveDetailCollection<MediaWorkCastCard>({
+  key: () => `podcast-cast-${podcastId.value}-${activeDubId.value}-${debouncedCastSearch.value}`,
+  fetchPage: (page) =>
     activeDubId.value
       ? fetchDetailCollection<MediaWorkCastCard>({
           collection: "media-cast",
           id: podcastId.value,
           type: "podcast",
           projectId: activeDubId.value,
-          page: castPage.value,
-          pageSize: 12,
+          page,
+          pageSize: MEDIA_CAST_PAGE_SIZE,
           query: debouncedCastSearch.value,
         })
       : Promise.resolve(null),
-  { watch: [activeDubId, castPage, debouncedCastSearch] },
-);
-const castTotal = computed(() => castData.value?.pagination.totalItems || 0);
-const castItems = computed(() => castData.value?.data || []);
+  watch: [activeDubId, debouncedCastSearch],
+});
 
 function openExternalUrl(url?: string) {
   if (typeof window !== "undefined" && url) {

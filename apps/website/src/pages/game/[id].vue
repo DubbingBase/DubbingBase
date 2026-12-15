@@ -41,16 +41,16 @@
         />
 
         <ClientOnly>
-          <button
+          <DetailsActionButton
             v-if="isAdmin"
-            @click="showPrepareDialog = true"
+            hover="primary"
             :disabled="isPreparing"
-            class="text-sm theme-primary-text theme-hover-primary-text transition-colors flex items-center gap-1.5 font-medium"
+            @click="showPrepareDialog = true"
           >
             <Loader2Icon v-if="isPreparing" class="w-4 h-4 animate-spin" />
             <Gamepad2Icon v-else class="w-4 h-4" />
             <span class="hidden sm:inline">{{ $t("game.prepareCredits") }}</span>
-          </button>
+          </DetailsActionButton>
 
           <DetailsEditLink
             v-if="isAdmin && game?.id"
@@ -151,16 +151,15 @@
               {{ completeCastItems.length > 0 ? $t("search.noResults") : $t("details.noCast") }}
             </DetailsEmptyState>
 
-            <PaginatedResponsiveGrid
+            <ProgressiveResponsiveGrid
               v-else
               :key="searchQuery"
               :items="castItems"
               :total-items="castTotal"
-              :page="castPage"
-              :page-size="MEDIA_CAST_PAGE_SIZE"
+              :batch-size="MEDIA_CAST_PAGE_SIZE"
               grid-class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6"
               :item-key="(character) => character.id"
-              @update:page="setCastPage"
+              @show-more="showMoreCast"
             >
               <template #default="{ item: char }">
                 <div
@@ -306,13 +305,7 @@
                   </div>
                 </div>
               </template>
-            </PaginatedResponsiveGrid>
-            <span v-if="castTotal > 0" class="block text-xs theme-text-muted mt-4">{{
-              $t("media.rolesCount", {
-                shown: castItems.length,
-                total: castTotal,
-              })
-            }}</span>
+            </ProgressiveResponsiveGrid>
           </div>
           <div
             v-if="activeTab === 'crew'"
@@ -409,6 +402,7 @@ import { useCastCrewTabs } from "~/composables/useCastCrewTabs";
 import MediaDetailsLayout from "../../components/layout/MediaDetailsLayout.vue";
 import DetailsDubTabs from "../../components/layout/details/DetailsDubTabs.vue";
 import DetailsStudioLink from "../../components/layout/details/DetailsStudioLink.vue";
+import DetailsActionButton from "../../components/layout/details/DetailsActionButton.vue";
 import DetailsEditLink from "../../components/layout/details/DetailsEditLink.vue";
 import DetailsReportButton from "../../components/layout/details/DetailsReportButton.vue";
 import DetailsMetaChip from "../../components/layout/details/DetailsMetaChip.vue";
@@ -424,7 +418,6 @@ import {
   fetchGameData,
   filterDetailCollectionItems,
   formatGameDetailCastCards,
-  paginateDetailCollection,
   resolveDetailCollectionProject,
 } from "@app/shared-logic";
 import { buildPrepareGameRequest } from "./prepare-game-request";
@@ -592,7 +585,7 @@ const formatReleaseYear = (ts?: number) => (ts ? new Date(ts * 1000).getFullYear
 
 const searchQuery = ref("");
 const searchInput = ref("");
-const { page: castPage, setPage: setCastPage } = useUrlPagination("castPage");
+const visibleCastCount = ref(MEDIA_CAST_PAGE_SIZE);
 const debouncedSearch = refDebounced(searchInput, 150);
 watch(debouncedSearch, (val) => {
   searchQuery.value = val;
@@ -606,9 +599,13 @@ watch([searchQuery, activeDubId], ([search, dub], [previousSearch, previousDub])
       dub > 0 &&
       dub !== previousDub)
   ) {
-    void setCastPage(1);
+    visibleCastCount.value = MEDIA_CAST_PAGE_SIZE;
   }
 });
+
+function showMoreCast() {
+  visibleCastCount.value += MEDIA_CAST_PAGE_SIZE;
+}
 
 const completeCastItems = computed(() =>
   formatGameDetailCastCards(data.value?.characters || [], activeDubProject.value),
@@ -619,21 +616,19 @@ const filteredCastItems = computed(() => {
 });
 const castTotal = computed(() => filteredCastItems.value.length);
 const castItems = computed(() =>
-  paginateDetailCollection(filteredCastItems.value, castPage.value, MEDIA_CAST_PAGE_SIZE).map(
-    (card) => ({
-      ...card,
-      // Linked roles open the character's page across titles. Unlinked roles have no public
-      // page; admins reach the link panel from them.
-      characterDetailPath: card.character_id
-        ? localePath(`/characters/${card.character_id}`)
-        : card.game_character_id && isAdmin.value
-          ? localePath(`/character/game/${card.game_character_id}?manage=1`)
-          : undefined,
-      voiceActorProfilePath: card.voiceActor
-        ? localePath(`/voice-actor/${card.voiceActor.id}`)
+  filteredCastItems.value.slice(0, visibleCastCount.value).map((card) => ({
+    ...card,
+    // Linked roles open the character's page across titles. Unlinked roles have no public
+    // page; admins reach the link panel from them.
+    characterDetailPath: card.character_id
+      ? localePath(`/characters/${card.character_id}`)
+      : card.game_character_id && isAdmin.value
+        ? localePath(`/character/game/${card.game_character_id}?manage=1`)
         : undefined,
-    }),
-  ),
+    voiceActorProfilePath: card.voiceActor
+      ? localePath(`/voice-actor/${card.voiceActor.id}`)
+      : undefined,
+  })),
 );
 
 async function triggerPrepareGame() {

@@ -6,9 +6,24 @@
       v-else-if="voiceActor"
       :name="voiceActor.firstname + ' ' + voiceActor.lastname"
       :profile-url="mediaImage(profilePicture, { storageBucket: 'voice_actor_profile_pictures' })"
-      :backdrop-url="mediaImage(backdropPath, { tmdbSize: 'original', igdbSize: '1080p' })"
+      :backdrop-url="
+        mediaImage(backdropPath, { tmdbSize: 'original', igdbSize: 'screenshot_huge' })
+      "
       :loading="false"
     >
+      <template v-if="!claimed" #hero-top-right>
+        <!-- Same for every visitor, so the cached page stays identical: it only asks who owns the page. -->
+        <NuxtLink
+          :to="localePath({ path: '/claim-profile', query: { voice_actor: voiceActorId } })"
+          :title="`${$t('claimProfile.blockTitle', { name: voiceActorDisplayName })} ${$t('claimProfile.blockBody')}`"
+          class="inline-flex items-center gap-1.5 rounded-full border theme-border-subtle theme-border theme-surface-overlay backdrop-blur-md px-3.5 py-2 text-xs sm:text-sm font-medium theme-text shadow-md transition-colors theme-hover-surface-muted theme-hover-primary-text"
+          data-testid="claim-profile-block"
+        >
+          <BadgeCheckIcon class="w-4 h-4 theme-primary-text shrink-0" aria-hidden="true" />
+          <span>{{ $t("claimProfile.blockCta") }}</span>
+        </NuxtLink>
+      </template>
+
       <template #metadata>
         <span
           v-if="claimed"
@@ -68,26 +83,6 @@
             </p>
           </section>
         </div>
-
-        <!-- Same for every visitor, so the cached page stays identical: it only asks who owns the page. -->
-        <aside
-          v-if="!claimed"
-          class="mb-12 max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border theme-border-subtle theme-border theme-surface px-4 py-3"
-          data-testid="claim-profile-block"
-        >
-          <p class="text-sm theme-text-secondary">
-            <span class="font-semibold theme-text">{{
-              $t("claimProfile.blockTitle", { name: voiceActorDisplayName })
-            }}</span>
-            {{ $t("claimProfile.blockBody") }}
-          </p>
-          <NuxtLink
-            :to="localePath({ path: '/claim-profile', query: { voice_actor: voiceActorId } })"
-            class="shrink-0 text-sm font-semibold theme-primary-text theme-hover-primary-text hover:underline"
-          >
-            {{ $t("claimProfile.blockCta") }}
-          </NuxtLink>
-        </aside>
       </template>
 
       <template #actions>
@@ -128,43 +123,13 @@
           @reverted="onHistoryReverted"
         />
 
-        <NuxtLink
+        <DetailsEditLink
           v-if="user"
           :to="localePath(`/voice-actor/${voiceActorId}/edit`)"
-          class="text-sm theme-primary-text theme-hover-primary-text transition-colors flex items-center gap-1.5 font-medium"
-        >
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-            />
-          </svg>
-          <span class="hidden sm:inline">{{ $t("common.edit") }}</span>
-        </NuxtLink>
+          :label="$t('common.edit')"
+        />
 
-        <button
-          type="button"
-          :aria-label="$t('report.title')"
-          @click="openReportModal"
-          class="text-sm theme-text-muted theme-hover-danger-text transition-colors flex items-center gap-1.5"
-          :title="$t('report.title')"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="w-4 h-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-            <line x1="4" y1="22" x2="4" y2="15" />
-          </svg>
-        </button>
+        <DetailsReportButton @click="openReportModal" />
       </template>
 
       <template #content>
@@ -263,8 +228,11 @@
                 <select
                   v-model="sortMode"
                   :aria-label="$t('common.sort')"
-                  class="theme-input border theme-border-subtle theme-border theme-text text-sm rounded-lg theme-focus block p-2 cursor-pointer"
+                  class="theme-input border theme-border-subtle theme-border theme-text text-sm rounded-xl theme-focus block h-10 pl-3 pr-8 cursor-pointer"
                 >
+                  <option value="popular">
+                    {{ $t("voiceActor.mostPopular") }}
+                  </option>
                   <option value="newest">
                     {{ $t("voiceActor.newestFirst") }}
                   </option>
@@ -316,17 +284,14 @@
           </div>
 
           <template v-if="displayMode === 'list'">
-            <PaginatedResponsiveGrid
+            <ProgressiveResponsiveGrid
               :key="`${searchQuery}|${activeTab}|${sortMode}`"
               :items="worksItems"
-              :pagination-label="$t('voiceActor.credits')"
-              :show-top-pagination="false"
               :total-items="worksTotal"
-              :page="currentWorksPage"
-              :page-size="worksPageSize"
+              :batch-size="VOICE_ACTOR_WORKS_BATCH_SIZE"
               grid-class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3"
               :item-key="(item) => item.work.id"
-              @update:page="setWorksPage"
+              @show-more="showMoreWorks"
             >
               <template #default="{ item }">
                 <div
@@ -448,7 +413,7 @@
                         @error="reportImageError(characterRequest(item))"
                       >
                         <div
-                          v-if="item.work.performance"
+                          v-if="showPerformanceBadge(item.work.performance)"
                           class="absolute bottom-1 left-1 right-1 flex justify-center"
                         >
                           <span
@@ -480,7 +445,7 @@
                   </div>
                 </div>
               </template>
-            </PaginatedResponsiveGrid>
+            </ProgressiveResponsiveGrid>
           </template>
           <template v-else>
             <div class="space-y-10">
@@ -494,10 +459,10 @@
                 <NuxtLink
                   v-if="group.actorId !== null && group.actorId > 0"
                   :to="localePath(`/actor/${group.actorId}`)"
-                  class="sticky top-[68px] z-20 flex items-center gap-4 border-b theme-border-subtle theme-border pb-4 theme-surface-overlay backdrop-blur theme-hover-surface-muted p-2 -ml-2 rounded-xl transition-colors cursor-pointer group"
+                  class="sticky top-[68px] z-20 flex items-center gap-3.5 rounded-xl border theme-border-subtle theme-border theme-surface-overlay backdrop-blur theme-hover-surface-muted px-3.5 py-2.5 shadow-sm transition-colors cursor-pointer group"
                 >
                   <div
-                    class="w-20 h-20 shrink-0 rounded-full overflow-hidden theme-surface-raised theme-input shadow-md border theme-border-subtle theme-border"
+                    class="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-full overflow-hidden theme-surface-raised theme-input shadow-sm border theme-border-subtle theme-border"
                   >
                     <NuxtImg
                       format="webp"
@@ -510,21 +475,23 @@
                     />
                     <PortraitPlaceholder v-else compact :name="group.actor.name" />
                   </div>
-                  <div>
-                    <h3 class="text-xl font-bold theme-text group-hover:underline">
+                  <div class="min-w-0">
+                    <h3
+                      class="text-lg sm:text-xl font-bold theme-text truncate group-hover:underline"
+                    >
                       {{ group.actor.name || $t("voiceActor.unknownActor") }}
                     </h3>
-                    <p class="text-sm theme-text-muted">
+                    <p class="text-xs sm:text-sm theme-text-muted">
                       {{ $t("common.works", { count: group.worksCount }) }}
                     </p>
                   </div>
                 </NuxtLink>
                 <div
                   v-else
-                  class="sticky top-[68px] z-20 flex items-center gap-4 border-b theme-border-subtle theme-border pb-4 theme-surface-overlay backdrop-blur p-2 -ml-2 rounded-xl"
+                  class="sticky top-[68px] z-20 flex items-center gap-3.5 rounded-xl border theme-border-subtle theme-border theme-surface-overlay backdrop-blur px-3.5 py-2.5 shadow-sm"
                 >
                   <div
-                    class="w-20 h-20 shrink-0 rounded-full overflow-hidden theme-surface-raised theme-input shadow-md border theme-border-subtle theme-border"
+                    class="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-full overflow-hidden theme-surface-raised theme-input shadow-sm border theme-border-subtle theme-border"
                   >
                     <NuxtImg
                       format="webp"
@@ -537,153 +504,130 @@
                     />
                     <PortraitPlaceholder v-else compact :name="group.actor.name" />
                   </div>
-                  <div>
-                    <h3 class="text-xl font-bold theme-text">
+                  <div class="min-w-0">
+                    <h3 class="text-lg sm:text-xl font-bold theme-text truncate">
                       {{ group.actor.name || $t("voiceActor.unknownActor") }}
                     </h3>
-                    <p class="text-sm theme-text-muted">
+                    <p class="text-xs sm:text-sm theme-text-muted">
                       {{ $t("common.works", { count: group.worksCount }) }}
                     </p>
                   </div>
                 </div>
 
                 <!-- Actor Works Grid -->
-                <PaginatedResponsiveGrid
-                  class="scroll-mt-48!"
-                  :items="group.pageData.data"
-                  :pagination-label="
-                    $t('voiceActor.actorCredits', {
-                      name: group.actor.name || $t('voiceActor.unknownActor'),
-                    })
-                  "
-                  :total-items="group.worksCount"
-                  :page="group.pageData.pagination.page"
-                  :page-size="12"
-                  :item-key="(item) => item.work.id"
-                  :show-top-pagination="false"
-                  grid-class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3"
-                  @update:page="groupPages[group.key] = $event"
-                >
-                  <template #default="{ item }">
-                    <div
-                      :key="item.work.id"
-                      :ref="observeCharacterImages([characterRequest(item)])"
-                      class="theme-input border theme-border-subtle theme-border rounded-xl p-3 shadow-sm transition-colors theme-hover-border block group"
-                    >
-                      <div class="flex flex-col sm:grid sm:grid-cols-2 gap-4 h-full">
-                        <!-- Column 1: Media -->
-                        <NuxtLink
-                          :to="
-                            localePath(
-                              getMediaLink(item.work.dubbing_projects?.content_type, item.media.id),
-                            )
-                          "
-                          class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start cursor-pointer"
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+                  <div
+                    v-for="item in group.works"
+                    :key="item.work.id"
+                    :ref="observeCharacterImages([characterRequest(item)])"
+                    class="theme-input border theme-border-subtle theme-border rounded-xl p-3 shadow-sm transition-colors theme-hover-border block group"
+                  >
+                    <div class="flex flex-col sm:grid sm:grid-cols-2 gap-4 h-full">
+                      <!-- Column 1: Media -->
+                      <NuxtLink
+                        :to="
+                          localePath(
+                            getMediaLink(item.work.dubbing_projects?.content_type, item.media.id),
+                          )
+                        "
+                        class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start cursor-pointer"
+                      >
+                        <div
+                          class="w-16 sm:w-full aspect-[2/3] rounded-xl overflow-hidden theme-surface-raised theme-surface-muted sm:mb-3 flex-shrink-0"
+                        >
+                          <NuxtImg
+                            format="webp"
+                            decoding="async"
+                            loading="lazy"
+                            v-if="item.media.poster_path"
+                            :src="
+                              resolveImageUrl(
+                                item.media.poster_path,
+                                item.work.dubbing_projects?.content_type,
+                              )
+                            "
+                            :alt="getMediaTitle(item.media)"
+                            class="w-full h-full object-cover transition-transform duration-300"
+                          />
+                          <div
+                            v-else
+                            class="w-full h-full flex items-center justify-center theme-text-muted"
+                          >
+                            <ClapperboardIcon class="w-6 h-6 opacity-20" />
+                          </div>
+                        </div>
+                        <div class="flex flex-col min-w-0 flex-1">
+                          <span
+                            class="text-[10px] theme-text-muted font-semibold uppercase tracking-wider mb-0.5"
+                            >{{ item.sortDate ? item.sortDate.split("-")[0] : "" }}</span
+                          >
+                          <span
+                            class="font-bold text-sm theme-text leading-tight line-clamp-2"
+                            :title="getMediaTitle(item.media)"
+                            >{{ getMediaTitle(item.media) }}</span
+                          >
+                          <div
+                            v-if="item.work.dubbing_projects?.studios"
+                            class="mt-1 flex min-w-0 overflow-hidden"
+                          >
+                            <span
+                              class="text-[9px] px-1.5 py-0.5 theme-surface-raised theme-surface-muted theme-text-secondary rounded-md font-medium border theme-border-subtle theme-border truncate min-w-0"
+                              :title="item.work.dubbing_projects.studios.name"
+                            >
+                              {{ item.work.dubbing_projects.studios.name }}
+                            </span>
+                          </div>
+                        </div>
+                      </NuxtLink>
+
+                      <!-- Column 2: Original Actor / Character -->
+                      <div
+                        class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start border-t theme-border-subtle theme-border sm:border-t-0 pt-3 sm:pt-0"
+                      >
+                        <PortraitFrame
+                          class="w-16 sm:w-full sm:mb-3"
+                          :src="imageFor(characterRequest(item))?.src"
+                          :image-source="imageFor(characterRequest(item))?.source"
+                          :name="item.data.character"
+                          :alt="item.data.character || ''"
+                          @error="reportImageError(characterRequest(item))"
                         >
                           <div
-                            class="w-16 sm:w-full aspect-[2/3] rounded-xl overflow-hidden theme-surface-raised theme-surface-muted sm:mb-3 flex-shrink-0"
+                            v-if="showPerformanceBadge(item.work.performance)"
+                            class="absolute bottom-1 left-1 right-1 flex justify-center"
                           >
-                            <NuxtImg
-                              format="webp"
-                              decoding="async"
-                              loading="lazy"
-                              v-if="item.media.poster_path"
-                              :src="
-                                resolveImageUrl(
-                                  item.media.poster_path,
-                                  item.work.dubbing_projects?.content_type,
-                                )
-                              "
-                              :alt="getMediaTitle(item.media)"
-                              class="w-full h-full object-cover transition-transform duration-300"
-                            />
-                            <div
-                              v-else
-                              class="w-full h-full flex items-center justify-center theme-text-muted"
-                            >
-                              <ClapperboardIcon class="w-6 h-6 opacity-20" />
-                            </div>
-                          </div>
-                          <div class="flex flex-col min-w-0 flex-1">
                             <span
-                              class="text-[10px] theme-text-muted font-semibold uppercase tracking-wider mb-0.5"
-                              >{{ item.sortDate ? item.sortDate.split("-")[0] : "" }}</span
+                              class="bg-black/70 backdrop-blur text-white text-[9px] px-2 py-0.5 rounded-full truncate max-w-full font-medium inline-block min-w-0"
                             >
-                            <span
-                              class="font-bold text-sm theme-text leading-tight line-clamp-2"
-                              :title="getMediaTitle(item.media)"
-                              >{{ getMediaTitle(item.media) }}</span
-                            >
-                            <div
-                              v-if="item.work.dubbing_projects?.studios"
-                              class="mt-1 flex min-w-0 overflow-hidden"
-                            >
-                              <span
-                                class="text-[9px] px-1.5 py-0.5 theme-surface-raised theme-surface-muted theme-text-secondary rounded-md font-medium border theme-border-subtle theme-border truncate min-w-0"
-                                :title="item.work.dubbing_projects.studios.name"
-                              >
-                                {{ item.work.dubbing_projects.studios.name }}
-                              </span>
-                            </div>
+                              {{
+                                $te(`performance.${item.work.performance}`)
+                                  ? $t(`performance.${item.work.performance}`)
+                                  : item.work.performance
+                              }}
+                            </span>
                           </div>
-                        </NuxtLink>
-
-                        <!-- Column 2: Original Actor / Character -->
-                        <div
-                          class="flex flex-row sm:flex-col min-w-0 gap-4 sm:gap-0 items-center sm:items-start border-t theme-border-subtle theme-border sm:border-t-0 pt-3 sm:pt-0"
-                        >
-                          <PortraitFrame
-                            class="w-16 sm:w-full sm:mb-3"
-                            :src="imageFor(characterRequest(item))?.src"
-                            :image-source="imageFor(characterRequest(item))?.source"
-                            :name="item.data.character"
-                            :alt="item.data.character || ''"
-                            @error="reportImageError(characterRequest(item))"
+                        </PortraitFrame>
+                        <div class="flex flex-col min-w-0 flex-1">
+                          <span
+                            class="text-[10px] theme-text-muted font-semibold uppercase tracking-wider mb-0.5"
+                            >{{ $t("details.as") }}</span
                           >
-                            <div
-                              v-if="item.work.performance"
-                              class="absolute bottom-1 left-1 right-1 flex justify-center"
-                            >
-                              <span
-                                class="bg-black/70 backdrop-blur text-white text-[9px] px-2 py-0.5 rounded-full truncate max-w-full font-medium inline-block min-w-0"
-                              >
-                                {{
-                                  $te(`performance.${item.work.performance}`)
-                                    ? $t(`performance.${item.work.performance}`)
-                                    : item.work.performance
-                                }}
-                              </span>
-                            </div>
-                          </PortraitFrame>
-                          <div class="flex flex-col min-w-0 flex-1">
-                            <span
-                              class="text-[10px] theme-text-muted font-semibold uppercase tracking-wider mb-0.5"
-                              >{{ $t("details.as") }}</span
-                            >
-                            <span
-                              class="font-medium text-sm theme-text-secondary leading-tight line-clamp-2"
-                              >{{ item.data.character || $t("details.unknownCharacter") }}</span
-                            >
-                            <CreditStatusBadge
-                              class="mt-1 self-start"
-                              :status="item.work.reviewed_status"
-                            />
-                          </div>
+                          <span
+                            class="font-medium text-sm theme-text-secondary leading-tight line-clamp-2"
+                            >{{ item.data.character || $t("details.unknownCharacter") }}</span
+                          >
+                          <CreditStatusBadge
+                            class="mt-1 self-start"
+                            :status="item.work.reviewed_status"
+                          />
                         </div>
                       </div>
                     </div>
-                  </template>
-                </PaginatedResponsiveGrid>
+                  </div>
+                </div>
               </div>
             </div>
-            <PaginationControls
-              :page="currentWorksPage"
-              :total-items="worksTotal"
-              scroll-target-id="voice-actor-works-results"
-              :label="$t('voiceActor.actorGroups')"
-              :page-size="worksPageSize"
-              @update:page="setWorksPage"
-            />
+            <ShowMoreButton :remaining-count="remainingGroupedWorks" @click="showMoreWorks" />
           </template>
         </section>
       </template>
@@ -706,7 +650,7 @@ import PersonDetailsLayout from "../../components/layout/PersonDetailsLayout.vue
 import {
   useVoiceActorData,
   groupVoiceActorWorks,
-  paginateVoiceActorWorkItems,
+  sliceVoiceActorWorkGroups,
   type VoiceActorWorkGroup,
   APP_LOCALES,
   PICTURE_LICENSES,
@@ -732,6 +676,8 @@ import { useCharacterImages } from "../../composables/useCharacterImages";
 import { useCharacterImageViewport } from "../../composables/useCharacterImageViewport";
 import { computed, ref, watch } from "vue";
 import { refDebounced } from "@vueuse/core";
+import DetailsEditLink from "../../components/layout/details/DetailsEditLink.vue";
+import DetailsReportButton from "../../components/layout/details/DetailsReportButton.vue";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
 import {
@@ -1014,9 +960,8 @@ useHead({
 });
 
 const displayMode = ref<"grouped" | "list">("grouped");
-const sortMode = ref<"newest" | "oldest">("newest");
+const sortMode = ref<"popular" | "newest" | "oldest">("popular");
 const activeTab = ref<string>("all");
-const { page: worksPage, setPage: setWorksPage } = useUrlPagination("worksPage");
 
 const filteredWorks = computed(() => {
   const works = filteredEnhancedWork.value.filter((item) => {
@@ -1027,12 +972,16 @@ const filteredWorks = computed(() => {
   });
 
   return [...works].sort((left, right) => {
+    if (sortMode.value === "popular") {
+      const voteOrder = (right.media.vote_count ?? 0) - (left.media.vote_count ?? 0);
+      if (voteOrder !== 0) return voteOrder;
+      return right.sortDate.localeCompare(left.sortDate);
+    }
     const dateOrder = left.sortDate.localeCompare(right.sortDate);
     return sortMode.value === "oldest" ? dateOrder : -dateOrder;
   });
 });
 type VoiceActorWorkItem = (typeof filteredWorks.value)[number];
-type VoiceActorCollectionItem = VoiceActorWorkItem | VoiceActorWorkGroup<VoiceActorWorkItem>;
 
 function getMediaTitle(media: VoiceActorWorkItem["media"]): string {
   if ("title" in media && media.title) return media.title;
@@ -1040,30 +989,28 @@ function getMediaTitle(media: VoiceActorWorkItem["media"]): string {
   return "";
 }
 
-function isVoiceActorWorkGroup(
-  item: VoiceActorCollectionItem,
-): item is VoiceActorWorkGroup<VoiceActorWorkItem> {
-  return "works" in item;
+function showPerformanceBadge(performance: string | null | undefined): boolean {
+  const normalized = performance?.trim().toLowerCase();
+  return Boolean(normalized && normalized !== "dialogues");
 }
 
-const workCollection = computed<VoiceActorCollectionItem[]>(() =>
-  displayMode.value === "grouped" ? groupVoiceActorWorks(filteredWorks.value) : filteredWorks.value,
-);
-const worksPageSize = computed(() => (displayMode.value === "grouped" ? 12 : 20));
-const worksPageData = computed(() =>
-  paginateVoiceActorWorkItems(workCollection.value, worksPage.value, worksPageSize.value),
-);
+const VOICE_ACTOR_WORKS_BATCH_SIZE = 30;
+const visibleWorksCount = ref(VOICE_ACTOR_WORKS_BATCH_SIZE);
+const worksTotal = computed(() => filteredWorks.value.length);
 const worksItems = computed(() =>
-  worksPageData.value.data.filter(
-    (item): item is VoiceActorWorkItem => !isVoiceActorWorkGroup(item),
-  ),
+  displayMode.value === "list" ? filteredWorks.value.slice(0, visibleWorksCount.value) : [],
 );
-const groupPages = ref<Record<string, number>>({});
+const allGroupedWorks = computed(() =>
+  displayMode.value === "grouped" ? groupVoiceActorWorks(filteredWorks.value) : [],
+);
 const groupedWorks = computed(() =>
-  worksPageData.value.data.filter(isVoiceActorWorkGroup).map((group) => ({
-    ...group,
-    pageData: paginateVoiceActorWorkItems(group.works, groupPages.value[group.key] ?? 1, 12),
-  })),
+  sliceVoiceActorWorkGroups(allGroupedWorks.value, visibleWorksCount.value),
+);
+const visibleGroupedWorksCount = computed(() =>
+  groupedWorks.value.reduce((sum, group) => sum + group.works.length, 0),
+);
+const remainingGroupedWorks = computed(() =>
+  Math.max(0, worksTotal.value - visibleGroupedWorksCount.value),
 );
 // Only visible work cards are looked up, lazily after hydration.
 function characterRequest(item: VoiceActorWorkItem) {
@@ -1078,7 +1025,7 @@ function characterRequest(item: VoiceActorWorkItem) {
   };
 }
 const characterImageRequests = computed(() =>
-  [...worksItems.value, ...groupedWorks.value.flatMap((group) => group.pageData.data)].map(
+  [...worksItems.value, ...groupedWorks.value.flatMap((group) => group.works)].map(
     characterRequest,
   ),
 );
@@ -1087,8 +1034,13 @@ const { activeRequests, observe: observeCharacterImages } =
 const { imageFor, reportImageError } = useCharacterImages(activeRequests, {
   batchProductions: true,
 });
-const worksTotal = computed(() => worksPageData.value.pagination.totalItems);
-const currentWorksPage = computed(() => worksPageData.value.pagination.page);
+
+function showMoreWorks() {
+  const currentlyVisible =
+    displayMode.value === "grouped" ? visibleGroupedWorksCount.value : worksItems.value.length;
+  visibleWorksCount.value =
+    Math.max(visibleWorksCount.value, currentlyVisible) + VOICE_ACTOR_WORKS_BATCH_SIZE;
+}
 
 const CATEGORY_TABS_CONFIG = [
   { id: "all", labelKey: "search.all", icon: LayersIcon },
@@ -1197,7 +1149,6 @@ const resolveImageUrl = (path: string | undefined | null, mediaType?: string | n
   ) ?? "";
 
 watch([searchQuery, activeTab, sortMode, displayMode], () => {
-  groupPages.value = {};
-  void setWorksPage(1);
+  visibleWorksCount.value = VOICE_ACTOR_WORKS_BATCH_SIZE;
 });
 </script>

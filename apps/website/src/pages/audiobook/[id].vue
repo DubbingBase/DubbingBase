@@ -98,15 +98,15 @@
             {{ $t("audiobook.noCast") }}
           </div>
 
-          <PaginatedResponsiveGrid
+          <ProgressiveResponsiveGrid
             v-else
             :items="castItems"
             :total-items="castTotal"
-            :page="castPage"
-            :page-size="12"
+            :batch-size="MEDIA_CAST_PAGE_SIZE"
+            :loading="loadingMoreCast"
             grid-class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6"
             :item-key="(item) => item.work_id"
-            @update:page="setCastPage"
+            @show-more="loadMoreCast"
           >
             <template #default="{ item }">
               <div
@@ -164,7 +164,7 @@
                 </div>
               </div>
             </template>
-          </PaginatedResponsiveGrid>
+          </ProgressiveResponsiveGrid>
         </section>
       </template>
     </MediaDetailsLayout>
@@ -183,7 +183,8 @@ import {
   fetchDetailCollection,
   resolveDetailCollectionProject,
 } from "@app/shared-logic";
-import { ref, computed, watch } from "vue";
+import { ref, computed } from "vue";
+import { MEDIA_CAST_PAGE_SIZE } from "../../utils/media-cast";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { refDebounced } from "@vueuse/core";
@@ -238,7 +239,6 @@ const isReportModalOpen = ref(false);
 const currentUrl = computed(() => route.fullPath);
 const siteUrl = useSiteConfig().url;
 const pageUrl = computed(() => absoluteUrl(siteUrl, localePath(`/audiobook/${audiobookId.value}`)));
-const { page: castPage, setPage: setCastPage } = useUrlPagination("castPage");
 
 // Instant Hydration Data Fetching
 const { data, pending, error } = await useAsyncData(
@@ -284,38 +284,27 @@ const getDisplayLanguage = useDubbingLanguageLabel();
 const searchInput = ref("");
 const debouncedSearch = refDebounced(searchInput, 150);
 
-watch([debouncedSearch, activeDubId], ([search, dub], [previousSearch, previousDub]) => {
-  if (
-    search !== previousSearch ||
-    (typeof previousDub === "number" &&
-      previousDub > 0 &&
-      typeof dub === "number" &&
-      dub > 0 &&
-      dub !== previousDub)
-  ) {
-    void setCastPage(1);
-  }
-});
-
-const { data: castData } = await useAsyncData(
-  () =>
-    `audiobook-cast-${audiobookId.value}-${activeDubId.value}-${castPage.value}-${debouncedSearch.value}`,
-  () =>
+const {
+  items: castItems,
+  totalItems: castTotal,
+  loadingMore: loadingMoreCast,
+  loadMore: loadMoreCast,
+} = await useProgressiveDetailCollection<MediaWorkCastCard>({
+  key: () => `audiobook-cast-${audiobookId.value}-${activeDubId.value}-${debouncedSearch.value}`,
+  fetchPage: (page) =>
     activeDubId.value
       ? fetchDetailCollection<MediaWorkCastCard>({
           collection: "media-cast",
           id: audiobookId.value,
           type: "audiobook",
           projectId: activeDubId.value,
-          page: castPage.value,
-          pageSize: 12,
+          page,
+          pageSize: MEDIA_CAST_PAGE_SIZE,
           query: debouncedSearch.value,
         })
       : Promise.resolve(null),
-  { watch: [activeDubId, castPage, debouncedSearch] },
-);
-const castTotal = computed(() => castData.value?.pagination.totalItems || 0);
-const castItems = computed(() => castData.value?.data || []);
+  watch: [activeDubId, debouncedSearch],
+});
 
 // SEO Meta
 useHead({

@@ -21,15 +21,24 @@ function crew(count: number) {
 }
 
 describe("DetailsCrewList", () => {
-  it("renders one bounded page of crew cards, however large the crew", async () => {
-    const size = MEDIA_CAST_PAGE_SIZE * 3 + 5;
+  it("renders bounded batches of crew cards and reveals more on demand", async () => {
+    const size = MEDIA_CAST_PAGE_SIZE * 2 + 5;
     const list = await mountSuspended(DetailsCrewList, { props: { crew: crew(size) } });
 
     expect(list.findAll("a[aria-label^='Person']").length).toBeLessThanOrEqual(
       MEDIA_CAST_PAGE_SIZE,
     );
+    expect(list.findAll("nav")).toHaveLength(0);
     expect(list.text()).toContain("Person 000");
     expect(list.text()).not.toContain(`Person ${String(size - 1).padStart(3, "0")}`);
+
+    await list.get("button").trigger("click");
+    expect(list.text()).toContain(`Person ${String(MEDIA_CAST_PAGE_SIZE).padStart(3, "0")}`);
+    expect(list.text()).not.toContain(`Person ${String(size - 1).padStart(3, "0")}`);
+
+    await list.get("button").trigger("click");
+    expect(list.text()).toContain(`Person ${String(size - 1).padStart(3, "0")}`);
+    expect(list.find("button").exists()).toBe(false);
   });
 
   it("links a person to their voice-actor page only when they have voiced credits", async () => {

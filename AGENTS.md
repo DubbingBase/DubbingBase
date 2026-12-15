@@ -94,7 +94,7 @@ Configure once from the repository root with `doppler setup`, selecting project 
 - **Data Grids**: Use **RevoGrid** (`@revolist/vue3-datagrid`) for complex tables.
 - **Charts**: Use **Chart.js** via `vue-chartjs`.
 - **Route Performance & Caching**: Follow [the website cache architecture skill](.agents/skills/website-cache-architecture/SKILL.md) when changing freshness, response headers, or persistent provider caching.
-- **Progressive DOM Windowing**: Keep dynamic rosters and long card lists bounded. Use `PaginatedResponsiveGrid` or an equivalent bounded rendering pattern; do not render hundreds of cards at once.
+- **Progressive DOM Windowing**: Keep dynamic rosters and long card lists bounded. Use `ProgressiveResponsiveGrid` (or `ShowMoreButton` for tables) or an equivalent bounded rendering pattern; do not render hundreds of cards at once.
   - **Client-side Search Filtering**: When filtering in-memory arrays via text search inputs, always debounce the query with `refDebounced(query, 150)` from `@vueuse/core` to prevent frame drops while typing.
   - **Resource Hints & Image Optimization**: Media pages must declare `preconnect` and `dns-prefetch` links in `useHead.link` for external CDNs (`https://image.tmdb.org`, `https://thetvdb.com`, `https://images.igdb.com`). Always add `loading="lazy"` and `decoding="async"` to non-hero `NuxtImg` elements.
 
