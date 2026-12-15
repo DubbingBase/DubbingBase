@@ -30,15 +30,15 @@
       {{ t("browse.empty", { type: t(typeLabelKeys[type]) }) }}
     </p>
 
-    <PaginatedResponsiveGrid
+    <ProgressiveResponsiveGrid
       v-else
       :items="items"
-      :page="page"
-      :page-size="pagination.pageSize"
-      :total-items="pagination.totalItems"
+      :total-items="totalItems"
+      :batch-size="CATALOG_PAGE_SIZE"
+      :loading="loadingMore"
       grid-class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:gap-6 lg:grid-cols-4 xl:grid-cols-5"
       :item-key="itemKey"
-      @page-change="changePage"
+      @show-more="loadMore"
     >
       <template #default="{ item }">
         <NuxtLink :to="localePath(item.href)" class="group block">
@@ -73,12 +73,12 @@
           </h2>
         </NuxtLink>
       </template>
-    </PaginatedResponsiveGrid>
+    </ProgressiveResponsiveGrid>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import type { PaginatedResponse } from "@app/shared-logic";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { absoluteUrl, collectionPageNodes, jsonLdScript } from "../utils/structured-data";
@@ -97,7 +97,7 @@ const props = defineProps<{ type: CatalogType }>();
 const { t, locale } = useI18n();
 const localePath = useLocalePathPrefix();
 const siteUrl = useSiteConfig().url;
-const page = ref(1);
+const CATALOG_PAGE_SIZE = 24;
 const listingPaths: Record<CatalogType, string> = {
   game: "/games",
   audiobook: "/audiobooks",
@@ -113,26 +113,15 @@ const typeLabelKeys: Record<CatalogType, string> = {
   toy: "search.toy",
 };
 
-const { data, pending, error } = await useAsyncData(
-  () => `media-catalog:${props.type}:${page.value}`,
-  () =>
-    $fetch<PaginatedResponse<CatalogItem>>("/api/media-catalog", {
-      query: { type: props.type, page: page.value, pageSize: 12 },
-    }),
-  {
-    watch: [page],
-    getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
-  },
-);
-
-const items = computed(() => data.value?.data ?? []);
-const pagination = computed(
-  () => data.value?.pagination ?? { page: 1, pageSize: 12, totalItems: 0, totalPages: 1 },
-);
-
-const changePage = (nextPage: number): void => {
-  page.value = nextPage;
-};
+const { items, firstPageItems, totalItems, pending, error, loadingMore, loadMore } =
+  await useProgressiveDetailCollection<CatalogItem>({
+    key: () => `media-catalog:${props.type}`,
+    fetchPage: (page) =>
+      $fetch<PaginatedResponse<CatalogItem>>("/api/media-catalog", {
+        query: { type: props.type, page, pageSize: CATALOG_PAGE_SIZE },
+      }),
+    cacheHydration: true,
+  });
 
 const itemKey = (item: CatalogItem): number => item.id;
 
@@ -162,17 +151,14 @@ useHead({
             { name: typeLabel, url },
           ],
           // Only the first page is what the server renders and what crawlers get.
-          items:
-            page.value === 1
-              ? items.value.map((item) => ({
-                  name: item.title,
-                  url: absoluteUrl(siteUrl, localePath(item.href)),
-                  image: mediaImage(
-                    item.coverUrl,
-                    props.type === "game" ? { igdbSize: "cover_big" } : undefined,
-                  ),
-                }))
-              : undefined,
+          items: firstPageItems.value.map((item) => ({
+            name: item.title,
+            url: absoluteUrl(siteUrl, localePath(item.href)),
+            image: mediaImage(
+              item.coverUrl,
+              props.type === "game" ? { igdbSize: "cover_big" } : undefined,
+            ),
+          })),
         }),
       ),
     ];

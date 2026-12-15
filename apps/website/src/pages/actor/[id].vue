@@ -34,26 +34,7 @@
       </template>
 
       <template #actions>
-        <button
-          type="button"
-          @click="openReportModal"
-          class="text-sm theme-text-muted theme-hover-danger-text transition-colors flex items-center gap-2"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="w-4 h-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-            <line x1="4" y1="22" x2="4" y2="15" />
-          </svg>
-          {{ t("report.button", "Signaler cette fiche") }}
-        </button>
+        <DetailsReportButton @click="openReportModal" />
       </template>
 
       <template #content>
@@ -110,14 +91,11 @@
           </div>
 
           <div v-if="voiceActorsTotal > 0" @click="navigateActorCard">
-            <PaginatedResponsiveGrid
+            <ProgressiveResponsiveGrid
               :items="voiceActorItems"
-              :pagination-label="$t('actor.voices')"
-              :page="voicesPage"
-              :page-size="12"
+              :batch-size="12"
               grid-class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
               :item-key="(va) => va.id"
-              @update:page="setVoicesPage"
             >
               <template #default="{ item: va }">
                 <a
@@ -157,7 +135,7 @@
                   }}</span>
                 </a>
               </template>
-            </PaginatedResponsiveGrid>
+            </ProgressiveResponsiveGrid>
           </div>
           <div
             v-else
@@ -185,15 +163,14 @@
           </div>
 
           <div v-else @click="navigateActorCard">
-            <PaginatedResponsiveGrid
+            <ProgressiveResponsiveGrid
               :items="filmographyItems"
-              :pagination-label="$t('voiceActor.filmography')"
               :total-items="filmographyTotal"
-              :page="filmographyPage"
-              :page-size="12"
+              :batch-size="12"
+              :loading="loadingMoreFilmography"
               grid-class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6"
               :item-key="(item) => `${item.media_type}-${item.id}`"
-              @update:page="setFilmographyPageWithData"
+              @show-more="showMoreFilmography"
             >
               <template #default="{ item }">
                 <div
@@ -392,7 +369,7 @@
                   </div>
                 </div>
               </template>
-            </PaginatedResponsiveGrid>
+            </ProgressiveResponsiveGrid>
           </div>
         </section>
       </template>
@@ -431,6 +408,7 @@ import {
   validHttpUrl,
 } from "../../utils/structured-data";
 import type { ProfilePage, WithContext } from "schema-dts";
+import DetailsReportButton from "../../components/layout/details/DetailsReportButton.vue";
 
 const mediaImage = useMediaImage();
 useSupabasePreconnect();
@@ -467,16 +445,15 @@ const actorLanguage = computed(
 const siteUrl = useSiteConfig().url;
 const pageUrl = computed(() => new URL(actorLocalePath(`/actor/${id}`), siteUrl).href);
 const currentUrl = computed(() => new URL(route.fullPath, siteUrl).href);
-const { page: voicesPage, setPage: setVoicesPage } = useUrlPagination("voicesPage");
-const { page: filmographyPage, setPage: setFilmographyPageUrl } =
-  useUrlPagination("filmographyPage");
+const visibleFilmographyCount = ref(12);
+const loadingMoreFilmography = ref(false);
 
 const { data: initialData, error } = await useAsyncData(
   `actor-${id}`,
   () =>
     fetchActorData(id, {
       projection: "actor-page",
-      filmographyPage: filmographyPage.value,
+      filmographyPage: 1,
       lang: actorLanguage.value,
     }),
   {
@@ -501,8 +478,8 @@ const {
   loadActorData,
 } = useActorData(initialData, {
   filmographyPagination: computed(() => ({
-    page: filmographyPage.value,
-    pageSize: 12,
+    page: 1,
+    pageSize: visibleFilmographyCount.value,
   })),
   language: actorLanguage,
 });
@@ -518,16 +495,21 @@ watch(debouncedSearch, async (val) => {
   searchQuery.value = val;
 });
 watch([searchQuery, selectedLanguage], () => {
-  void setVoicesPage(1);
-  void setFilmographyPageUrl(1);
-});
-watch(filmographyPage, () => {
-  if (!filmographyComplete.value) void loadActorData(id);
+  visibleFilmographyCount.value = 12;
 });
 
-async function setFilmographyPageWithData(page: number): Promise<void> {
-  if (!filmographyComplete.value && !(await loadActorData(id))) return;
-  await setFilmographyPageUrl(page);
+async function showMoreFilmography(): Promise<void> {
+  if (loadingMoreFilmography.value) return;
+  if (!filmographyComplete.value) {
+    loadingMoreFilmography.value = true;
+    try {
+      const loaded = await loadActorData(id);
+      if (!loaded) return;
+    } finally {
+      loadingMoreFilmography.value = false;
+    }
+  }
+  visibleFilmographyCount.value += 12;
 }
 
 const voiceActorItems = filteredUniqueVoiceActorsByLanguage;

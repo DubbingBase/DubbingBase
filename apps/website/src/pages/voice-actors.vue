@@ -62,14 +62,14 @@
 
     <!-- Actors Grid -->
     <div v-else>
-      <PaginatedResponsiveGrid
+      <ProgressiveResponsiveGrid
         :items="filteredActors"
-        :page-size="pageSize"
-        :page="page"
         :total-items="totalActors"
+        :batch-size="pageSize"
+        :loading="loadingMoreActors"
         grid-class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6 md:gap-8 pt-4"
         :item-key="(actor) => actor.id"
-        @update:page="page = $event"
+        @show-more="loadMoreActors"
       >
         <template #default="{ item: actor }">
           <NuxtLink
@@ -106,7 +106,7 @@
             </h2>
           </NuxtLink>
         </template>
-      </PaginatedResponsiveGrid>
+      </ProgressiveResponsiveGrid>
       <span class="block text-xs theme-text-muted mt-4">{{
         $t("studio.actorsCount", {
           shown: filteredActors.length,
@@ -119,7 +119,7 @@
 
 <script setup lang="ts">
 import { absoluteUrl, collectionPageNodes, jsonLdScript } from "../utils/structured-data";
-import { ref, computed, watch } from "vue";
+import { ref, computed } from "vue";
 import { refDebounced } from "@vueuse/core";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
@@ -147,11 +147,6 @@ interface VoiceActorPage {
 }
 
 const pageSize = 48;
-const page = ref(1);
-
-watch(debouncedSearch, () => {
-  page.value = 1;
-});
 
 useHead({
   title: computed(() => t("seo.voiceActorsPageTitle")),
@@ -168,38 +163,42 @@ useHead({
 });
 
 const {
-  data,
+  items: filteredActors,
+  firstPageItems: firstPageActors,
+  totalItems: totalActors,
   pending: isLoading,
   error,
-} = useAsyncData(
-  "voice-actors-page",
-  async () => {
-    return await $fetch<VoiceActorPage>("/api/list-voice-actors", {
+  loadingMore: loadingMoreActors,
+  loadMore: loadMoreActors,
+} = await useProgressiveDetailCollection<VoiceActorSummary>({
+  key: () => `voice-actors-page:${debouncedSearch.value.trim()}`,
+  fetchPage: async (page) => {
+    const response = await $fetch<VoiceActorPage>("/api/list-voice-actors", {
       query: {
         limit: pageSize,
-        offset: (page.value - 1) * pageSize,
+        offset: (page - 1) * pageSize,
         query: debouncedSearch.value.trim() || undefined,
         view: "directory",
       },
     });
+    return {
+      data: response.voice_actors,
+      pagination: {
+        page,
+        pageSize,
+        totalItems: response.total,
+        totalPages: Math.max(1, Math.ceil(response.total / pageSize)),
+      },
+    };
   },
-  {
-    getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
-    watch: [debouncedSearch, page],
-  },
-);
-
-// Filtrage local simple avec debounce
-const filteredActors = computed(() => {
-  return data.value?.voice_actors ?? [];
+  watch: [debouncedSearch],
+  cacheHydration: true,
 });
-
-const totalActors = computed(() => data.value?.total ?? 0);
 
 useHead({
   script: computed(() => {
     // Only the unfiltered first page is what the server renders and what crawlers get.
-    const isFirstPage = debouncedSearch.value.trim() === "" && page.value === 1;
+    const isUnfiltered = debouncedSearch.value.trim() === "";
     return [
       jsonLdScript(
         collectionPageNodes({
@@ -214,8 +213,8 @@ useHead({
               url: absoluteUrl(siteUrl, localePath("/voice-actors")),
             },
           ],
-          items: isFirstPage
-            ? filteredActors.value.map((actor) => ({
+          items: isUnfiltered
+            ? firstPageActors.value.map((actor) => ({
                 name: [actor.firstname, actor.lastname].filter(Boolean).join(" "),
                 url: absoluteUrl(siteUrl, localePath(`/voice-actor/${actor.id}`)),
                 image: mediaImage(actor.profile_picture_url, {

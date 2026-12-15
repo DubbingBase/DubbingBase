@@ -65,17 +65,41 @@ export function groupVoiceActorWorks<T extends VoiceActorWorkLike>(
   }
 
   return Array.from(groups.values()).sort((left, right) => {
-    const countOrder = right.worksCount - left.worksCount;
-    if (countOrder !== 0) return countOrder;
-
+    // Keep identified actors ahead of unresolved/unknown credits regardless of count.
     if (left.actorId === null && right.actorId !== null) return 1;
     if (left.actorId !== null && right.actorId === null) return -1;
+
+    const countOrder = right.worksCount - left.worksCount;
+    if (countOrder !== 0) return countOrder;
 
     const nameOrder = (left.actor.name || "").localeCompare(right.actor.name || "", "en");
     if (nameOrder !== 0) return nameOrder;
 
     return (left.actorId || 0) - (right.actorId || 0);
   });
+}
+
+/**
+ * Selects whole ordered actor groups until the visible work count reaches at
+ * least `limit`, never splitting a group across batches.
+ */
+export function sliceVoiceActorWorkGroups<T extends VoiceActorWorkLike>(
+  groups: readonly VoiceActorWorkGroup<T>[],
+  limit: number,
+): VoiceActorWorkGroup<T>[] {
+  const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 0;
+  if (safeLimit === 0) return [];
+
+  const visibleGroups: VoiceActorWorkGroup<T>[] = [];
+  let loadedWorks = 0;
+
+  for (const group of groups) {
+    if (loadedWorks >= safeLimit) break;
+    visibleGroups.push(group);
+    loadedWorks += group.works.length;
+  }
+
+  return visibleGroups;
 }
 
 export function paginateVoiceActorWorks<T extends VoiceActorWorkLike>(

@@ -162,9 +162,10 @@
           <DetailsEmptyState v-if="character.appearances.length === 0">
             {{ $t("character.noCredits") }}
           </DetailsEmptyState>
-          <PaginatedResponsiveGrid
+          <ProgressiveResponsiveGrid
             v-else
             :items="appearances"
+            :batch-size="12"
             :item-key="(appearance) => appearance.project.id"
             grid-class="grid gap-4"
           >
@@ -245,7 +246,7 @@
                 </ul>
               </article>
             </template>
-          </PaginatedResponsiveGrid>
+          </ProgressiveResponsiveGrid>
         </section>
       </div>
     </DetailsPage>

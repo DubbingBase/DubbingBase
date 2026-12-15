@@ -68,20 +68,20 @@
 
           <DetailsEmptyState v-if="castTotal === 0">{{ $t("toy.noVoicesYet") }}</DetailsEmptyState>
 
-          <PaginatedResponsiveGrid
+          <ProgressiveResponsiveGrid
             v-else
             :items="castItems"
             :total-items="castTotal"
-            :page="castPage"
-            :page-size="12"
+            :batch-size="MEDIA_CAST_PAGE_SIZE"
+            :loading="loadingMoreCast"
             grid-class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
             :item-key="(item) => item.work_id"
-            @update:page="setCastPage"
+            @show-more="loadMoreCast"
           >
             <template #default="{ item }">
               <DetailsVoiceCastCard :item="item" :fallback-role="$t('common.roleCharacter')" />
             </template>
-          </PaginatedResponsiveGrid>
+          </ProgressiveResponsiveGrid>
         </section>
       </template>
     </MediaDetailsLayout>
@@ -105,7 +105,8 @@ import {
   validHttpUrl,
 } from "../../utils/structured-data";
 import type { CreativeWork, WithContext } from "schema-dts";
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
+import { MEDIA_CAST_PAGE_SIZE } from "../../utils/media-cast";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import MediaSkeleton from "../../components/MediaSkeleton.vue";
@@ -140,7 +141,6 @@ const toyId = computed(() => {
   return Number.isSafeInteger(num) ? num : 0;
 });
 const isReportModalOpen = ref(false);
-const { page: castPage, setPage: setCastPage } = useUrlPagination("castPage");
 const currentUrl = computed(() => route.fullPath);
 
 const { data, pending, error } = await useAsyncData(
@@ -161,27 +161,27 @@ const activeDubProject = computed(() =>
   resolveDetailCollectionProject(dubbingProjects.value, route.query.dub),
 );
 const activeDubId = computed(() => activeDubProject.value?.id || 0);
-watch(activeDubId, (dub, previousDub) => {
-  if (previousDub > 0 && dub > 0 && dub !== previousDub) void setCastPage(1);
-});
 
-const { data: castData } = await useAsyncData(
-  () => `toy-cast-${toyId.value}-${activeDubId.value}-${castPage.value}`,
-  () =>
+const {
+  items: castItems,
+  totalItems: castTotal,
+  loadingMore: loadingMoreCast,
+  loadMore: loadMoreCast,
+} = await useProgressiveDetailCollection<MediaWorkCastCard>({
+  key: () => `toy-cast-${toyId.value}-${activeDubId.value}`,
+  fetchPage: (page) =>
     activeDubId.value
       ? fetchDetailCollection<MediaWorkCastCard>({
           collection: "media-cast",
           id: toyId.value,
           type: "toy",
           projectId: activeDubId.value,
-          page: castPage.value,
-          pageSize: 12,
+          page,
+          pageSize: MEDIA_CAST_PAGE_SIZE,
         })
       : Promise.resolve(null),
-  { watch: [activeDubId, castPage] },
-);
-const castTotal = computed(() => castData.value?.pagination.totalItems || 0);
-const castItems = computed(() => castData.value?.data || []);
+  watch: [activeDubId],
+});
 
 const getDisplayLanguage = useDubbingLanguageLabel();
 

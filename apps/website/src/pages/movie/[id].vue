@@ -109,15 +109,14 @@
               </span>
             </DetailsCastHeader>
 
-            <PaginatedResponsiveGrid
+            <ProgressiveResponsiveGrid
               :key="searchQuery"
               :items="castCards"
               :total-items="castTotal"
-              :page="castPage"
-              :page-size="MEDIA_CAST_PAGE_SIZE"
+              :batch-size="MEDIA_CAST_PAGE_SIZE"
               grid-class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6"
               :item-key="(actor) => actor.id"
-              @update:page="setCastPage"
+              @show-more="showMoreCast"
             >
               <template #default="{ item: actor }">
                 <div
@@ -318,13 +317,7 @@
                   </div>
                 </div>
               </template>
-            </PaginatedResponsiveGrid>
-            <span class="block text-xs theme-text-muted mt-4">{{
-              $t("media.rolesCount", {
-                shown: castItems.length,
-                total: castTotal,
-              })
-            }}</span>
+            </ProgressiveResponsiveGrid>
           </div>
           <div
             v-if="activeTab === 'crew'"
@@ -610,12 +603,18 @@ const formattedCast = computed<DisplayCastActor[]>(() => {
 
 const searchQuery = ref("");
 const searchInput = ref("");
-const { page: castPage, setPage: setCastPage } = useUrlPagination("castPage");
+const visibleCastCount = ref(MEDIA_CAST_PAGE_SIZE);
 const debouncedSearch = refDebounced(searchInput, 150);
 watch(debouncedSearch, (val) => {
   searchQuery.value = val;
 });
-watch([searchQuery, () => route.query.dub], () => void setCastPage(1));
+watch([searchQuery, () => route.query.dub], () => {
+  visibleCastCount.value = MEDIA_CAST_PAGE_SIZE;
+});
+
+function showMoreCast() {
+  visibleCastCount.value += MEDIA_CAST_PAGE_SIZE;
+}
 
 const filteredCast = computed(() => {
   const cast = formattedCast.value;
@@ -640,8 +639,7 @@ const filteredCast = computed(() => {
 });
 const castTotal = computed(() => filteredCast.value.length);
 const castItems = computed(() => {
-  const start = (castPage.value - 1) * MEDIA_CAST_PAGE_SIZE;
-  return filteredCast.value.slice(start, start + MEDIA_CAST_PAGE_SIZE).map((actor) => {
+  return filteredCast.value.slice(0, visibleCastCount.value).map((actor) => {
     return {
       ...actor,
       characterImageRequest: characterRequest(actor),

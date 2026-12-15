@@ -85,15 +85,13 @@
           <h2 class="text-2xl font-bold mb-6">
             {{ $t("details.seasons") }}
           </h2>
-          <PaginatedResponsiveGrid
+          <ProgressiveResponsiveGrid
             :items="seasonItems"
-            :pagination-label="$t('details.seasons')"
             :total-items="seasonTotal"
-            :page="seasonsPage"
-            :page-size="12"
+            :batch-size="12"
             grid-class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 md:gap-6"
             :item-key="(season) => season.season_number"
-            @update:page="setSeasonsPage"
+            @show-more="showMoreSeasons"
           >
             <template #default="{ item: season }">
               <NuxtLink
@@ -133,7 +131,7 @@
                 </div>
               </NuxtLink>
             </template>
-          </PaginatedResponsiveGrid>
+          </ProgressiveResponsiveGrid>
         </section>
 
         <!-- Voice Cast -->
@@ -169,16 +167,14 @@
               </span>
             </DetailsCastHeader>
 
-            <PaginatedResponsiveGrid
+            <ProgressiveResponsiveGrid
               :key="searchQuery"
               :items="castCards"
-              :pagination-label="$t('details.castAndCrew')"
               :total-items="castTotal"
-              :page="castPage"
-              :page-size="MEDIA_CAST_PAGE_SIZE"
+              :batch-size="MEDIA_CAST_PAGE_SIZE"
               grid-class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6"
               :item-key="(actor) => actor.id"
-              @update:page="setCastPage"
+              @show-more="showMoreCast"
             >
               <template #default="{ item: actor }">
                 <div
@@ -378,7 +374,7 @@
                   </div>
                 </div>
               </template>
-            </PaginatedResponsiveGrid>
+            </ProgressiveResponsiveGrid>
           </div>
           <div
             v-if="activeTab === 'crew'"
@@ -508,11 +504,16 @@ type ShowSeasonItem = {
   episode_count?: number | null;
 };
 const seasons = computed<ShowSeasonItem[]>(() => serie.value?.seasons || []);
-const { page: seasonsPage, setPage: setSeasonsPage } = useUrlPagination("seasonsPage");
+const visibleSeasonsCount = ref(12);
+watch(showId, () => {
+  visibleSeasonsCount.value = 12;
+});
+function showMoreSeasons() {
+  visibleSeasonsCount.value += 12;
+}
 const seasonTotal = computed(() => seasons.value.length);
 const seasonItems = computed(() => {
-  const start = (seasonsPage.value - 1) * 12;
-  return seasons.value.slice(start, start + 12).map((season) => ({
+  return seasons.value.slice(0, visibleSeasonsCount.value).map((season) => ({
     ...season,
     detailLocation: {
       path: localePath(`/show/${showId.value}/season/${season.season_number}`),
@@ -696,12 +697,18 @@ const formattedCast = computed<DisplayCastActor[]>(() => {
 
 const searchQuery = ref("");
 const searchInput = ref("");
-const { page: requestedCastPage, setPage: setCastPage } = useUrlPagination("castPage");
+const visibleCastCount = ref(MEDIA_CAST_PAGE_SIZE);
 const debouncedSearch = refDebounced(searchInput, 150);
 watch(debouncedSearch, (val) => {
   searchQuery.value = val;
 });
-watch([searchQuery, () => route.query.dub], () => void setCastPage(1));
+watch([searchQuery, () => route.query.dub, showId, activeDubId], () => {
+  visibleCastCount.value = MEDIA_CAST_PAGE_SIZE;
+});
+
+function showMoreCast() {
+  visibleCastCount.value += MEDIA_CAST_PAGE_SIZE;
+}
 
 const filteredCast = computed(() => {
   const cast = formattedCast.value;
@@ -726,15 +733,8 @@ const filteredCast = computed(() => {
   });
 });
 const castTotal = computed(() => filteredCast.value.length);
-// Keep pending or smaller result sets from handing an invalid page to the grid,
-// which would otherwise replace the active route while clamping it.
-const castPage = computed(() => {
-  const totalPages = Math.max(1, Math.ceil(castTotal.value / MEDIA_CAST_PAGE_SIZE));
-  return requestedCastPage.value <= totalPages ? requestedCastPage.value : 1;
-});
 const castItems = computed<ShowDisplayCastActor[]>(() => {
-  const start = (castPage.value - 1) * MEDIA_CAST_PAGE_SIZE;
-  return filteredCast.value.slice(start, start + MEDIA_CAST_PAGE_SIZE).map((actor) => {
+  return filteredCast.value.slice(0, visibleCastCount.value).map((actor) => {
     const roles = actor.roles || [];
     const roleLabel = roles
       .map((role) =>

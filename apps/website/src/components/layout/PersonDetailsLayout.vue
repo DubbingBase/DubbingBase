@@ -7,6 +7,9 @@
         :backdrop-url="backdropUrl"
         image-aspect-ratio="profile"
       >
+        <template v-if="$slots['hero-top-right']" #top-right>
+          <slot name="hero-top-right"></slot>
+        </template>
         <template #metadata>
           <slot name="metadata"></slot>
         </template>

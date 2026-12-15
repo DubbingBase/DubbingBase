@@ -116,14 +116,13 @@
             </span>
           </DetailsCastHeader>
 
-          <PaginatedResponsiveGrid
+          <ProgressiveResponsiveGrid
             :items="castItems"
             :total-items="castTotal"
-            :page="castPage"
-            :page-size="12"
+            :batch-size="MEDIA_CAST_PAGE_SIZE"
             grid-class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6"
             :item-key="(actor) => actor.id"
-            @update:page="setCastPage"
+            @show-more="showMoreCast"
           >
             <template #default="{ item: actor }">
               <div
@@ -306,7 +305,7 @@
                 </div>
               </div>
             </template>
-          </PaginatedResponsiveGrid>
+          </ProgressiveResponsiveGrid>
         </section>
         <section v-else class="text-center py-12 theme-text-muted">
           {{ $t("details.noCast") }}
@@ -387,6 +386,7 @@ import {
   type EpisodePageProjectWorksResponse,
 } from "../../../../../../utils/season-data";
 import {
+  MEDIA_CAST_PAGE_SIZE,
   type CastActorReference,
   type CastWorkReference,
   matchCastWorks,
@@ -420,7 +420,7 @@ const mediaImage = useMediaImage();
 useSupabasePreconnect();
 
 const isReportModalOpen = ref(false);
-const { page: castPage, setPage: setCastPage } = useUrlPagination("castPage");
+const visibleCastCount = ref(MEDIA_CAST_PAGE_SIZE);
 
 const route = useRoute();
 const router = useRouter();
@@ -630,8 +630,12 @@ const searchQuery = ref("");
 const debouncedSearch = refDebounced(searchQuery, 150);
 
 watch([debouncedSearch, activeDubId], () => {
-  void setCastPage(1);
+  visibleCastCount.value = MEDIA_CAST_PAGE_SIZE;
 });
+
+function showMoreCast() {
+  visibleCastCount.value += MEDIA_CAST_PAGE_SIZE;
+}
 
 type EpisodeDisplayCastActor = DisplayCastActor & {
   actorPath?: string;
@@ -718,8 +722,7 @@ const filteredCast = computed(() => {
 });
 const castTotal = computed(() => filteredCast.value.length);
 const castItems = computed<EpisodeDisplayCastActor[]>(() => {
-  const start = (castPage.value - 1) * 12;
-  return filteredCast.value.slice(start, start + 12).map((actor) => {
+  return filteredCast.value.slice(0, visibleCastCount.value).map((actor) => {
     return {
       ...actor,
       actorPath: actor.actorId ? localePath(`/actor/${actor.actorId}`) : undefined,

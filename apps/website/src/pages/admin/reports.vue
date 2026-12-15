@@ -56,14 +56,6 @@
       id="admin-reports-results"
       class="theme-surface-overlay border theme-border rounded-2xl overflow-hidden scroll-mt-36 lg:scroll-mt-20"
     >
-      <PaginationControls
-        v-if="!loading && reports.length > 0"
-        position="top"
-        v-model:page="page"
-        :total-items="totalReports"
-        scroll-target-id="admin-reports-results"
-        :page-size="ADMIN_REPORTS_PAGE_SIZE"
-      />
       <!-- Loading indicator -->
       <div v-if="loading" class="flex flex-col items-center justify-center py-20 space-y-3">
         <div class="animate-spin rounded-full h-9 w-9 border-b-2 border-blue-500"></div>
@@ -160,13 +152,13 @@
           </tbody>
         </table>
       </div>
-      <PaginationControls
-        v-if="!loading && reports.length > 0"
-        v-model:page="page"
-        :total-items="totalReports"
-        scroll-target-id="admin-reports-results"
-        :page-size="ADMIN_REPORTS_PAGE_SIZE"
-      />
+      <div v-if="!loading && remainingReports > 0" class="pb-6">
+        <ShowMoreButton
+          :remaining-count="remainingReports"
+          :loading="loadingMore"
+          @click="loadMoreReports"
+        />
+      </div>
     </div>
 
     <!-- Toast Notifications -->
@@ -188,11 +180,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import {
-  ADMIN_REPORTS_PAGE_SIZE,
-  useAdminReports,
-  type UserReport,
-} from "~/composables/useAdminReports";
+import { useAdminReports, type UserReport } from "~/composables/useAdminReports";
 
 definePageMeta({
   layout: "admin",
@@ -210,12 +198,14 @@ const reportId = computed(() => {
 const { t } = useI18n();
 const { fetchReports: fetchReportPage, updateReportStatus } = useAdminReports();
 
-const page = ref(1);
+const loadedPage = ref(1);
+const loadingMore = ref(false);
 const reports = ref<UserReport[]>([]);
 const totalReports = ref(0);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const updatingStatus = ref<Record<string, boolean>>({});
+let reportRequestVersion = 0;
 
 const toast = ref({
   show: false,
@@ -239,16 +229,19 @@ const {
   pending,
   error: fetchError,
   refresh: fetchReports,
-} = await useAsyncData("admin-reports", () => fetchReportPage(page.value, reportId.value), {
-  watch: [page, reportId],
+} = await useAsyncData("admin-reports", () => fetchReportPage(1, reportId.value), {
+  watch: [reportId],
   getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
 });
 
 watch(
   initialReports,
   (newReports) => {
+    reportRequestVersion += 1;
+    loadedPage.value = 1;
+    loadingMore.value = false;
     if (newReports) {
-      reports.value = newReports.reports;
+      reports.value = [...newReports.reports];
       totalReports.value = newReports.total;
     } else {
       reports.value = [];
@@ -257,6 +250,29 @@ watch(
   },
   { immediate: true },
 );
+
+const remainingReports = computed(() => Math.max(0, totalReports.value - reports.value.length));
+
+async function loadMoreReports() {
+  if (loadingMore.value || remainingReports.value === 0) return;
+  const version = reportRequestVersion;
+  const nextPage = loadedPage.value + 1;
+  loadingMore.value = true;
+  try {
+    const response = await fetchReportPage(nextPage, reportId.value);
+    if (version !== reportRequestVersion) return;
+    reports.value = [...reports.value, ...response.reports];
+    totalReports.value = response.total;
+    loadedPage.value = nextPage;
+  } catch (err: unknown) {
+    console.error("Error loading more reports:", err);
+    showToast(t("common.error"), "error");
+  } finally {
+    if (version === reportRequestVersion) {
+      loadingMore.value = false;
+    }
+  }
+}
 
 watch(
   pending,

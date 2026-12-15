@@ -1,6 +1,11 @@
 <template>
   <div
-    class="relative w-full h-[42vh] min-h-[300px] md:h-[50vh] md:min-h-[400px] overflow-hidden theme-surface-muted theme-surface"
+    class="relative w-full overflow-hidden theme-surface-muted theme-surface"
+    :class="
+      backdropUrl
+        ? 'h-[42vh] min-h-[300px] md:h-[50vh] md:min-h-[400px]'
+        : 'min-h-[240px] md:min-h-[280px]'
+    "
   >
     <div class="absolute inset-0">
       <!-- object-cover crops the backdrop under a dark scrim, so phones take the 780w file even at
@@ -33,6 +38,13 @@
         class="absolute inset-0 bg-gradient-to-t from-[var(--app-color-background)] to-transparent"
       ></div>
       <div v-if="backdropUrl" class="absolute inset-0 theme-backdrop-scrim"></div>
+    </div>
+
+    <div
+      v-if="$slots['top-right']"
+      class="absolute top-3 right-3 sm:top-4 sm:right-6 md:top-6 md:right-8 z-10 max-w-[calc(100%-1.5rem)] sm:max-w-md lg:max-w-xl"
+    >
+      <slot name="top-right"></slot>
     </div>
 
     <div

@@ -50,12 +50,15 @@ const duplicateMovieWorks: VoiceActorWorkFixture[] = [
   },
 ];
 
-function createSupabaseMock(work: VoiceActorWorkFixture[] = duplicateMovieWorks) {
+function createSupabaseMock(
+  work: VoiceActorWorkFixture[] = duplicateMovieWorks,
+  overrides: { tmdb_id?: number | null } = {},
+) {
   const voiceActor = {
     id: 71,
     firstname: "",
     lastname: "",
-    tmdb_id: null,
+    tmdb_id: overrides.tmdb_id ?? null,
     profile_picture: null,
     work,
   };
@@ -510,6 +513,61 @@ describe("MediaService voice actor media indexing", () => {
         character: "",
       });
     }
+  });
+
+  it("picks the backdrop of the most popular dubbed media even when tmdb_id is set", async () => {
+    const works: VoiceActorWorkFixture[] = [
+      {
+        id: 1,
+        actor_id: 42,
+        performance: "dialogues",
+        character_name: "Minor",
+        note: null,
+        dubbing_projects: projectFor("movie", 100),
+      },
+      {
+        id: 2,
+        actor_id: 42,
+        performance: "dialogues",
+        character_name: "Lead",
+        note: null,
+        dubbing_projects: projectFor("movie", 200),
+      },
+    ];
+    serviceMocks.useSupabaseAdmin.mockReturnValue(createSupabaseMock(works, { tmdb_id: 99999 }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("/movie/100")) {
+          return new Response(
+            JSON.stringify({
+              id: 100,
+              title: "Less Popular",
+              popularity: 10,
+              vote_count: 120,
+              backdrop_path: "/less-popular.jpg",
+              credits: { cast: [] },
+            }),
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            id: 200,
+            title: "Most Popular",
+            popularity: 250,
+            vote_count: 15400,
+            backdrop_path: "/most-popular.jpg",
+            credits: { cast: [] },
+          }),
+        );
+      }),
+    );
+
+    const result = await new MediaService(new TMDBClient()).getVoiceActorWithWorkAndMedia(71);
+
+    expect(result.backdropPath).toBe("/most-popular.jpg");
+    expect(result.enhancedWorks.map((work) => work.media.vote_count)).toEqual([120, 15400]);
   });
 });
 

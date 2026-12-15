@@ -310,7 +310,7 @@ test.describe("Media Detail Pages", () => {
 
     await navigateClientSide(page, "/show/108978");
     await expect(page.getByRole("heading", { name: "Default Dub Show" })).toBeVisible();
-    await navigateClientSide(page, "/show/108978?castPage=2");
+    await page.getByRole("button", { name: /Show more/i }).click();
     await expect(
       page.getByText(`English default role ${CAST_PAGE_SIZE + 1}`, { exact: true }).first(),
     ).toBeVisible();
@@ -320,11 +320,11 @@ test.describe("Media Detail Pages", () => {
     await frenchShowStarted;
 
     await expect(page.locator("html")).toHaveAttribute("lang", "fr-FR");
-    await expect(page).toHaveURL(/\/fr\/show\/108978\?castPage=2$/);
+    await expect(page).toHaveURL(/\/fr\/show\/108978$/);
 
     releaseFrenchShow();
     await frenchShowFinished;
-    await expect(page).toHaveURL(/\/fr\/show\/108978\?castPage=2$/);
+    await expect(page).toHaveURL(/\/fr\/show\/108978$/);
     await expect(page.getByRole("heading", { name: "Default Dub Show en français" })).toBeVisible();
     await expect(page.getByText("Jean-Louis Faure").first()).toBeVisible();
     await expect(
@@ -333,14 +333,14 @@ test.describe("Media Detail Pages", () => {
     await expect(page.locator('nav[aria-label*="agination"]')).toHaveCount(0);
   });
 
-  test("pages a large cast with matching top and bottom controls and returns to the cast", async ({
+  test("reveals a large cast progressively with Show more and searches across all roles", async ({
     page,
   }) => {
     const show = structuredClone(MOCK_SHOW);
     show.serie.id = 108978;
     show.serie.name = "Large Cast Show";
     show.serie.title = "Large Cast Show";
-    // Only the generated roles count toward the page size.
+    // Only the generated roles count toward the batch size.
     show.aggregateCredits.cast = [];
     const project = structuredClone(show.dubbingProjects[0]);
     project.id = 10897803;
@@ -383,27 +383,20 @@ test.describe("Media Detail Pages", () => {
     const roles = page.getByText(/^Large cast role \d+$/);
     const distinctRoles = async () => new Set(await roles.allTextContents()).size;
     await expect.poll(distinctRoles).toBe(CAST_PAGE_SIZE);
-    const topNav = page.getByRole("navigation", { name: /Top pagination controls/ });
-    const bottomNav = page.getByRole("navigation", { name: /Bottom pagination controls/ });
-    await expect(topNav).toHaveCount(1);
-    await expect(bottomNav).toHaveCount(1);
+    await expect(page.locator('nav[aria-label*="agination"]')).toHaveCount(0);
 
-    await bottomNav.scrollIntoViewIfNeeded();
-    await bottomNav.getByRole("button", { name: "Next" }).click();
-    await expect(page).toHaveURL(/\/show\/108978\?castPage=2$/);
-    await expect.poll(distinctRoles).toBe(1);
+    const searchInput = page.locator('input[type="search"]');
+    await searchInput.fill(`Large cast role ${CAST_PAGE_SIZE + 1}`);
     await expect(page.getByText(`Large cast role ${CAST_PAGE_SIZE + 1}`).first()).toBeVisible();
-    await expect(topNav).toContainText("2");
-
-    // The shared target is the cast block; its top edge must be on screen, not left at the bottom.
-    await expect
-      .poll(async () => (await topNav.locator("xpath=..").boundingBox())?.y ?? Number.NaN)
-      .toBeLessThan(120);
-    expect((await topNav.locator("xpath=..").boundingBox())?.y).toBeGreaterThanOrEqual(0);
-
-    await topNav.getByRole("button", { name: "Previous" }).click();
-    await expect(page).toHaveURL(/\/show\/108978$/);
+    await searchInput.fill("");
     await expect.poll(distinctRoles).toBe(CAST_PAGE_SIZE);
+
+    const showMoreButton = page.getByRole("button", { name: /Show more \(1 remaining\)/i });
+    await showMoreButton.scrollIntoViewIfNeeded();
+    await showMoreButton.click();
+    await expect.poll(distinctRoles).toBe(CAST_PAGE_SIZE + 1);
+    await expect(page.getByText(`Large cast role ${CAST_PAGE_SIZE + 1}`).first()).toBeVisible();
+    await expect(showMoreButton).toHaveCount(0);
   });
 
   test("shows the first cast page for an out-of-range castPage query", async ({ page }) => {

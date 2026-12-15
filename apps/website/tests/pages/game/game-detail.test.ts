@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import DetailsHero from "../../../src/components/layout/details/DetailsHero.vue";
 import DetailsMetaChip from "../../../src/components/layout/details/DetailsMetaChip.vue";
 import GameDetail from "../../../src/pages/game/[id].vue";
+import { MEDIA_CAST_PAGE_SIZE } from "../../../src/utils/media-cast";
 
 enableAutoUnmount(afterEach);
 
@@ -73,6 +74,16 @@ registerEndpoint("/api/game/14362", () => ({
     // A local role that is not linked to a DubbingBase character has no public page.
     { id: 11769, name: "Connor", game_character_id: connorId },
   ],
+  dubbingProjects: [],
+}));
+
+registerEndpoint("/api/game/1942", () => ({
+  game: { id: 1942, name: "The Witcher 3: Wild Hunt" },
+  game_data_status: "available",
+  characters: Array.from({ length: MEDIA_CAST_PAGE_SIZE + 3 }, (_, index) => ({
+    id: 9000 + index,
+    name: `Witcher Character ${String(index + 1).padStart(3, "0")}`,
+  })),
   dubbingProjects: [],
 }));
 
@@ -166,5 +177,40 @@ describe("game detail", () => {
 
     await page.get('input[type="search"]').setValue("");
     await vi.waitFor(() => expect(page.text()).toContain("Alex"));
+  });
+
+  it("reveals large casts progressively without a pager and searches across all roles", async () => {
+    const page = await mountSuspended(GameDetail, { route: "/game/1942" });
+    const lastInitialName = `Witcher Character ${String(MEDIA_CAST_PAGE_SIZE).padStart(3, "0")}`;
+    const lastOverallName = `Witcher Character ${String(MEDIA_CAST_PAGE_SIZE + 3).padStart(3, "0")}`;
+
+    expect(page.findAll('nav[aria-label*="agination"]')).toHaveLength(0);
+    expect(page.text()).toContain(`${MEDIA_CAST_PAGE_SIZE} / ${MEDIA_CAST_PAGE_SIZE + 3} roles`);
+    expect(page.find(`[title="${lastInitialName}"]`).exists()).toBe(true);
+    expect(page.find(`[title="${lastOverallName}"]`).exists()).toBe(false);
+
+    // Search filters the entire cast, including roles beyond the initial visible batch.
+    await page.get('input[type="search"]').setValue(lastOverallName);
+    await vi.waitFor(() => expect(page.find(`[title="${lastOverallName}"]`).exists()).toBe(true));
+    expect(page.text()).toContain("1 / 1 roles");
+
+    await page.get('input[type="search"]').setValue("");
+    await vi.waitFor(() =>
+      expect(page.text()).toContain(`${MEDIA_CAST_PAGE_SIZE} / ${MEDIA_CAST_PAGE_SIZE + 3} roles`),
+    );
+
+    const showMoreButton = page
+      .findAll("button")
+      .find((button) => button.text().includes("Show more (3 remaining)"));
+    expect(showMoreButton).toBeDefined();
+    await showMoreButton!.trigger("click");
+
+    expect(page.find(`[title="${lastOverallName}"]`).exists()).toBe(true);
+    expect(page.text()).toContain(
+      `${MEDIA_CAST_PAGE_SIZE + 3} / ${MEDIA_CAST_PAGE_SIZE + 3} roles`,
+    );
+    expect(page.findAll("button").some((button) => button.text().includes("Show more"))).toBe(
+      false,
+    );
   });
 });
