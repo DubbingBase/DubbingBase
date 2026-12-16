@@ -30,8 +30,8 @@ rm -r "$out"
 python3 scripts/sync-auth-emails.py --validate
 ```
 
-[Previews of all 13 templates](auth-email-gallery.md) (synthetic data, rendered
-in a browser, not in an inbox). The templates use neutral English like the
+Keep screenshots as GitHub attachments in the pull-request description, not
+as files in the repository. The templates use neutral English like the
 current callback. The icon is the same PNG used by the site header. The
 Inter Latin WOFF2 is the site font from the Google Fonts distribution
 (`fonts.gstatic.com/s/inter/v21`), self-hosted under `/fonts` with its SIL OFL
