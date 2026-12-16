@@ -114,20 +114,13 @@ const typeLabelKeys: Record<CatalogType, string> = {
   toy: "search.toy",
 };
 
-const requestEvent = import.meta.server ? useRequestEvent() : undefined;
 const { items, firstPageItems, totalItems, pending, error, loadingMore, loadMore } =
   await useProgressiveDetailCollection<CatalogItem>({
     key: () => `media-catalog:${props.type}`,
-    fetchPage: async (page) => {
-      const response = await $fetch<PaginatedResponse<CatalogItem> & { degraded?: true }>(
-        "/api/media-catalog",
-        {
-          query: { type: props.type, page, pageSize: CATALOG_PAGE_SIZE },
-        },
-      );
-      if (requestEvent && response.degraded) disablePublicPageCache(requestEvent);
-      return response;
-    },
+    fetchPage: (page) =>
+      $fetch<PaginatedResponse<CatalogItem>>("/api/media-catalog", {
+        query: { type: props.type, page, pageSize: CATALOG_PAGE_SIZE },
+      }),
     cacheHydration: true,
   });
 if (error.value) disablePublicPageCache();

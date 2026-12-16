@@ -81,7 +81,7 @@ describe("resolveCacheDecision", () => {
   });
 
   it("uses confirmed dubbing data even with missing provider metadata", () => {
-    const media = { game_data_status: "degraded", dubbingProjects: [] };
+    const media = { game: { cover: null }, dubbingProjects: [] };
     const studio = { dubbedProjects: [{ media: null }] };
 
     expect(

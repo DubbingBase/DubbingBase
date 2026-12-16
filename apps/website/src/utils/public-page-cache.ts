@@ -2,9 +2,9 @@ import type { H3Event } from "h3";
 import type { PublicDetailData } from "../../shared/public-detail-data";
 
 /** Keep an SSR error or partial result from replenishing the shared HTML cache. */
-export function disablePublicPageCache(event?: H3Event): void {
+export function disablePublicPageCache(): void {
   if (import.meta.server) {
-    const request = event ?? useRequestEvent();
+    const request = useRequestEvent();
     if (request) request.context.disablePublicPageCache = true;
   }
 }
