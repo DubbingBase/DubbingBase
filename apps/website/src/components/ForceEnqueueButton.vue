@@ -1,5 +1,5 @@
 <template>
-  <div class="relative inline-flex items-center">
+  <div v-if="isAdmin" class="relative inline-flex items-center">
     <DetailsActionButton
       :tone="buttonTone"
       hover="primary"
@@ -234,6 +234,7 @@ const props = defineProps<{
   wikipediaLanguage?: string | null;
 }>();
 
+const { isAdmin } = useClientUser();
 const isLoading = ref(false);
 const status = ref<"idle" | "success" | "already_queued" | "error">("idle");
 const copied = ref(false);
@@ -301,7 +302,7 @@ const showToast = (type: "success" | "info" | "error", message: string) => {
 };
 
 const handleEnqueue = async () => {
-  if (isLoading.value) return;
+  if (!isAdmin.value || isLoading.value) return;
 
   clearTimeout(timeoutId);
   isLoading.value = true;
