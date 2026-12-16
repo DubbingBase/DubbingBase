@@ -13,11 +13,14 @@ After deploying the website callback:
    signup** and **Magic Link** to:
 
    ```html
-   <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email">Continue to DubbingBase</a>
+   <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email"
+     >Continue to DubbingBase</a
+   >
    ```
 
    Deploy the callback first, and keep the existing subject and copy as desired.
    Do not change recovery, invitation, or address-change templates as part of this rollout.
+
 3. Generate **fresh** messages. In a separate browser session, open each link,
    click **Continue to DubbingBase**, then check that the profile page is
    signed in and remains signed in after reload. Confirm that reusing the link
@@ -27,3 +30,6 @@ After deploying the website callback:
 The callback sends `Cache-Control: no-store`, suppresses the referrer, and
 has a fixed same-site redirect. Never paste an active link in tickets or
 logs. This change does not require changing Resend/SMTP credentials.
+
+See [DubbingBase Auth email templates](auth-email-templates.md) for the branded
+designs and their separate rollout checklist.
