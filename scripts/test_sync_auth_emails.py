@@ -57,9 +57,23 @@ class DeploymentTest(unittest.TestCase):
             auth.sync(self.request, self.payload, apply=True)
         self.assertEqual(self.calls, [("GET", None)])
 
+    def test_phone_change_uses_management_api_field_names(self):
+        subject_key = "mailer_subjects_phone_changed_notification"
+        content_key = "mailer_templates_phone_changed_notification_content"
+        self.assertIn(subject_key, self.payload)
+        self.assertIn(content_key, self.payload)
+        self.assertEqual(len(self.payload), 26)
+        self.assertFalse(any("phone_number_changed_notification" in key for key in self.payload))
+        self.remote[subject_key] = "Old subject"
+        self.remote[content_key] = "Old body"
+        auth.sync(self.request, self.payload, apply=True)
+        self.assertEqual(self.calls[1], ("PATCH", {
+            subject_key: self.payload[subject_key], content_key: self.payload[content_key],
+        }))
+
     def test_api_readback_is_required(self):
         self.remote["mailer_subjects_confirmation"] = "Old subject"
-        with self.assertRaisesRegex(ValueError, "read-back differs"):
+        with self.assertRaisesRegex(ValueError, "read-back differs for: mailer_subjects_confirmation"):
             auth.sync(lambda method, data=None: self.remote.copy(), self.payload, apply=True)
 
 
