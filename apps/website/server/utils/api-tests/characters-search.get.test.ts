@@ -28,20 +28,14 @@ function mockDatabase() {
       id: "44444444-4444-4444-8444-444444444444",
       name: "Homer Simpson",
       localized_names: { es: "Homero" },
-      roles: [{ count: 3 }],
-      movieRoles: [{ count: 2 }],
-      showRoles: [{ count: 3 }],
+      role_count: 8,
     },
   ];
-  const or = vi.fn(() => chain);
-  const chain = {
-    select: vi.fn(() => chain),
-    or,
-    order: vi.fn(() => chain),
-    limit: vi.fn(async () => ({ data: rows, error: null })),
-  };
-  routeMocks.useSupabaseAdmin.mockReturnValue({ from: vi.fn(() => chain) });
-  return or;
+  const rpc = vi.fn(() =>
+    Object.assign(Promise.resolve({ data: rows, error: null }), { abortSignal: vi.fn() }),
+  );
+  routeMocks.useSupabaseAdmin.mockReturnValue({ rpc });
+  return rpc;
 }
 
 async function search(): Promise<Response> {
@@ -59,62 +53,46 @@ beforeEach(() => {
 });
 
 describe("GET /api/characters", () => {
-  it("matches the default name and the label of the visitor's locale", async () => {
-    const or = mockDatabase();
+  it("searches through the database function and shows the label of the visitor's locale", async () => {
+    const rpc = mockDatabase();
     routeMocks.query = { q: "Home", locale: "es-ES" };
 
     const body = await (await search()).json();
 
-    expect(or).toHaveBeenCalledWith(
-      'name.ilike."*Home*",localized_names->>es-ES.ilike."*Home*",localized_names->>es.ilike."*Home*"',
-    );
+    expect(rpc).toHaveBeenCalledWith("search_characters", {
+      p_query: "Home",
+      p_limit: expect.any(Number),
+    });
     expect(body.characters).toEqual([
       {
         id: "44444444-4444-4444-8444-444444444444",
         name: "Homero",
         defaultName: "Homer Simpson",
-        // Game roles and movie roles together.
+        // Game, movie and show roles together.
         roleCount: 8,
       },
     ]);
   });
 
-  it("keeps punctuation in the searched name by quoting the filter value", async () => {
-    const or = mockDatabase();
+  it("passes the text as is, since the database folds accents and punctuation", async () => {
+    const rpc = mockDatabase();
     routeMocks.query = { q: "Mario (Baby), the: one" };
 
     await search();
 
-    expect(or).toHaveBeenCalledWith('name.ilike."*Mario (Baby), the: one*"');
-  });
-
-  it("escapes quotes and backslashes so the value cannot end its quoting", async () => {
-    const or = mockDatabase();
-    routeMocks.query = { q: String.raw`a"b\c` };
-
-    await search();
-
-    // `\` is doubled for LIKE, then every `\` and `"` is escaped again for the PostgREST quoting.
-    expect(or).toHaveBeenCalledWith(String.raw`name.ilike."*a\"b\\\\c*"`);
-  });
-
-  it("matches LIKE wildcards literally", async () => {
-    const or = mockDatabase();
-    routeMocks.query = { q: "100%_sure" };
-
-    await search();
-
-    expect(or).toHaveBeenCalledWith(String.raw`name.ilike."*100\\%\\_sure*"`);
+    expect(rpc).toHaveBeenCalledWith("search_characters", {
+      p_query: "Mario (Baby), the: one",
+      p_limit: expect.any(Number),
+    });
   });
 
   it("reports a database failure as a 500 instead of an empty list", async () => {
-    const chain = {
-      select: vi.fn(() => chain),
-      or: vi.fn(() => chain),
-      order: vi.fn(() => chain),
-      limit: vi.fn(async () => ({ data: null, error: { code: "XX000" } })),
-    };
-    routeMocks.useSupabaseAdmin.mockReturnValue({ from: vi.fn(() => chain) });
+    const rpc = vi.fn(() =>
+      Object.assign(Promise.resolve({ data: null, error: { code: "XX000" } }), {
+        abortSignal: vi.fn(),
+      }),
+    );
+    routeMocks.useSupabaseAdmin.mockReturnValue({ rpc });
     routeMocks.query = { q: "Ciri" };
 
     expect((await search()).status).toBe(500);

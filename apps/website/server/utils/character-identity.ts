@@ -47,25 +47,10 @@ export interface CharacterSearchHit {
   roleCount: number;
 }
 
-/** PostgREST `or` filters matching the text in the default name or the label of the locale. */
-export function characterSearchFilters(text: string, locale: string | undefined): string[] {
-  // Match the text literally: escape the LIKE wildcards (`\`, `%`, `_`), then quote the value for PostgREST,
-  // where a double-quoted value may contain `,` `(` `)` `:` and only `\` and `"` need another backslash.
-  const likeLiteral = text.replace(/[\\%_]/g, "\\$&");
-  const pattern = `"*${likeLiteral.replace(/[\\"]/g, "\\$&")}*"`;
-
-  const filters = [`name.ilike.${pattern}`];
-  if (locale) {
-    filters.push(`localized_names->>${locale}.ilike.${pattern}`);
-    const language = locale.split("-")[0];
-    if (language && language !== locale) {
-      filters.push(`localized_names->>${language}.ilike.${pattern}`);
-    }
-  }
-  return filters;
-}
-
-/** Characters whose default name or label in the locale contains the text, alphabetical, at most `limit`. */
+/**
+ * Characters matching the text under their default name or any label, best first, at most `limit`.
+ * The database folds case, accents and punctuation and tolerates typos (`search_characters`).
+ */
 export async function findCharacters(
   supabase: ReturnType<typeof useSupabaseAdmin>,
   text: string,
@@ -73,14 +58,7 @@ export async function findCharacters(
   limit: number,
   signal?: AbortSignal,
 ): Promise<CharacterSearchHit[]> {
-  const search = supabase
-    .from("characters")
-    .select(
-      "id, name, localized_names, roles:game_characters(count), movieRoles:movie_characters(count), showRoles:show_characters(count)",
-    )
-    .or(characterSearchFilters(text, locale).join(","))
-    .order("name")
-    .limit(limit);
+  const search = supabase.rpc("search_characters", { p_query: text, p_limit: limit });
   if (signal) search.abortSignal(signal);
   const { data, error } = await search;
   if (error) throw new Error("Characters could not be searched");
@@ -88,10 +66,7 @@ export async function findCharacters(
     id: character.id,
     name: resolveCharacterName(character, locale),
     defaultName: character.name,
-    roleCount:
-      (character.roles[0]?.count ?? 0) +
-      (character.movieRoles[0]?.count ?? 0) +
-      (character.showRoles[0]?.count ?? 0),
+    roleCount: character.role_count,
   }));
 }
 

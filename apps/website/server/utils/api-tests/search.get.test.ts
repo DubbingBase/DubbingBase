@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   advertisementSearch: vi.fn(async (): Promise<Array<Record<string, unknown>>> => []),
   toySearch: vi.fn(async (): Promise<Array<Record<string, unknown>>> => []),
   voiceActorSearchFails: false,
+  voiceActorRpc: vi.fn(),
   voiceActors: new Array<Record<string, unknown>>(),
   useSupabaseAdmin: vi.fn(),
 }));
@@ -68,24 +69,17 @@ beforeEach(() => {
   mocks.voiceActorSearchFails = false;
   mocks.voiceActors = [];
 
-  const voiceActorQuery = {
-    select: vi.fn(),
-    textSearch: vi.fn(),
-    or: vi.fn(),
-    limit: vi.fn(() =>
-      Object.assign(
-        Promise.resolve({
-          data: mocks.voiceActors,
-          error: mocks.voiceActorSearchFails ? { message: "database unavailable" } : null,
-        }),
-        { abortSignal: vi.fn() },
-      ),
+  const rpc = vi.fn((name: string, _args: Record<string, unknown>) =>
+    Object.assign(
+      Promise.resolve({
+        data: name === "search_voice_actors" ? mocks.voiceActors : [],
+        error: mocks.voiceActorSearchFails ? { message: "database unavailable" } : null,
+      }),
+      { abortSignal: vi.fn() },
     ),
-  };
-  voiceActorQuery.select.mockReturnValue(voiceActorQuery);
-  voiceActorQuery.textSearch.mockReturnValue(voiceActorQuery);
-  voiceActorQuery.or.mockReturnValue(voiceActorQuery);
-  mocks.useSupabaseAdmin.mockReturnValue({ from: vi.fn(() => voiceActorQuery) });
+  );
+  mocks.voiceActorRpc = rpc;
+  mocks.useSupabaseAdmin.mockReturnValue({ rpc });
 });
 
 afterAll(() => vi.unstubAllGlobals());
@@ -129,6 +123,18 @@ describe("global search response", () => {
     } finally {
       database.close();
     }
+  });
+
+  it("hands the raw text to the database voice actor search, which folds accents and tolerates typos", async () => {
+    mocks.voiceActors = [{ id: 7, firstname: "José", lastname: "Álvarez" }];
+
+    const response = await request("/?query=jose%20alvarez&type=voice_actor");
+
+    expect(mocks.voiceActorRpc).toHaveBeenCalledWith("search_voice_actors", {
+      p_query: "jose alvarez",
+      p_limit: 20,
+    });
+    expect(await response.json()).toEqual([expect.objectContaining({ id: 7 })]);
   });
 
   it("only calls IGDB for a video game search", async () => {

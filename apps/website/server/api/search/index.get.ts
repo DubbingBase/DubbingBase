@@ -79,20 +79,6 @@ function isSearchItem(value: unknown): value is SearchItem {
   );
 }
 
-function sanitizeForTextSearch(query: string): string {
-  return query.replace(/[&|!():*<>@\\'"]/g, " ").trim();
-}
-
-function buildTextSearchQuery(query: string): string {
-  const sanitized = sanitizeForTextSearch(query);
-  const words = sanitized
-    .split(/\s+/)
-    .filter((w) => w.length > 0)
-    .map((w) => `'${w}'`);
-  if (words.length === 0) return "";
-  return words.join(" | ");
-}
-
 function deduplicateProviderResults(items: SearchItem[]): SearchItem[] {
   const unique = new Map<SearchItem["id"], SearchItem>();
   items.forEach((item, index) => {
@@ -141,9 +127,8 @@ export default defineEventHandler(async (event) => {
     }
 
     const providerQuery = query;
-    const trimmedQuery = normalizeString(query);
 
-    if (!trimmedQuery || providerQuery.length < 2) {
+    if (!normalizeString(query) || providerQuery.length < 2) {
       return includeCached ? { results: [], cached: [] } : [];
     }
 
@@ -273,55 +258,21 @@ export default defineEventHandler(async (event) => {
           console.error("Voice actor search unavailable:", error);
           return [];
         }
-        const searchQuery = buildTextSearchQuery(trimmedQuery);
-        const fullText = searchQuery
-          ? timeSearch("voice-actors-full-text", async () => {
-              try {
-                const lookup = supabase
-                  .from("voice_actors")
-                  .select("*")
-                  .textSearch("voice_actor_name", searchQuery)
-                  .limit(20);
-                if (searchSignal) lookup.abortSignal(searchSignal);
-                const { data, error } = await lookup;
-                if (error) throw error;
-                return data ?? [];
-              } catch (error) {
-                if (!searchSignal?.aborted)
-                  console.error("Voice actor full-text search error:", error);
-                return undefined;
-              }
-            })
-          : undefined;
-        const partial = timeSearch("voice-actors-partial", async () => {
-          try {
-            const lookup = supabase
-              .from("voice_actors")
-              .select("*")
-              .or(`firstname.ilike.%${trimmedQuery}%,lastname.ilike.%${trimmedQuery}%`)
-              .limit(20);
-            if (searchSignal) lookup.abortSignal(searchSignal);
-            const { data, error } = await lookup;
-            if (error) throw error;
-            return data ?? [];
-          } catch (error) {
-            if (!searchSignal?.aborted) console.error("Voice actor partial search error:", error);
-            return undefined;
-          }
-        });
-
-        const [fullTextResults, partialResults] = await Promise.all([fullText, partial]);
-        if (fullTextResults === undefined && partialResults === undefined) return [];
-        successfulTracks += 1;
-
-        const results: SearchItem[] = [...(fullTextResults ?? [])];
-        const seenIds = new Set(results.map((voiceActor) => voiceActor.id));
-        for (const voiceActor of partialResults ?? []) {
-          if (seenIds.has(voiceActor.id)) continue;
-          results.push(voiceActor);
-          seenIds.add(voiceActor.id);
+        try {
+          // Folds case, accents and punctuation and tolerates typos (`search_voice_actors`).
+          const lookup = supabase.rpc("search_voice_actors", {
+            p_query: providerQuery,
+            p_limit: 20,
+          });
+          if (searchSignal) lookup.abortSignal(searchSignal);
+          const { data, error } = await lookup;
+          if (error) throw error;
+          successfulTracks += 1;
+          return data ?? [];
+        } catch (error) {
+          if (!searchSignal?.aborted) console.error("Voice actor search error:", error);
+          return [];
         }
-        return results;
       },
       false,
     );

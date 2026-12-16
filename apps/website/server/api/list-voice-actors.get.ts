@@ -8,32 +8,9 @@ type VoiceActorDirectoryRow = Pick<
   "id" | "firstname" | "lastname" | "profile_picture"
 >;
 
-async function queryVoiceActorDirectory(
-  supabaseAdmin: ReturnType<typeof useSupabaseAdmin>,
-  limit: number,
-  offset: number,
-  searchQuery?: string,
-) {
-  let queryBuilder = supabaseAdmin
-    .from("voice_actors")
-    .select("id, firstname, lastname, profile_picture", { count: "exact" });
-
-  if (searchQuery && searchQuery.trim()) {
-    const search = searchQuery.trim();
-    queryBuilder = queryBuilder.or(
-      `firstname.ilike.%${search}%,lastname.ilike.%${search}%,firstname.ilike.%${search.split(" ")[0]}%`,
-    );
-  }
-
-  const { data, count, error } = await queryBuilder
-    .order("lastname", { ascending: true })
-    .order("firstname", { ascending: true })
-    .range(offset, offset + limit - 1);
-
-  if (error) throw error;
-
+function toDirectoryPage(data: VoiceActorDirectoryRow[] | null, count: number | null) {
   return {
-    voice_actors: (data ?? []).map((actor: VoiceActorDirectoryRow) => ({
+    voice_actors: (data ?? []).map((actor) => ({
       id: actor.id,
       firstname: actor.firstname,
       lastname: actor.lastname,
@@ -41,6 +18,36 @@ async function queryVoiceActorDirectory(
     })),
     total: count ?? 0,
   };
+}
+
+async function queryVoiceActorDirectory(
+  supabaseAdmin: ReturnType<typeof useSupabaseAdmin>,
+  limit: number,
+  offset: number,
+  searchQuery?: string,
+) {
+  const columns = "id, firstname, lastname, profile_picture";
+  const search = searchQuery?.trim();
+  if (search) {
+    // A search ranks by relevance (accents, word order and typos are tolerated) and keeps the best 100 matches.
+    const { data, count, error } = await supabaseAdmin
+      .rpc("search_voice_actors", { p_query: search, p_limit: 100 }, { count: "exact" })
+      .select(columns)
+      .range(offset, offset + limit - 1);
+    if (error) throw error;
+    return toDirectoryPage(data, count);
+  }
+
+  const { data, count, error } = await supabaseAdmin
+    .from("voice_actors")
+    .select(columns, { count: "exact" })
+    .order("lastname", { ascending: true })
+    .order("firstname", { ascending: true })
+    .range(offset, offset + limit - 1);
+
+  if (error) throw error;
+
+  return toDirectoryPage(data, count);
 }
 
 const loadVoiceActorDirectory = cachePublicData("voice-actor-directory", (limit: number) =>
@@ -59,6 +66,19 @@ export default defineEventHandler(async (event) => {
   const supabaseAdmin = event.context.supabaseAdmin || useSupabaseAdmin();
 
   try {
+    if (!directoryView && searchQuery?.trim()) {
+      // Same relevance-ranked search, full rows.
+      const { data, count, error } = await supabaseAdmin
+        .rpc(
+          "search_voice_actors",
+          { p_query: searchQuery.trim(), p_limit: 100 },
+          { count: "exact" },
+        )
+        .range(offset, offset + limit - 1);
+      if (error) throw error;
+      return { voice_actors: data, total: count ?? 0 };
+    }
+
     if (directoryView) {
       if (!searchQuery?.trim() && offset === 0 && limit === 48 && !event.context.supabaseAdmin) {
         const directory = await loadVoiceActorDirectory(limit);
@@ -68,14 +88,7 @@ export default defineEventHandler(async (event) => {
       return await queryVoiceActorDirectory(supabaseAdmin, limit, offset, searchQuery);
     }
 
-    let queryBuilder = supabaseAdmin.from("voice_actors").select("*", { count: "exact" });
-
-    if (searchQuery && searchQuery.trim()) {
-      const search = searchQuery.trim();
-      queryBuilder = queryBuilder.or(
-        `firstname.ilike.%${search}%,lastname.ilike.%${search}%,firstname.ilike.%${search.split(" ")[0]}%`,
-      );
-    }
+    const queryBuilder = supabaseAdmin.from("voice_actors").select("*", { count: "exact" });
 
     const { data, count, error } = await queryBuilder
       .order("lastname", { ascending: true })
