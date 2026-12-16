@@ -50,3 +50,48 @@ jobs:
             exit 0
           fi
           python scripts/sync-auth-emails.py --project-ref rrjgbneefiwoqvsjwzrz --apply
+
+  diagnose-readback:
+    if: github.ref == 'refs/heads/dot/auth-email-readback-diagnosis'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compare live mail subjects and bodies without writing
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          python - <<'PY'
+          import html
+          import os
+          import runpy
+          from urllib.error import HTTPError, URLError
+
+          auth = runpy.run_path("scripts/sync-auth-emails.py")
+          desired = auth["read_payload"]()
+          try:
+              actual = auth["management_api"](
+                  "rrjgbneefiwoqvsjwzrz", os.environ["SUPABASE_ACCESS_TOKEN"]
+              )("GET")
+          except (HTTPError, URLError) as exc:
+              raise SystemExit(f"Could not read Supabase Auth config: {getattr(exc, 'code', type(exc).__name__)}")
+          for key, want in desired.items():
+              got = actual.get(key)
+              if got == want:
+                  state = "exact"
+              elif got is None:
+                  state = "missing or null"
+              elif not isinstance(got, str):
+                  state = "not a string"
+              elif got.replace("\r\n", "\n").strip() == want.replace("\r\n", "\n").strip():
+                  state = "outer whitespace / line endings only"
+              elif html.unescape(got) == html.unescape(want):
+                  state = "entity encoding only"
+              else:
+                  first = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))
+                  kinds = lambda val: (val.startswith("<"), "<style" in val, "@font-face" in val, "/auth/confirm" in val, "favicon-96x96" in val)
+                  state = f"different, lengths live/repo {len(got)}/{len(want)}, offset {first}, markers live/repo {kinds(got)}/{kinds(want)}"
+              print(key, state)
+          PY
