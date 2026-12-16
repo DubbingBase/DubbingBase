@@ -42,7 +42,7 @@ describe("resolveCacheDecision", () => {
   it("uses only the requested detail projection on nested show pages", () => {
     const publicDetailData = {
       media: { dubbingProjects: [{}] },
-      season: { serie: { id: 1396 }, dubbingProjects: [{ has_voice_actor: false }] },
+      season: { dubbingProjects: [{ has_voice_actor: false }] },
     };
     const season = { ...base, pathname: "/fr/show/1396/season/1" };
     const episode = { ...base, pathname: "/fr/show/1396/season/1/episode/2" };
@@ -56,28 +56,21 @@ describe("resolveCacheDecision", () => {
     ).toBe("detail-with-dubbing");
   });
 
-  it("keeps failed or partial projections distinct from confirmed empty data", () => {
+  it("keeps failed dubbing reads distinct from confirmed empty data", () => {
     expect(
       resolveCacheDecision({
         ...base,
-        pathname: "/game/1942",
-        publicDetailData: { media: { game_data_status: "degraded", dubbingProjects: [] } },
+        pathname: "/actor/1",
+        publicDetailData: { actor: { dubbingReadFailed: true, voiceRoles: [] } },
       }),
     ).toBe("no-store");
     expect(
       resolveCacheDecision({
         ...base,
         pathname: "/actor/1",
-        publicDetailData: { actor: { degraded: true, voiceRoles: [] } },
+        publicDetailData: { actor: { voiceRoles: [] } },
       }),
-    ).toBe("no-store");
-    expect(
-      resolveCacheDecision({
-        ...base,
-        pathname: "/studio/1",
-        publicDetailData: { studio: { degraded: true, dubbedProjects: [] } },
-      }),
-    ).toBe("no-store");
+    ).toBe("detail-without-dubbing");
     expect(
       resolveCacheDecision({
         ...base,
@@ -85,6 +78,18 @@ describe("resolveCacheDecision", () => {
         publicDetailData: { voiceActor: { workCount: 0 } },
       }),
     ).toBe("detail-without-dubbing");
+  });
+
+  it("uses confirmed dubbing data even with missing provider metadata", () => {
+    const media = { game_data_status: "degraded", dubbingProjects: [] };
+    const studio = { dubbedProjects: [{ media: null }] };
+
+    expect(
+      resolveCacheDecision({ ...base, pathname: "/game/1942", publicDetailData: { media } }),
+    ).toBe("detail-without-dubbing");
+    expect(
+      resolveCacheDecision({ ...base, pathname: "/studio/1", publicDetailData: { studio } }),
+    ).toBe("detail-with-dubbing");
   });
 
   it("never caches in development or on errors, even for allow-listed pages", () => {

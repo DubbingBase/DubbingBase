@@ -41,21 +41,16 @@ function getDubbingCount(
 ): number | undefined {
   switch (kind) {
     case "media":
-    case "episode": {
-      const media = data?.[kind];
-      return media?.game_data_status === "degraded" ? undefined : media?.dubbingProjects?.length;
-    }
-    case "season": {
-      const season = data?.season;
-      if (!season?.serie || !Array.isArray(season.dubbingProjects)) return undefined;
-      return season.dubbingProjects.filter((project) => project.has_voice_actor).length;
-    }
+    case "episode":
+      return data?.[kind]?.dubbingProjects?.length;
+    case "season":
+      return data?.season?.dubbingProjects?.filter((project) => project.has_voice_actor).length;
     case "actor":
-      return data?.actor?.degraded ? undefined : data?.actor?.voiceRoles.length;
+      return data?.actor?.dubbingReadFailed ? undefined : data?.actor?.voiceRoles.length;
     case "voiceActor":
       return data?.voiceActor?.workCount;
     case "studio":
-      return data?.studio?.degraded ? undefined : data?.studio?.dubbedProjects?.length;
+      return data?.studio?.dubbedProjects?.length;
   }
 }
 

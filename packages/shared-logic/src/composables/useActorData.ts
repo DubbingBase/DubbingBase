@@ -28,7 +28,7 @@ type ActorVoiceRole = {
 
 export type ActorResponse = {
   filmographyCount?: number;
-  degraded?: boolean;
+  dubbingReadFailed?: boolean;
   actor: {
     id: number;
     name: string;
@@ -60,7 +60,7 @@ export type ActorDataPayload = {
   actor?: ActorResponse["actor"];
   voiceRoles: NonNullable<ActorResponse["actor"]["voice_roles"]>;
   filmographyCount?: number;
-  degraded?: boolean;
+  dubbingReadFailed?: boolean;
 };
 
 export async function fetchActorData(
@@ -83,7 +83,7 @@ export async function fetchActorData(
   return {
     actor: response.actor,
     voiceRoles: response.actor.voice_roles || [],
-    ...(response.degraded ? { degraded: true } : {}),
+    ...(response.dubbingReadFailed ? { dubbingReadFailed: true } : {}),
     ...(response.filmographyCount !== undefined
       ? { filmographyCount: response.filmographyCount }
       : {}),

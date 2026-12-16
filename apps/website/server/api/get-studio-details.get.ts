@@ -286,9 +286,6 @@ export default defineEventHandler(async (event) => {
       studio,
       dubbedProjects: projectsWithMedia,
       voiceActorsRoster,
-      ...(studioPageProjection && projectsWithMedia.some((project) => project.media === null)
-        ? { degraded: true }
-        : {}),
     };
   } catch (error) {
     console.error("Error in get-studio-details:", error);

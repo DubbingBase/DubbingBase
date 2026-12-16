@@ -27,7 +27,6 @@ export type StudioDetailsResponse = {
   studio: Studio;
   dubbedProjects: StudioDubbedProject[];
   voiceActorsRoster: StudioVoiceActor[];
-  degraded?: boolean;
 };
 
 export async function fetchStudioDetails(

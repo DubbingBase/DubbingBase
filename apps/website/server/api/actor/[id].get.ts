@@ -313,13 +313,17 @@ export default defineEventHandler(async (event) => {
           asString(readPath(useRuntimeConfig(event), "public", "supabase", "cookiePrefix")),
         );
       const hasCanonicalLanguage = canonicalLanguages.includes(requestedLanguage);
-      const degraded = voiceRoleResult.failed || !isCompleteActorPageData(actor);
-
-      if (isAnonymous && hasCanonicalLanguage && validFilmographyPage && !degraded) {
+      if (
+        isAnonymous &&
+        hasCanonicalLanguage &&
+        validFilmographyPage &&
+        !voiceRoleResult.failed &&
+        isCompleteActorPageData(actor)
+      ) {
         setPublicCacheHeaders(event, "detail-json");
       }
 
-      return degraded ? { ...response, degraded: true } : response;
+      return voiceRoleResult.failed ? { ...response, dubbingReadFailed: true } : response;
     }
 
     const [actor, voiceRoles] = await Promise.all([
