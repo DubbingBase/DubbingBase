@@ -13,8 +13,14 @@ using the Supabase `auth.email.template` and `auth.email.notification` options.
 The HTML bodies in [`supabase/templates/`](../packages/database/supabase/templates)
 are checked in so both Supabase CLI and the deploy job can read them.
 
-To edit content or layout, update `scripts/build-auth-emails.mjs`, regenerate
-the HTML, and update the subject in `config.toml` if needed:
+The message-specific title, copy, and action are in `scripts/build-auth-emails.mjs`.
+The shared logo, Inter font stack, palette, email-safe layout, buttons, and
+footer are in `scripts/lib/auth-email-layout.mjs`. New messages use that same
+layout automatically when added to the generator. A new Supabase template type
+also needs a matching entry in `config.toml` and the deploy script’s allowlist.
+
+After changing a message or the shared layout, regenerate the HTML and update
+the subject in `config.toml` if needed:
 
 ```sh
 out="$(mktemp -d)"
@@ -26,7 +32,12 @@ python3 scripts/sync-auth-emails.py --validate
 
 [Previews of all 13 templates](auth-email-gallery.md) (synthetic data, rendered
 in a browser, not in an inbox). The templates use neutral English like the
-current callback, and require no images, tracking pixels or scripts.
+current callback. The icon is the same PNG used by the site header. The
+Inter Latin WOFF2 is the site font from the Google Fonts distribution
+(`fonts.gstatic.com/s/inter/v21`), self-hosted under `/fonts` with its SIL OFL
+license. Both are shared static assets, without recipient identifiers. Clients
+that block images or webfonts still show the DubbingBase name, readable system
+fonts, and the same actions. There are no tracking pixels or scripts.
 
 ## Deployment
 
