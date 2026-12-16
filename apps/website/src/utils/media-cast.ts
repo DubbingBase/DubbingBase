@@ -44,6 +44,7 @@ export interface DisplayCastActor {
   cast_id?: number;
   roles?: Array<{ character: string; episode_count?: number; credit_id?: string }>;
   voiceActor?: CastWorkReference["voice_actor"];
+  dubbingWorkId?: number;
   characterImage?: string | null;
   workCharacterName?: string | null;
   /** The film or show role of the credit and its DubbingBase character, when the credit is linked. */
@@ -51,6 +52,15 @@ export interface DisplayCastActor {
   showCharacterId?: string | null;
   tvdbCharacterId?: number | null;
   characterId?: string | null;
+}
+
+/** Multiple rendered cards can represent the same credited work. Count the credit once. */
+export function countCreditedDubWorks(cast: readonly DisplayCastActor[]): number {
+  const credited = new Set<number>();
+  for (const card of cast) {
+    if (card.dubbingWorkId != null && card.voiceActor != null) credited.add(card.dubbingWorkId);
+  }
+  return credited.size;
 }
 
 export interface CastCompletion {
