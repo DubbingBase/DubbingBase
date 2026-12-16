@@ -23,6 +23,10 @@ export function renderAuthEmail(title, message, action, note) {
   const code = action?.code
     ? `<p style="margin:24px 0;padding:14px 18px;background:${palette.raised};border:1px solid ${palette.border};border-radius:8px;color:${palette.accent};font:700 26px/1.3 monospace;letter-spacing:4px">${action.code}</p>`
     : "";
+  const actionMarkup = [button, code]
+    .filter(Boolean)
+    .map((markup) => `            ${markup}\n`)
+    .join("");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -54,9 +58,7 @@ export function renderAuthEmail(title, message, action, note) {
           <tr><td style="padding:28px 24px">
             <h1 style="margin:0 0 12px;color:${palette.text};font-size:24px;line-height:30px;font-weight:700;letter-spacing:-0.45px">${title}</h1>
             <p style="margin:0;color:${palette.secondary};font-size:16px;line-height:24px">${message}</p>
-            ${button}
-            ${code}
-            <p style="margin:16px 0 0;color:${palette.muted};font-size:14px;line-height:21px">${note}</p>
+${actionMarkup}            <p style="margin:16px 0 0;color:${palette.muted};font-size:14px;line-height:21px">${note}</p>
           </td></tr>
           <tr><td style="padding:16px 24px;background:${palette.raised};border-top:1px solid ${palette.border};border-radius:0 0 11px 11px;color:${palette.muted};font-size:13px;line-height:20px">DubbingBase · <a href="${support}" style="color:${palette.accent};text-decoration:underline">Contact support</a></td></tr>
         </table>
