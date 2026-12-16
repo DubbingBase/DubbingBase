@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  countCreditedDubWorks,
   hasOriginalVersion,
   isOriginalVersionQuery,
   matchCastWorks,
@@ -7,6 +8,21 @@ import {
   sameMediaId,
   summarizeCastCompletion,
 } from "./media-cast";
+
+describe("public dubbing credit count", () => {
+  it("counts unique visible credits independently of TVDB links", () => {
+    expect(
+      countCreditedDubWorks([
+        { id: "1-10", dubbingWorkId: 10, voiceActor: { id: 1 }, tvdbCharacterId: null },
+        { id: "2-10", dubbingWorkId: 10, voiceActor: { id: 1 } },
+        { id: "work-11", dubbingWorkId: 11, voiceActor: { id: 1 } },
+        { id: "work-12", dubbingWorkId: 12, voiceActor: null },
+        { id: 3, voiceActor: null },
+      ]),
+    ).toBe(2);
+    expect(countCreditedDubWorks([])).toBe(0);
+  });
+});
 
 describe("cast completion", () => {
   const cast = [

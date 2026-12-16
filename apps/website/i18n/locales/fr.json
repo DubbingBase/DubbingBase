@@ -422,6 +422,7 @@
     "genre": "Genre",
     "director": "Réalisateur",
     "cast": "Distribution",
+    "dubCreditsListed": "Crédits de doublage recensés : {count}",
     "rolesCount": "{shown} / {total} rôles"
   },
   "home": {

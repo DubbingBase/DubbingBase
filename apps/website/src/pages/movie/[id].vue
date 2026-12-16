@@ -96,7 +96,7 @@
             <DetailsCastHeader
               v-model:search="searchInput"
               :title="$t('details.castAndCrew')"
-              :completion="castCompletion"
+              :completion="isAdmin ? castCompletion : null"
               :subtitle="
                 $t('media.rolesCount', {
                   shown: castItems.length,
@@ -104,6 +104,9 @@
                 })
               "
             >
+              <p v-if="dubCreditCount != null" class="theme-text-muted text-sm mt-1">
+                {{ $t("media.dubCreditsListed", { count: dubCreditCount }) }}
+              </p>
               <span v-if="isOriginalVersion" class="theme-text-muted text-sm">
                 {{ $t("details.originalAudio") }}
               </span>
@@ -377,6 +380,7 @@ import {
   matchCastWorks,
   MEDIA_CAST_PAGE_SIZE,
   originalVersionCast,
+  countCreditedDubWorks,
   summarizeCastCompletion,
   type DisplayCastActor,
   type MediaProjectView,
@@ -566,6 +570,7 @@ const formattedCast = computed<DisplayCastActor[]>(() => {
         ...actor,
         actorId: actor.id,
         id: work ? `${actor.id}-${work.id}` : actor.id,
+        dubbingWorkId: work?.id,
         profile_path: profilePath,
         voiceActor: voiceActor
           ? { ...voiceActor, note: work?.note, reviewed_status: work?.reviewed_status }
@@ -587,6 +592,7 @@ const formattedCast = computed<DisplayCastActor[]>(() => {
 
     return {
       id: `work-${work.id}`,
+      dubbingWorkId: work.id,
       name: work.character_name || t("details.unknownCharacter"),
       profile_path: null,
       character: work.character_name || null,
@@ -666,6 +672,9 @@ const movieCastRoleCounts = computed(() => {
   }
   return counts;
 });
+const dubCreditCount = computed(() =>
+  activeDubProject.value ? countCreditedDubWorks(formattedCast.value) : null,
+);
 const castCompletion = computed(() =>
   summarizeCastCompletion(
     formattedCast.value,
