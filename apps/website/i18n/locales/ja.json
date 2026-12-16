@@ -1632,6 +1632,8 @@
     "nationalityQuebecois": "ケベック人",
     "resetImageSelection": "画像の選択をリセット",
     "saveProfile": "プロフィールを保存",
+    "profileLoadFailed": "プロフィールを読み込めませんでした。編集前にページを再読み込みしてください。",
+    "linkedWorksLoadFailed": "関連するクレジットを読み込めませんでした。",
     "saveConflict": "このプロフィールは別の編集者によって変更されました。入力内容はこのページに残っています。再読み込みの前に、残したい内容をコピーしてください。",
     "profileRefreshFailed": "画像はアップロードされましたが、プロフィールを更新できませんでした。入力内容は保持されています。更新または保存を再試行してください。",
     "retryProfileRefresh": "プロフィールの更新を再試行",
