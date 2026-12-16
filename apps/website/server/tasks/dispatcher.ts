@@ -8,7 +8,12 @@ import {
   type MediaQueueName,
 } from "../utils/media-queue-readiness";
 import { readProperty } from "@app/shared-logic";
-import { SCHEDULED_TASKS_DISABLED_RESULT, scheduledTasksDisabled } from "../utils/scheduled-tasks";
+import {
+  SCHEDULED_TASK_CLAIMED_ELSEWHERE_RESULT,
+  SCHEDULED_TASKS_DISABLED_RESULT,
+  claimScheduledTask,
+  scheduledTasksDisabled,
+} from "../utils/scheduled-tasks";
 
 // Stop starting new batches after this long so the next cron tick takes over cleanly.
 const DRAIN_BUDGET_MS = 40_000;
@@ -22,6 +27,8 @@ export default defineTask({
   },
   async run(event) {
     if (scheduledTasksDisabled()) return SCHEDULED_TASKS_DISABLED_RESULT;
+    // Shorter than the one-minute cron period, so a crashed worker's tick is retaken the next minute.
+    if (!claimScheduledTask("dispatcher", 50_000)) return SCHEDULED_TASK_CLAIMED_ELSEWHERE_RESULT;
 
     const config = useRuntimeConfig();
     const nitroApp = useNitroApp();

@@ -101,7 +101,8 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
 
   nitro: {
-    preset: "node-server",
+    // One worker per CPU core minus one is set on the VPS with NITRO_CLUSTER_WORKERS (see docs/vps-deployment.md).
+    preset: "node-cluster",
     // The Playwright mock interceptor is only compiled for E2E runs so its
     // fixtures never ship in (or add a per-request check to) the production bundle.
     ignore: ["**/*.test.ts", ...(isE2E ? [] : ["**/middleware/00-e2e-mock.ts"])],
