@@ -423,6 +423,7 @@
     "genre": "ジャンル",
     "director": "監督",
     "cast": "キャスト",
+    "dubCreditsListed": "掲載されている吹替クレジット：{count} 件",
     "rolesCount": "{shown}／{total} 役"
   },
   "home": {
