@@ -365,9 +365,8 @@
     "title": "プロフィール",
     "recentContributions": "最近の貢献",
     "settings": "設定",
-    "toStartEarningPoints": "でポイントを獲得しましょう。",
     "username": "ユーザー名",
-    "noGamifiedContributionsYet": "まだ貢献がありません。",
+    "noGamifiedContributionsYet": "まだ貢献がありません。{hub}でポイントを獲得しましょう。",
     "saving": "保存中…",
     "onEntity": "{type}（{id}）",
     "pointsAwarded": "+{pts} pt"
@@ -655,8 +654,6 @@
     "readyToHelpDescription": "クレジットを追加・修正してポイントを獲得しましょう。",
     "startContributing": "貢献を開始",
     "noRecentActivities": "最近のアクティビティはありません",
-    "pts1250": "1,250 pt",
-    "pts2000": "2,000 pt",
     "clickOrDropImage": "クリックまたは画像をドロップ",
     "clickOrDropLogo": "クリックまたはロゴをドロップ",
     "categoryAll": "すべての貢献",
@@ -669,7 +666,6 @@
     "externalIds": "外部ID",
     "findingTask": "タスクを探しています…",
     "helpCompleteProfile": "このプロフィールについて知っていることを入力してください。",
-    "lv": "LV",
     "oops": "エラーが発生しました",
     "profilePicture": "プロフィール画像",
     "removeImage": "画像を削除",
@@ -681,7 +677,14 @@
     "unknownEntity": "不明なエンティティ",
     "submitting": "送信中…",
     "submitAndEarnPoints": "送信してポイントを獲得",
-    "activityFor": "{name}の{action}（+{pts} pt）"
+    "yourProgress": "あなたの貢献状況",
+    "signInForProgress": "ログインしてスコアとランクを確認",
+    "silverContributor": "シルバー貢献者",
+    "points": "{points} pt",
+    "scoreUnavailable": "スコアを読み込めませんでした。",
+    "communityActivity": "コミュニティの最近の貢献",
+    "activityUnavailable": "最近の貢献を読み込めませんでした。",
+    "activityEntry": "{user}さんが{entity}に貢献しました"
   },
   "dubbing": {
     "cast": "キャスト",

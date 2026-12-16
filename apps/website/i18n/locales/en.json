@@ -365,9 +365,8 @@
     "title": "Profile",
     "recentContributions": "Recent contributions",
     "settings": "Settings",
-    "toStartEarningPoints": " to start earning points.",
     "username": "Username",
-    "noGamifiedContributionsYet": "You haven’t made any contributions yet. Go to the ",
+    "noGamifiedContributionsYet": "You haven’t made any contributions yet. Go to the {hub} to start earning points.",
     "saving": "Saving…",
     "onEntity": "on {type} ({id})",
     "pointsAwarded": "+{pts} pts"
@@ -655,8 +654,6 @@
     "readyToHelpDescription": "Earn points by adding and correcting credits.",
     "startContributing": "Start contributing",
     "noRecentActivities": "No recent activities",
-    "pts1250": "1,250 pts",
-    "pts2000": "2,000 pts",
     "clickOrDropImage": "Click or drop image",
     "clickOrDropLogo": "Click or drop logo",
     "categoryAll": "All contributions",
@@ -669,7 +666,6 @@
     "externalIds": "External IDs",
     "findingTask": "Finding a task…",
     "helpCompleteProfile": "Fill in what you know about this profile.",
-    "lv": "LV",
     "oops": "Something went wrong",
     "profilePicture": "Profile picture",
     "removeImage": "Remove image",
@@ -681,7 +677,14 @@
     "unknownEntity": "Unknown entity",
     "submitting": "Submitting…",
     "submitAndEarnPoints": "Submit and earn points",
-    "activityFor": "{action} for {name} (+{pts} pts)"
+    "yourProgress": "Your contributor progress",
+    "signInForProgress": "Sign in to see your score and rank",
+    "silverContributor": "Silver contributor",
+    "points": "{points} pts",
+    "scoreUnavailable": "Could not load your score.",
+    "communityActivity": "Recent community contributions",
+    "activityUnavailable": "Could not load recent contributions.",
+    "activityEntry": "{user} contributed to {entity}"
   },
   "dubbing": {
     "cast": "Cast",
