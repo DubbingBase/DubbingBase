@@ -39,8 +39,10 @@ def read_payload(database=DATABASE):
             subject, body = section["subject"], path.read_text(encoding="utf-8")
             if not isinstance(subject, str) or not subject.strip() or not body.strip():
                 raise ValueError(f"Empty subject or body for {key}")
-            payload[f"mailer_subjects_{key}"] = subject
-            payload[body_key(key)] = body
+            # The CLI/GoTrue use phone_number_changed, but Management API uses phone_changed.
+            api_key = "phone_changed_notification" if key == "phone_number_changed_notification" else key
+            payload[f"mailer_subjects_{api_key}"] = subject
+            payload[body_key(api_key)] = body
     return payload
 
 
@@ -102,8 +104,9 @@ def sync(request, desired, apply):
         return
     request("PATCH", changes)
     updated = request("GET")
-    if any(updated.get(key) != value for key, value in desired.items()):
-        raise ValueError("Supabase read-back differs from the committed subjects or bodies")
+    mismatches = sorted(key for key, value in desired.items() if updated.get(key) != value)
+    if mismatches:
+        raise ValueError("Supabase read-back differs for: " + ", ".join(mismatches))
     print(f"Applied and verified {len(changes)} Auth email fields.")
 
 
