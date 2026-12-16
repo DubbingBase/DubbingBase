@@ -33,9 +33,9 @@ python3 scripts/sync-auth-emails.py --validate
 Keep screenshots as GitHub attachments in the pull-request description, not
 as files in the repository. The templates use neutral English like the
 current callback. The icon is the same PNG used by the site header. The
-Inter Latin WOFF2 is the site font from the Google Fonts distribution
-(`fonts.gstatic.com/s/inter/v21`), self-hosted under `/fonts` with its SIL OFL
-license. Both are shared static assets, without recipient identifiers. Clients
+same Inter Latin WOFF2 used by the previews loads from Google Fonts in clients
+that allow webfonts; the repository does not contain a font binary. The static
+logo and font URLs have no recipient identifiers. Clients
 that block images or webfonts still show the DubbingBase name, readable system
 fonts, and the same actions. There are no tracking pixels or scripts.
 

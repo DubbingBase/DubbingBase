@@ -13,7 +13,7 @@ const palette = {
 };
 const font = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const logo = "https://dubbingbase.com/favicon-96x96.png";
-const webfont = "https://dubbingbase.com/fonts/inter-email-latin.woff2";
+const webfont = "https://fonts.gstatic.com/s/inter/v21/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2";
 const support = "mailto:contact@dubbingbase.com";
 
 export function renderAuthEmail(title, message, action, note) {
