@@ -423,6 +423,7 @@
     "genre": "Genre",
     "director": "Director",
     "cast": "Cast",
+    "dubCreditsListed": "Dubbing credits listed: {count}",
     "rolesCount": "{shown} / {total} roles"
   },
   "home": {
