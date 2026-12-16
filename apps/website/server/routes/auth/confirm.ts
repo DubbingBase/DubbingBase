@@ -16,7 +16,10 @@ function readEmailConfirmation(input: unknown) {
   if (!("token_hash" in input) || !("type" in input)) return null;
 
   const { token_hash, type } = input;
-  if (typeof token_hash !== "string" || !/^[a-f0-9]{32,128}$/.test(token_hash)) return null;
+  // Supabase includes this prefix in TokenHash for PKCE email flows.
+  if (typeof token_hash !== "string" || !/^(?:pkce_)?[a-f0-9]{32,128}$/.test(token_hash)) {
+    return null;
+  }
   if (type !== "email" && type !== "signup" && type !== "magiclink") return null;
 
   return { token_hash, type } as const;
@@ -36,7 +39,7 @@ export default defineEventHandler(async (event) => {
     if (!confirmation) throw createError({ statusCode: 400, statusMessage: "Invalid email link" });
 
     // Link previews and mail scanners may GET this page. Only the user's click consumes the token.
-    // The strictly validated hexadecimal token and allowlisted type are safe in HTML attributes.
+    // The strictly validated token and allowlisted type are safe in HTML attributes.
     setResponseHeaders(event, { "content-type": "text/html; charset=utf-8" });
     return `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
