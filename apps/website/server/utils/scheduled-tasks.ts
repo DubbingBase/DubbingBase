@@ -1,3 +1,5 @@
+import { getSqliteCache } from "./cache/sqlite-store";
+
 /**
  * Runtime switch for the Nitro scheduled tasks (dispatcher and daily trending enqueue).
  *
@@ -12,6 +14,21 @@ export function scheduledTasksDisabled(env: Record<string, string | undefined> =
   const value = (env.DISABLE_SCHEDULED_TASKS ?? env.NUXT_DISABLE_SCHEDULED_TASKS)?.trim();
   return value?.toLowerCase() === "true";
 }
+
+/**
+ * Whether this process should run a scheduled task now. The Node cluster preset starts the cron
+ * timers in every worker, so the first worker to claim the lease runs the tick and the others
+ * skip it. Without a SQLite store (a single process) every tick runs.
+ */
+export function claimScheduledTask(name: string, leaseMs: number): boolean {
+  return getSqliteCache()?.acquireLease(`task:${name}`, leaseMs) ?? true;
+}
+
+/** Result a task returns when another cluster worker already claimed the tick. */
+export const SCHEDULED_TASK_CLAIMED_ELSEWHERE_RESULT = {
+  result: "skipped",
+  reason: "claimed_by_another_worker",
+} as const;
 
 /** Result a task returns when it was switched off. */
 export const SCHEDULED_TASKS_DISABLED_RESULT = {

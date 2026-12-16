@@ -16,6 +16,7 @@ const MAX_SEARCH_ROWS = 2000;
 const MAX_SEARCH_BYTES = 128 * 1024;
 const SEARCH_TTL_MS = 24 * 60 * 60 * 1000;
 const SWEEP_INTERVAL_MS = 10 * 60 * 1000;
+const BUSY_TIMEOUT_MS = 5000;
 /** Delay before the first sweep, so a backlog left by an older version drains soon after start. */
 const FIRST_SWEEP_DELAY_MS = 30 * 1000;
 /** Rows deleted per statement while trimming, so the synchronous driver never blocks for long. */
@@ -55,7 +56,24 @@ export class SqliteCache {
       CREATE TABLE IF NOT EXISTS blob_cache (key TEXT PRIMARY KEY, value BLOB NOT NULL, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS search_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS search_cache_expiry ON search_cache (expires_at, key);
+      CREATE TABLE IF NOT EXISTS task_lease (name TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
     `);
+  }
+
+  /**
+   * Claims `name` for `ttlMs` unless another process holds an unexpired claim. The Node cluster
+   * runs every worker's cron timers, so work that must happen once per tick takes a lease first.
+   * One atomic upsert decides the winner, so a worker that restarts never leaves a task orphaned
+   * for longer than the lease.
+   */
+  acquireLease(name: string, ttlMs: number): boolean {
+    const now = Date.now();
+    const result = this.db
+      .prepare(
+        "INSERT INTO task_lease (name, expires_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET expires_at = excluded.expires_at WHERE task_lease.expires_at <= ?",
+      )
+      .run(name, now + ttlMs, now);
+    return Number(result.changes) === 1;
   }
 
   readonly kv: CacheKv = {
@@ -216,9 +234,12 @@ export function getSqliteCache(): SqliteCache | null {
   try {
     const sqlite = process.getBuiltinModule("node:sqlite");
     mkdirSync(dirname(path), { recursive: true });
-    shared = new SqliteCache(new sqlite.DatabaseSync(path));
+    // Cluster workers share this file: wait for a competing write instead of failing with SQLITE_BUSY.
+    shared = new SqliteCache(new sqlite.DatabaseSync(path, { timeout: BUSY_TIMEOUT_MS }));
     const sweep = (): void => {
-      shared?.sweep().catch((error: unknown) => console.error("[Cache] Sweep failed.", error));
+      // Every cluster worker owns this timer; one sweep per interval is enough.
+      if (!shared?.acquireLease("sqlite-sweep", SWEEP_INTERVAL_MS - 60_000)) return;
+      shared.sweep().catch((error: unknown) => console.error("[Cache] Sweep failed.", error));
     };
     setInterval(sweep, SWEEP_INTERVAL_MS).unref();
     setTimeout(sweep, FIRST_SWEEP_DELAY_MS).unref();

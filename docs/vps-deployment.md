@@ -18,6 +18,27 @@ tasks. Cloudflare Tunnel routes `dubbingbase.com` to the Node process.
 - A Cloudflare Tunnel (`cloudflared`) sends the production hostname to Node on `127.0.0.1:3000`.
   TLS ends at Cloudflare, so the server needs no public web port and no reverse proxy.
 
+## Using every CPU core
+
+The build uses the Nitro `node-cluster` preset: one primary process forks `NITRO_CLUSTER_WORKERS`
+workers that share port 3000, and restarts any worker that exits. Set it to the core count minus
+one in `/etc/dubbingbase.env` (3 on the 4-core VPS) so the primary, `cloudflared` and the OS keep a
+core:
+
+```
+NITRO_CLUSTER_WORKERS=3
+```
+
+Each worker is a full copy of the app, so budget memory per worker (about 1.5 GB resident under
+load on the current VPS, which has 7.6 GB and no swap). Watch `free -h` after enabling it and lower
+the value if available memory drops under 1 GB.
+
+Every worker starts its own cron timers. `dispatcher` and `enqueue-trending-media` therefore take a
+lease in the shared SQLite file first (`SqliteCache.acquireLease`), so one worker runs each tick,
+and so does the cache sweep. In-flight request sharing and the in-memory preview cache are
+per worker, so a request can reach a provider up to once per worker. The SQLite connection waits up
+to 5 seconds for a competing write instead of failing with `SQLITE_BUSY`.
+
 ## Cache on the VPS and at Cloudflare
 
 Cloudflare caches eligible public HTML and assets. Nitro supplies their HTTP cache headers and

@@ -1,5 +1,10 @@
 import { internalRequestHeaders, resolveInternalSecret } from "../utils/internal-secret";
-import { SCHEDULED_TASKS_DISABLED_RESULT, scheduledTasksDisabled } from "../utils/scheduled-tasks";
+import {
+  SCHEDULED_TASK_CLAIMED_ELSEWHERE_RESULT,
+  SCHEDULED_TASKS_DISABLED_RESULT,
+  claimScheduledTask,
+  scheduledTasksDisabled,
+} from "../utils/scheduled-tasks";
 
 export default defineTask({
   meta: {
@@ -8,6 +13,9 @@ export default defineTask({
   },
   async run(event) {
     if (scheduledTasksDisabled()) return SCHEDULED_TASKS_DISABLED_RESULT;
+    if (!claimScheduledTask("enqueue-trending-media", 10 * 60_000)) {
+      return SCHEDULED_TASK_CLAIMED_ELSEWHERE_RESULT;
+    }
 
     const config = useRuntimeConfig();
     const nitroApp = useNitroApp();

@@ -16,6 +16,19 @@ function jsonResponse(body: string): Response {
 
 afterEach(() => vi.useRealTimers());
 
+describe("SqliteCache leases", () => {
+  it("lets one claimant win until the lease expires", () => {
+    vi.useFakeTimers();
+    const cache = createCache();
+    expect(cache.acquireLease("dispatcher", 50_000)).toBe(true);
+    expect(cache.acquireLease("dispatcher", 50_000)).toBe(false);
+    expect(cache.acquireLease("other", 50_000)).toBe(true);
+
+    vi.advanceTimersByTime(50_001);
+    expect(cache.acquireLease("dispatcher", 50_000)).toBe(true);
+  });
+});
+
 describe("SqliteCache", () => {
   it("stores JSON values until they expire", async () => {
     vi.useFakeTimers();
