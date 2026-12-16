@@ -35,6 +35,14 @@ function makeCache(initial = new Map<string, unknown>()) {
 }
 
 describe("SimpleCache policies", () => {
+  it("reads a stored value without fetching or writing on a miss", async () => {
+    const { cache, writes } = makeCache(new Map([["tmdb:stored", { fetchedAt: 1 }]]));
+
+    expect(await cache.read<{ fetchedAt: number }>("tmdb:stored")).toEqual({ fetchedAt: 1 });
+    expect(await cache.read("tmdb:missing")).toBeNull();
+    expect(writes).toEqual([]);
+  });
+
   it("requires a TTL for persistent writes and rejects TTLs for read-only access", () => {
     const persistent: GetOrFetchOptions = {
       cachePolicy: "persistent",

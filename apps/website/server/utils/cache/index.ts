@@ -111,6 +111,14 @@ export class SimpleCache {
     return false;
   }
 
+  /**
+   * Reads a stored value without fetching on a miss, for callers that decide themselves whether a
+   * stored value is fresh enough (stale-while-revalidate).
+   */
+  read<T>(key: string): Promise<T | null> {
+    return this.get<T>(SimpleKeyValidator.sanitizeKey(key));
+  }
+
   async del(key: string): Promise<boolean> {
     if (!this.enabled) return true;
     try {

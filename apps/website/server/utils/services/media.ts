@@ -160,7 +160,9 @@ interface ProjectedVoiceActorPageMedia {
 }
 
 interface VoiceActorPageTmdbMediaCacheValue {
-  complete: boolean;
+  /** When the entries were fetched (epoch ms). Older entries are served once more while they refresh. */
+  fetchedAt: number;
+  /** Complete projections only: a title that failed or came back partial is absent, so it is retried. */
   medias: Record<string, VoiceActorPageMedia>;
 }
 
@@ -168,8 +170,6 @@ interface VoiceActorPageTmdbBackdropCacheValue {
   backdropPath: string | null;
 }
 
-export const VOICE_ACTOR_PAGE_TMDB_MEDIA_NAMESPACE =
-  createCacheNamespace<VoiceActorPageTmdbMediaCacheValue>();
 export const VOICE_ACTOR_PAGE_TMDB_BACKDROP_NAMESPACE =
   createCacheNamespace<VoiceActorPageTmdbBackdropCacheValue>();
 
@@ -340,6 +340,20 @@ async function fetchPotentialWikipediaUrl(
     return null;
   }
 }
+
+/** A stored page is served as is for this long; later it is served once more while a refresh runs. */
+const PAGE_MEDIA_REVALIDATE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+/** Entries outlive the revalidation window, so a stale one can still be served instantly. */
+const PAGE_MEDIA_STORE_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+interface PageMediaResult {
+  media: VoiceActorPageMedia | null;
+  /** False when the provider answer was partial: served for this render, never stored. */
+  complete: boolean;
+}
+
+// Shares one provider fan-out per voice actor between concurrent requests (in-flight only).
+const PAGE_MEDIA_REFRESH_NAMESPACE = createCacheNamespace<Record<string, PageMediaResult>>();
 
 export class MediaService {
   constructor(
@@ -696,8 +710,15 @@ export class MediaService {
       };
     };
 
-    type FetchTargetData = Awaited<ReturnType<typeof fetchTarget>>["data"];
-    const fetchedResultsMap = new Map<string, FetchTargetData>();
+    const mediaKeyOf = ({ contentType, contentId }: MediaTarget) => `${contentType}:${contentId}`;
+    const fetchPageTarget = async (target: MediaTarget): Promise<PageMediaResult> => {
+      if (target.contentType === "movie" || target.contentType === "tv") {
+        const projection = await fetchTmdbMedia(target);
+        return { media: projection?.media ?? null, complete: projection?.complete ?? false };
+      }
+      const fetched = await fetchTarget(target);
+      return { media: fetched.data.media, complete: true };
+    };
 
     const tmdbTargets = uniqueTargets.filter(
       (target) => target.contentType === "movie" || target.contentType === "tv",
@@ -706,81 +727,87 @@ export class MediaService {
       (target) => target.contentType !== "movie" && target.contentType !== "tv",
     );
 
-    if (tmdbTargets.length > 0) {
-      const cache = useCache();
-      const targetSignature = hashCacheValue(
-        JSON.stringify({
-          targets: tmdbTargets
-            .map(({ contentType, contentId }) => `${contentType}:${contentId}`)
-            .sort(),
-          actorIds: Array.from(relevantActorIds).sort((a, b) => a - b),
-        }),
-      );
-      const cacheKey = buildCacheKey({
-        provider: "tmdb",
-        resource: "voice-actor-page-media",
-        id: voiceActorId,
-        language: tmdbLanguage,
-        params: { targetSignature, v: 2 },
-      });
-      let fetchedFromTmdb = false;
-      const cachedTmdbMedia = await cache.getOrFetch(
-        VOICE_ACTOR_PAGE_TMDB_MEDIA_NAMESPACE,
-        cacheKey,
+    // One stored entry per voice actor and language (one write per page rebuild). It keeps every
+    // title fetched so far: adding a work only fetches the new title, and an entry past its
+    // revalidation window is served at once while a background job refreshes it.
+    const cache = useCache();
+    const pageKey = buildCacheKey({
+      provider: "tmdb",
+      resource: "voice-actor-page-media",
+      id: voiceActorId,
+      language: tmdbLanguage,
+      params: {
+        actors: hashCacheValue(JSON.stringify(Array.from(relevantActorIds).sort((a, b) => a - b))),
+        v: 3,
+      },
+    });
+    const stored =
+      tmdbTargets.length > 0 ? await cache.read<VoiceActorPageTmdbMediaCacheValue>(pageKey) : null;
+    const known = stored?.medias ?? {};
+    const missingTmdbTargets = tmdbTargets.filter(
+      (target) => !Object.hasOwn(known, mediaKeyOf(target)),
+    );
+    const mustRefresh =
+      stored !== null && Date.now() - stored.fetchedAt > PAGE_MEDIA_REVALIDATE_AFTER_MS;
+    // Other providers keep their own caches and are not part of the stored entry.
+    const needsProviderData = missingTmdbTargets.length > 0 || otherTargets.length > 0;
+    const targetsToFetch = [...(mustRefresh ? tmdbTargets : missingTmdbTargets), ...otherTargets];
+
+    // Concurrent requests for the same actor share one fan-out. It stores the entry once it is over.
+    const refresh = (targets: MediaTarget[]) =>
+      cache.getOrFetch(
+        PAGE_MEDIA_REFRESH_NAMESPACE,
+        pageKey,
         async () => {
-          fetchedFromTmdb = true;
-          const medias: Record<string, VoiceActorPageMedia> = {};
-          let complete = true;
+          const results: Record<string, PageMediaResult> = {};
           let nextIndex = 0;
-
           await Promise.all(
-            Array.from({ length: Math.min(CONCURRENCY, tmdbTargets.length) }, async () => {
+            Array.from({ length: Math.min(CONCURRENCY, targets.length) }, async () => {
               while (true) {
-                const idx = nextIndex++;
-                if (idx >= tmdbTargets.length) return;
-                const target = tmdbTargets[idx];
+                const target = targets[nextIndex++];
                 if (!target) return;
-
-                const projection = await fetchTmdbMedia(target);
-                if (projection) {
-                  medias[`${target.contentType}:${target.contentId}`] = projection.media;
-                  if (!projection.complete) complete = false;
-                } else {
-                  complete = false;
-                }
+                results[mediaKeyOf(target)] = await fetchPageTarget(target);
               }
             }),
           );
 
-          return { complete, medias };
+          const medias: Record<string, VoiceActorPageMedia> = {};
+          let fetchedAny = false;
+          for (const target of tmdbTargets) {
+            const key = mediaKeyOf(target);
+            const fresh = results[key];
+            const previous = known[key];
+            if (fresh?.complete && fresh.media) {
+              medias[key] = fresh.media;
+              fetchedAny = true;
+            } else if (previous) {
+              medias[key] = previous;
+            }
+          }
+          if (fetchedAny) {
+            const value: VoiceActorPageTmdbMediaCacheValue = { fetchedAt: Date.now(), medias };
+            await cache.set(pageKey, value, PAGE_MEDIA_STORE_TTL_SECONDS);
+          }
+          return results;
         },
-        { cachePolicy: "read-only" },
+        { cachePolicy: "none" },
       );
 
-      if (fetchedFromTmdb && cachedTmdbMedia.complete) {
-        await cache.set(cacheKey, cachedTmdbMedia, "STABLE");
-      }
-
-      for (const [key, media] of Object.entries(cachedTmdbMedia.medias)) {
-        fetchedResultsMap.set(key, {
-          media,
-        });
-      }
+    let fetched: Record<string, PageMediaResult> = {};
+    if (needsProviderData) {
+      fetched = await refresh(targetsToFetch);
+    } else if (mustRefresh) {
+      // Stale-while-revalidate: this request is answered from the stored entry.
+      void refresh(tmdbTargets).catch((error: unknown) => {
+        console.error("Failed to refresh voice actor page media:", error);
+      });
     }
 
-    let nextIndex = 0;
-    await Promise.all(
-      Array.from({ length: Math.min(CONCURRENCY, otherTargets.length) }, async () => {
-        while (true) {
-          const idx = nextIndex++;
-          if (idx >= otherTargets.length) return;
-          const target = otherTargets[idx];
-          if (!target) return;
-          const res = await fetchTarget(target);
-          if (res?.data) fetchedResultsMap.set(res.key, res.data);
-        }
-      }),
-    );
+    const fetchedResultsMap = new Map<string, PageMediaResult>();
+    for (const [key, media] of Object.entries(known)) {
+      fetchedResultsMap.set(key, { media, complete: true });
+    }
+    for (const [key, result] of Object.entries(fetched)) fetchedResultsMap.set(key, result);
 
     // 3. Construct compact enhancedWorks on the server (avoids sending massive raw cast lists)
     const enhancedWorks = [];
