@@ -423,6 +423,7 @@
     "genre": "Género",
     "director": "Director",
     "cast": "Reparto",
+    "dubCreditsListed": "Créditos de doblaje registrados: {count}",
     "rolesCount": "{shown} / {total} roles"
   },
   "home": {
