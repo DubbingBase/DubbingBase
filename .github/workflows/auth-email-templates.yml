@@ -1,0 +1,52 @@
+name: Supabase Auth email templates
+
+on:
+  push:
+
+concurrency:
+  group: auth-email-templates-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate committed HTML and deployment logic
+        run: |
+          output="$(mktemp -d)"
+          node scripts/build-auth-emails.mjs "$output"
+          rm "$output/subjects.json"
+          diff -r packages/database/supabase/templates "$output"
+          python scripts/sync-auth-emails.py --validate
+          python -B -m unittest discover -s scripts -p 'test_sync_auth_emails.py'
+
+  deploy:
+    needs: validate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Publish Supabase Auth email templates
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          main_sha="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          test -n "$main_sha"
+          if [ "$main_sha" != "$GITHUB_SHA" ]; then
+            echo "Skipping an older main run; the current main run owns deployment."
+            exit 0
+          fi
+          python scripts/sync-auth-emails.py --project-ref rrjgbneefiwoqvsjwzrz --apply
