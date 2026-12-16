@@ -1557,6 +1557,7 @@ export type Database = {
         };
         Returns: string;
       };
+      character_search_text: { Args: { p_labels: Json; p_name: string }; Returns: string };
       claim_gamification_task: {
         Args: { p_category: string; p_user_id: string };
         Returns: {
@@ -1806,6 +1807,8 @@ export type Database = {
           work_id: number;
         }[];
       };
+      dmetaphone: { Args: { "": string }; Returns: string };
+      dmetaphone_alt: { Args: { "": string }; Returns: string };
       dubbing_project_completeness: {
         Args: {
           dp: Omit<
@@ -2235,6 +2238,50 @@ export type Database = {
         };
         Returns: string;
       };
+      search_characters: {
+        Args: { p_limit?: number; p_query: string };
+        Returns: {
+          id: string;
+          localized_names: Json;
+          name: string;
+          role_count: number;
+        }[];
+      };
+      search_fold: { Args: { p_text: string }; Returns: string };
+      search_voice_actors: {
+        Args: { p_limit?: number; p_query: string };
+        Returns: {
+          awards: string | null;
+          bio: string | null;
+          created_at: string | null;
+          created_by: string | null;
+          date_of_birth: string | null;
+          duplicate_first_name_tokens: string[] | null;
+          duplicate_last_name_tokens: string[] | null;
+          firstname: string;
+          id: number;
+          lastname: string;
+          nationality: string | null;
+          profile_picture: string | null;
+          social_media_links: Json | null;
+          status: Database["public"]["Enums"]["voice_actor_status"] | null;
+          tmdb_id: number | null;
+          updated_at: string | null;
+          updated_by: string | null;
+          wikidata_id: string | null;
+          years_active: string | null;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "voice_actors";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      search_words_match: {
+        Args: { p_fuzzy: boolean; p_text: string; p_words: string[] };
+        Returns: boolean;
+      };
       set_game_cast_order: {
         Args: {
           p_actor_id: string;
@@ -2261,6 +2308,8 @@ export type Database = {
           updated_at: string;
         }[];
       };
+      show_limit: { Args: Record<PropertyKey, never>; Returns: number };
+      show_trgm: { Args: { "": string }; Returns: string[] };
       skip_gamification_task_retry_safe: {
         Args: { p_category: string; p_skip_claim_id: string; p_user_id: string };
         Returns: {
@@ -2270,6 +2319,7 @@ export type Database = {
           task: Json;
         }[];
       };
+      soundex: { Args: { "": string }; Returns: string };
       submit_gamification_task_contribution: {
         Args: { p_claim_id: string; p_is_admin?: boolean; p_updates: Json; p_user_id: string };
         Returns: {
@@ -2291,6 +2341,7 @@ export type Database = {
           status: string;
         }[];
       };
+      text_soundex: { Args: { "": string }; Returns: string };
       unaccent: { Args: { "": string }; Returns: string };
       update_character_names: {
         Args: {
@@ -2379,6 +2430,10 @@ export type Database = {
         Returns: {
           error: true;
         } & "the function public.voice_actor_name with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache";
+      };
+      voice_actor_search_text: {
+        Args: { p_firstname: string; p_lastname: string };
+        Returns: string;
       };
       work_assignment_role_identity_key: {
         Args: { p_character_id: number; p_character_name: string; p_game_character_id: string };
