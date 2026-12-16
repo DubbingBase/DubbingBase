@@ -2,4 +2,4 @@
 "@app/supabase": patch
 ---
 
-Add versioned DubbingBase Auth email designs and a manual rollout guide without changing live email delivery or authentication behavior.
+Version and automatically sync branded Supabase Auth email templates while preserving the current email actions and Auth settings.
