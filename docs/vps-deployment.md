@@ -12,7 +12,7 @@ tasks. Cloudflare Tunnel routes `dubbingbase.com` to the Node process.
   the repository variable `VPS_DEPLOY_ENABLED` is `true`.
 - The job posts to the admin Discord webhook
   right before the restart and again after it. The second message reports success only once
-  `http://127.0.0.1:3000/api/health` answers `ok` on the server (it retries for 60 seconds, so keep
+  `http://127.0.0.1:3000/api/health` answers `ok` on the server (it retries for 3 minutes, so keep
   `PORT=3000`); otherwise it reports the failure and the job fails. A notification problem never
   fails the deploy.
 - A Cloudflare Tunnel (`cloudflared`) sends the production hostname to Node on `127.0.0.1:3000`.

@@ -76,24 +76,18 @@ export class TMDBClient {
     };
 
     try {
-      // One short retry on 429/5xx or a timeout: a rate-limited provider
-      // usually answers the next call, and the page-level cache only stores
-      // complete results.
+      // One short retry on 429/5xx: a rate-limited provider usually answers the next call.
+      // A timeout is not retried: TMDB is slow, and a second 5 s wait only doubles the calls
+      // and the time the request holds the process during an outage.
       let response: Response | null = null;
       let attempts = 0;
       const maxAttempts = signal ? 1 : 2;
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        try {
-          attempts = attempt;
-          response = await fetch(url.toString(), {
-            ...init,
-            signal: signal ?? AbortSignal.timeout(5000),
-          });
-        } catch (e: unknown) {
-          if (attempt === maxAttempts) throw e;
-          await new Promise((resolve) => setTimeout(resolve, retryDelayMs(null)));
-          continue;
-        }
+        attempts = attempt;
+        response = await fetch(url.toString(), {
+          ...init,
+          signal: signal ?? AbortSignal.timeout(5000),
+        });
         if (
           response.ok ||
           !isRetryableMediaRequestStatus(response.status) ||

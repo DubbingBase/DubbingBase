@@ -191,4 +191,17 @@ describe("TMDB metadata fetches", () => {
     await expect(client.getPersonWithCredits(7)).rejects.toThrow("TMDB API error: 404");
     warn.mockRestore();
   });
+
+  it("does not retry a timeout", async () => {
+    vi.stubGlobal("useRuntimeConfig", () => ({ tmdbApiKey: "test-key" }));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const fetchMock = vi.fn(async () => {
+      throw new DOMException("timed out", "TimeoutError");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(new TMDBClient().getCollection(3)).rejects.toThrow("TMDB API timeout");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
 });
