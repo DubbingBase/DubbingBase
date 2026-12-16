@@ -65,7 +65,7 @@ function ttlSeconds(ttl: CacheTTLPreset): number {
   return typeof ttl === "number" ? Math.max(60, ttl) : CACHE_TTL[ttl];
 }
 
-/** Key-value adapter for external API responses, backed by the server's SQLite store. */
+/** Key-value cache backed by the server's SQLite store. */
 export class SimpleCache {
   private get enabled(): boolean {
     return !(
@@ -129,10 +129,10 @@ export class SimpleCache {
     namespace: CacheNamespace<T>,
     key: string,
     fetcher: () => Promise<T>,
-    options: GetOrFetchOptions,
+    options: GetOrFetchOptions & { shouldStore?: (value: T) => boolean },
   ): Promise<T> {
     const safeKey = SimpleKeyValidator.sanitizeKey(key);
-    const cachePolicy = options.cachePolicy;
+    const { cachePolicy } = options;
     const existingRequest = namespace.get(safeKey, cachePolicy);
     if (existingRequest) return existingRequest.promise;
 
@@ -141,7 +141,12 @@ export class SimpleCache {
       if (cached !== null) return cached;
 
       const value = await fetcher();
-      if (options.cachePolicy === "persistent" && value !== null && value !== undefined) {
+      if (
+        options.cachePolicy === "persistent" &&
+        value !== null &&
+        value !== undefined &&
+        (options.shouldStore?.(value) ?? true)
+      ) {
         await this.set(safeKey, value, options.ttl);
       }
       return value;

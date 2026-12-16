@@ -1,4 +1,5 @@
 import { APP_LOCALES } from "@app/shared-logic";
+import type { PublicDetailData } from "../../../shared/public-detail-data";
 import { hasSupabaseAuthCookie } from "../auth-session";
 
 const LOCALE_PREFIXES = new Set(APP_LOCALES.map((locale) => `/${locale.code}`));
@@ -7,9 +8,16 @@ const LOCALE_PREFIXES = new Set(APP_LOCALES.map((locale) => `/${locale.code}`));
 // (admin links, avatar, theme) is applied on the client after hydration.
 // "/" is cacheable because the server never redirects it by Accept-Language
 // or cookie; LanguageBanner only suggests a language on the client.
-const STATIC_PUBLIC_PAGES = new Set(["/", "/movies", "/series", "/voice-actors"]);
+const PROVIDER_PUBLIC_PAGES = new Set(["/movies", "/series"]);
+const PUBLIC_CATALOG_PAGES = new Set([
+  "/games",
+  "/audiobooks",
+  "/podcasts",
+  "/advertisements",
+  "/toys",
+]);
 const PUBLIC_DETAIL_PAGE =
-  /^\/(?:(?:movie|show|voice-actor|actor|game)\/\d+|show\/\d+\/season\/\d+(?:\/episode\/\d+)?)$/;
+  /^\/(?:(movie|show|voice-actor|actor|game|audiobook|podcast|advertisement|toy|studio)\/\d+|show\/\d+\/(season)\/\d+(?:\/(episode)\/\d+)?)$/;
 
 function stripLocalePrefix(pathname: string): string {
   const [, first = ""] = pathname.split("/");
@@ -18,9 +26,31 @@ function stripLocalePrefix(pathname: string): string {
   return pathname.slice(prefix.length) || "/";
 }
 
+function normalizePublicPagePath(pathname: string): string {
+  return stripLocalePrefix(pathname.replace(/\/+$/, "") || "/");
+}
+
+export function getPublicDetailKind(pathname: string): keyof PublicDetailData | undefined {
+  const match = PUBLIC_DETAIL_PAGE.exec(normalizePublicPagePath(pathname));
+  if (!match) return undefined;
+  const [, kind, season, episode] = match;
+  if (episode) return "episode";
+  if (season) return "season";
+  if (kind === "voice-actor") return "voiceActor";
+  if (kind === "actor" || kind === "studio") return kind;
+  return "media";
+}
+
 export function isPublicCacheablePage(pathname: string): boolean {
-  const path = stripLocalePrefix(pathname.replace(/\/+$/, "") || "/");
-  return STATIC_PUBLIC_PAGES.has(path) || PUBLIC_DETAIL_PAGE.test(path);
+  const path = normalizePublicPagePath(pathname);
+  return (
+    PROVIDER_PUBLIC_PAGES.has(path) ||
+    PUBLIC_CATALOG_PAGES.has(path) ||
+    path === "/" ||
+    path === "/voice-actors" ||
+    path === "/studios" ||
+    PUBLIC_DETAIL_PAGE.test(path)
+  );
 }
 
 export interface PublicPageRequest {
@@ -32,6 +62,15 @@ export interface PublicPageRequest {
   supabaseCookiePrefix: string | undefined;
 }
 
+export function isAnonymousCacheRequest(
+  request: Pick<PublicPageRequest, "cookieHeader" | "authorizationHeader" | "supabaseCookiePrefix">,
+): boolean {
+  return (
+    !request.authorizationHeader &&
+    !hasSupabaseAuthCookie(request.cookieHeader, request.supabaseCookiePrefix)
+  );
+}
+
 /**
  * A response may be shared across visitors only for successful anonymous GETs
  * of allow-listed pages. Signed-in requests never populate the shared cache.
@@ -40,8 +79,7 @@ export function shouldCachePublicPage(request: PublicPageRequest): boolean {
   return (
     request.method === "GET" &&
     request.status === 200 &&
-    !request.authorizationHeader &&
-    !hasSupabaseAuthCookie(request.cookieHeader, request.supabaseCookiePrefix) &&
+    isAnonymousCacheRequest(request) &&
     isPublicCacheablePage(request.pathname)
   );
 }

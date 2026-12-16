@@ -178,6 +178,7 @@
 </template>
 
 <script setup lang="ts">
+import { disablePublicPageCache, setPublicDetailData } from "../../utils/public-page-cache";
 import {
   displayDubbingLanguage,
   fetchDetailCollection,
@@ -224,10 +225,7 @@ const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
-const user = useSupabaseUser();
-const isAdmin = computed(() => {
-  return user.value?.app_metadata?.role === "admin";
-});
+const { isAdmin } = useClientUser();
 
 const audiobookId = computed(() => {
   const idParam = route.params.id;
@@ -252,6 +250,7 @@ const { data, pending, error } = await useAsyncData(
   },
 );
 if (import.meta.server && error.value) throw error.value;
+setPublicDetailData({ media: data.value });
 
 const audiobook = computed<Audiobook | null>(() => data.value?.audiobook || null);
 const dubbingProjects = computed(() => {
@@ -286,6 +285,7 @@ const debouncedSearch = refDebounced(searchInput, 150);
 
 const {
   items: castItems,
+  error: castError,
   totalItems: castTotal,
   loadingMore: loadingMoreCast,
   loadMore: loadMoreCast,
@@ -305,6 +305,7 @@ const {
       : Promise.resolve(null),
   watch: [activeDubId, debouncedSearch],
 });
+if (castError.value) disablePublicPageCache();
 
 // SEO Meta
 useHead({

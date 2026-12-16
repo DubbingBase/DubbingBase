@@ -10,7 +10,7 @@ tasks. Cloudflare Tunnel routes `dubbingbase.com` to the Node process.
 - The `deploy-vps` job rsyncs it to `$DEPLOY_DIR/releases/<sha>`, points `current` at it and
   restarts the `dubbingbase` systemd service. It keeps the last 3 releases. It only runs when
   the repository variable `VPS_DEPLOY_ENABLED` is `true`.
-- The job posts to the admin Discord webhook (the same `DISCORD_WEBHOOK_URL` secret the build uses)
+- The job posts to the admin Discord webhook
   right before the restart and again after it. The second message reports success only once
   `http://127.0.0.1:3000/api/health` answers `ok` on the server (it retries for 60 seconds, so keep
   `PORT=3000`); otherwise it reports the failure and the job fails. A notification problem never
@@ -18,10 +18,46 @@ tasks. Cloudflare Tunnel routes `dubbingbase.com` to the Node process.
 - A Cloudflare Tunnel (`cloudflared`) sends the production hostname to Node on `127.0.0.1:3000`.
   TLS ends at Cloudflare, so the server needs no public web port and no reverse proxy.
 
+## Cache on the VPS and at Cloudflare
+
+Cloudflare caches eligible public HTML and assets. Nitro supplies their HTTP cache headers and
+serves cache misses through the tunnel. Public detail HTML uses a five-minute browser TTL and
+Cloudflare freshness of 24 hours with dubbing data or one hour with confirmed empty dubbing data.
+Both detail profiles use a 30-day stale-while-revalidate window. Keep the Cloudflare Cache Rule
+set to use the origin's cache headers and bypass caching when they are absent. Browser Cache TTL
+should respect the origin.
+Supabase serves authoritative editable data to the app. See the [cache policy](../.agents/skills/website-cache-architecture/SKILL.md).
+
+Detail pages pass their loaded data through `setPublicDetailData`. The shared
+`server/utils/cache/response-policy.ts` determines whether that data qualifies for caching and
+`server/utils/cache/http.ts` defines the TTLs and headers.
+
+Apply the same cache policy across equivalent routes. Use Cloudflare for complete public responses
+and SQLite for reusable data loaded by Nitro. Reuse, latency, request volume, and freshness determine
+whether a read benefits from caching.
+
+`CACHE_SQLITE_PATH` points to the shared cache file on the VPS. It holds provider HTTP responses,
+derived key-value entries, search results and generated preview images. Every 10 minutes the server
+keeps the newest 250,000 provider responses and 500,000 key-value rows, trimming in batches.
+SQLite reuses freed pages inside the file. Monitor the file and WAL size with
+`ls -lh /var/lib/dubbingbase/cache.sqlite*` alongside available disk space and memory.
+During authorized maintenance, a SQLite `VACUUM` with the service stopped can reclaim disk space.
+The cache can also be rebuilt on demand from its sources.
+
+Selected public Supabase projections are reusable in SQLite for an hour. An editorial edit or
+import leaves existing public cache entries in place until they expire. On a CDN miss, Nitro may
+reuse an eligible SQLite value. The SQLite lifetime can therefore add up to an hour to the
+public freshness window. The editor uses the save response and uncached edit endpoints.
+
+Before deploying, verify that Cloudflare bypasses cache lookup for `Authorization` and the Supabase
+session cookie, including chunked cookie names. Preserve query parameters that change the response.
+For an urgent withdrawal, purge the affected URLs and locale variants in Cloudflare. If the
+representation also draws from the SQLite cache, wait for that entry to expire or remove it before
+allowing the CDN to refill.
+
 ## Search cache
 
-`CACHE_SQLITE_PATH` points to the local SQLite file shared by requests on the VPS. Successful,
-nonempty TMDB, IGDB, Open Library and iTunes search results are stored for 24 hours, keyed by
+Successful, nonempty TMDB, IGDB, Open Library and iTunes search results are stored for 24 hours, keyed by
 a hash of the trimmed query, locale and search category. The search table holds up to 2,000 entries
 of up to 128 KiB each. A cache miss or unavailable SQLite store falls back to the provider.
 
@@ -58,12 +94,6 @@ The Node build renders the share-preview cards itself (`GET /og/<type>/<id>.png`
   images), so they survive restarts and deploys: 6 hours for productions, 1 hour for people, 7 days
   for the home card, 60 seconds for a card built while an image failed to download. After a design change, bump
   `OG_TEMPLATE_VERSION` in `apps/website/shared/og-image.ts`.
-- The SQLite cache file is bounded: every 10 minutes the server keeps only the newest 250,000 provider
-  responses (`http_cache`) and 500,000 key-value rows (`kv_cache`), oldest written first out. The file
-  itself does not shrink after a trim (freed pages are reused); to give disk back, stop the service and
-  run `VACUUM` on `cache.sqlite`, or delete the file, since everything in it is rebuilt on demand. Check
-  the size with `ls -lh /var/lib/dubbingbase/cache.sqlite*`; it should stay near the RAM of the machine
-  or below, so reads are served from the page cache.
 - `NUXT_PUBLIC_OG_IMAGES_ENABLED=false` in `/etc/dubbingbase.env` switches the cards off and makes
   pages advertise their own poster again.
 - `Cache-Control` is `public, max-age=<at most 300>, s-maxage=<time left in our cache>`, so a
@@ -157,7 +187,7 @@ runners must be able to reach its SSH port.
 
 ## Scheduled tasks
 
-The VPS runs two Nitro scheduled tasks in the `node-server` process, with no external scheduler:
+The VPS runs Nitro scheduled tasks in the `node-server` process, with no external scheduler:
 
 | Cron        | Task                     | What it does                                              |
 | :---------- | :----------------------- | :-------------------------------------------------------- |

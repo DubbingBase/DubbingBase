@@ -89,10 +89,10 @@ function expectNoStore(response: Response): void {
   expect(response.headers.has("cloudflare-cdn-cache-control")).toBe(false);
 }
 
-function expectPublic(response: Response, profile: "discovery" | "static"): void {
-  expect(response.headers.get("cache-control")).toBe(getPublicCacheControl(profile));
+function expectDiscoveryCache(response: Response): void {
+  expect(response.headers.get("cache-control")).toBe(getPublicCacheControl("discovery"));
   expect(response.headers.get("cloudflare-cdn-cache-control")).toBe(
-    getCloudflareCacheControl(profile),
+    getCloudflareCacheControl("discovery"),
   );
 }
 
@@ -106,7 +106,7 @@ describe("provider-only endpoint response caching", () => {
     const response = await request(handler, "/api/test?lang=fr-FR");
 
     expect(response.status).toBe(200);
-    expectPublic(response, "discovery");
+    expectDiscoveryCache(response);
   });
 
   it("projects movie card fields only when requested", async () => {
@@ -156,7 +156,7 @@ describe("provider-only endpoint response caching", () => {
         poster_path: "/poster.jpg",
       },
     ]);
-    expectPublic(projectedResponse, "discovery");
+    expectDiscoveryCache(projectedResponse);
   });
 
   it.each(["movies", "shows"])(
@@ -240,7 +240,7 @@ describe("provider-only endpoint response caching", () => {
 
     const success = await requestTrendingGames(config);
     expect(routeMocks.getTrendingGames).toHaveBeenCalledTimes(1);
-    expectPublic(success, "discovery");
+    expectDiscoveryCache(success);
 
     routeMocks.getTrendingGames.mockRejectedValue(new Error("provider failed"));
     const failure = await requestTrendingGames(config);

@@ -27,15 +27,17 @@ export type StudioDetailsResponse = {
   studio: Studio;
   dubbedProjects: StudioDubbedProject[];
   voiceActorsRoster: StudioVoiceActor[];
+  degraded?: boolean;
 };
 
 export async function fetchStudioDetails(
   studioId: string | number,
   projection?: "studio-page",
+  lang?: string,
 ): Promise<StudioDetailsResponse | null> {
   try {
     const data = await $fetch<StudioDetailsResponse>("/api/get-studio-details", {
-      query: { studioId, ...(projection ? { projection } : {}) },
+      query: { studioId, projection, lang },
     });
     return data;
   } catch (e) {

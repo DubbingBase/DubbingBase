@@ -16,6 +16,7 @@ export default defineNitroPlugin((nitroApp) => {
     if (!import.meta.dev && response.status < 400) return;
 
     response.headers.set("cache-control", NO_STORE_CACHE_CONTROL);
+    response.headers.delete("cloudflare-cdn-cache-control");
     response.headers.set("pragma", "no-cache");
     response.headers.set("expires", "0");
   });

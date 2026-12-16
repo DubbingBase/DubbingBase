@@ -259,6 +259,7 @@ describe("actor page API projection", () => {
     });
 
     expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ degraded: true });
     expect(response.headers.get("cache-control")).toBe(NO_STORE_CACHE_CONTROL);
     expect(response.headers.has("cloudflare-cdn-cache-control")).toBe(false);
   });

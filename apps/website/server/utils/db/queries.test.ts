@@ -80,6 +80,19 @@ describe("dubbing project detail queries", () => {
     queryMocks.inCalls.length = 0;
   });
 
+  it("propagates a failed public projection without changing the general editor fallback", async () => {
+    const failure = new Error("database unavailable");
+    queryMocks.useSupabaseAdmin.mockReturnValue(createSupabaseMock([], failure));
+
+    await expect(getDubbingProjectsForMediaEndpoint(17, "audiobook", "media-summary")).rejects.toBe(
+      failure,
+    );
+    await expect(getAdvertisementPageDubbingProjects(17)).rejects.toBe(failure);
+    await expect(getToyPageDubbingProjects(17)).rejects.toBe(failure);
+    await expect(getMediaPageDubbingProjectData(17, "movie")).rejects.toBe(failure);
+    await expect(getDubbingProjects(17, "movie")).resolves.toEqual([]);
+  });
+
   it("deduplicates media-page voice actors and omits unused work fields", async () => {
     const rows = [
       {

@@ -1,3 +1,4 @@
+import { cachePublicData } from "../cache/public-data";
 import { useSupabaseAdmin } from "./client";
 import { isKnownActor, isKnownMedia } from "./known-content-ids";
 import {
@@ -45,7 +46,7 @@ export async function getWorkByActor(actorId: number) {
   }));
 }
 
-export async function getActorPageWorkByActor(actorId: number) {
+async function loadActorPageWorkByActor(actorId: number) {
   if (!(await isKnownActor(actorId))) return [];
   const supabase = useSupabaseAdmin();
   const { data, error } = await supabase
@@ -65,6 +66,12 @@ export async function getActorPageWorkByActor(actorId: number) {
     dubbing_projects: row.dubbing_projects ? withContentRef(row.dubbing_projects) : null,
   }));
 }
+
+export const getActorPageWorkByActor = cachePublicData(
+  "actor-page-credits",
+  loadActorPageWorkByActor,
+  (rows) => rows.length > 0,
+);
 
 export async function getDubbingProjects(contentId: number, contentType: string) {
   const supabase = useSupabaseAdmin();
@@ -216,7 +223,7 @@ const ADVERTISEMENT_PAGE_DUBBING_PROJECTS_SELECT = `id,
     person:voice_actors(id, firstname, lastname, profile_picture)
   )`;
 
-export async function getAdvertisementPageDubbingProjects(contentId: number) {
+async function loadAdvertisementPageDubbingProjects(contentId: number) {
   if (!(await isKnownMedia("advertisement", contentId))) return [];
   const supabase = useSupabaseAdmin();
   const { data, error } = await eqMediaRef(
@@ -227,7 +234,7 @@ export async function getAdvertisementPageDubbingProjects(contentId: number) {
     contentId,
   );
 
-  if (error) return [];
+  if (error) throw error;
 
   return (data || []).map((project) => ({
     ...omitMedia(project),
@@ -243,7 +250,13 @@ export async function getAdvertisementPageDubbingProjects(contentId: number) {
   }));
 }
 
-export async function getMediaPageDubbingProjectData(contentId: number, contentType: string) {
+export const getAdvertisementPageDubbingProjects = cachePublicData(
+  "advertisement-page-credits",
+  loadAdvertisementPageDubbingProjects,
+  (rows) => rows.length > 0,
+);
+
+async function queryMediaPageDubbingProjectData(contentId: number, contentType: string) {
   const supabase = useSupabaseAdmin();
   if (!isMediaKind(contentType)) return { dubbingProjects: [], voiceActors: [] };
   const kind = contentType;
@@ -260,7 +273,7 @@ export async function getMediaPageDubbingProjectData(contentId: number, contentT
     loadMediaPageTvdbCastRoles(kind, contentId),
   ]);
 
-  if (error) return { dubbingProjects: [], voiceActors: [], tvdbCastRoles };
+  if (error) throw error;
 
   const voiceActorsById = new Map<number, MediaDetailVoiceActor>();
   const dubbingProjects = (data || []).map((project) => ({
@@ -301,13 +314,19 @@ export async function getMediaPageDubbingProjectData(contentId: number, contentT
   return { dubbingProjects, voiceActors: [...voiceActorsById.values()], tvdbCastRoles };
 }
 
+export const getMediaPageDubbingProjectData = cachePublicData(
+  "media-page-credits",
+  queryMediaPageDubbingProjectData,
+  (result) => result.dubbingProjects.length > 0,
+);
+
 async function loadMediaPageTvdbCastRoles(
   kind: string,
   contentId: number,
 ): Promise<NonNullable<MovieDetailResponse["tvdbCastRoles"]>> {
   const supabase = useSupabaseAdmin();
   if (kind === "movie") {
-    const { data } = await eqMediaRef(
+    const { data, error } = await eqMediaRef(
       supabase
         .from("movie_characters")
         .select(`id, tmdb_cast_id, tvdb_character_id, ${MEDIA_FILTER_EMBED}`)
@@ -315,6 +334,7 @@ async function loadMediaPageTvdbCastRoles(
       kind,
       contentId,
     );
+    if (error) throw error;
     return Object.fromEntries(
       (data ?? []).flatMap(({ id, tmdb_cast_id, tvdb_character_id }) =>
         tmdb_cast_id != null && tvdb_character_id != null
@@ -324,7 +344,7 @@ async function loadMediaPageTvdbCastRoles(
     );
   }
   if (kind === "tv") {
-    const { data } = await eqMediaRef(
+    const { data, error } = await eqMediaRef(
       supabase
         .from("show_characters")
         .select(`id, tmdb_credit_id, tvdb_character_id, ${MEDIA_FILTER_EMBED}`)
@@ -332,6 +352,7 @@ async function loadMediaPageTvdbCastRoles(
       kind,
       contentId,
     );
+    if (error) throw error;
     return Object.fromEntries(
       (data ?? []).flatMap(({ id, tmdb_credit_id, tvdb_character_id }) =>
         tmdb_credit_id != null && tvdb_character_id != null
@@ -343,7 +364,7 @@ async function loadMediaPageTvdbCastRoles(
   return {};
 }
 
-export async function getMediaPageDubbingProjects(
+async function loadMediaPageDubbingProjects(
   contentId: number,
   contentType: string,
   projectId?: number,
@@ -364,7 +385,7 @@ export async function getMediaPageDubbingProjects(
 
   const { data, error } = await query;
 
-  if (error) return [];
+  if (error) throw error;
 
   return (data || []).map((project) => ({
     ...omitMedia(project),
@@ -377,7 +398,13 @@ export async function getMediaPageDubbingProjects(
   }));
 }
 
-export async function getMediaPageDubbingProjectSummaries(contentId: number, contentType: string) {
+export const getMediaPageDubbingProjects = cachePublicData(
+  "media-page-project",
+  loadMediaPageDubbingProjects,
+  (rows) => rows.length > 0,
+);
+
+async function loadMediaPageDubbingProjectSummaries(contentId: number, contentType: string) {
   const supabase = useSupabaseAdmin();
   if (!isMediaKind(contentType)) return [];
   const kind = contentType;
@@ -397,7 +424,7 @@ export async function getMediaPageDubbingProjectSummaries(contentId: number, con
     contentId,
   );
 
-  if (error) return [];
+  if (error) throw error;
 
   return (data || []).map((project) => {
     const voiceActorIds = new Set(
@@ -420,6 +447,12 @@ export async function getMediaPageDubbingProjectSummaries(contentId: number, con
   });
 }
 
+export const getMediaPageDubbingProjectSummaries = cachePublicData(
+  "media-page-credit-summaries",
+  loadMediaPageDubbingProjectSummaries,
+  (rows) => rows.length > 0,
+);
+
 const PODCAST_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
   studio_data:studios(id, name, logo_url),
@@ -437,7 +470,7 @@ const PODCAST_PAGE_DUBBING_PROJECTS_SELECT = `id,
     person:voice_actors(id, firstname, lastname)
   )`;
 
-export async function getPodcastPageDubbingProjects(contentId: number) {
+async function loadPodcastPageDubbingProjects(contentId: number) {
   if (!(await isKnownMedia("podcast", contentId))) return [];
   const supabase = useSupabaseAdmin();
   const { data, error } = await eqMediaRef(
@@ -448,7 +481,7 @@ export async function getPodcastPageDubbingProjects(contentId: number) {
     contentId,
   );
 
-  if (error) return [];
+  if (error) throw error;
 
   return (data || []).map((project) => ({
     ...omitMedia(project),
@@ -463,6 +496,12 @@ export async function getPodcastPageDubbingProjects(contentId: number) {
     })),
   }));
 }
+
+export const getPodcastPageDubbingProjects = cachePublicData(
+  "podcast-page-credits",
+  loadPodcastPageDubbingProjects,
+  (rows) => rows.length > 0,
+);
 
 const TOY_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
@@ -481,7 +520,7 @@ const TOY_PAGE_DUBBING_PROJECTS_SELECT = `id,
     person:voice_actors(id, firstname, lastname)
   )`;
 
-export async function getToyPageDubbingProjects(contentId: number): Promise<ToyDubbingProject[]> {
+async function loadToyPageDubbingProjects(contentId: number): Promise<ToyDubbingProject[]> {
   if (!(await isKnownMedia("toy", contentId))) return [];
   const supabase = useSupabaseAdmin();
   const { data, error } = await eqMediaRef(
@@ -492,7 +531,7 @@ export async function getToyPageDubbingProjects(contentId: number): Promise<ToyD
     contentId,
   );
 
-  if (error) return [];
+  if (error) throw error;
 
   return (data || []).map((project) => ({
     ...omitMedia(project),
@@ -508,6 +547,12 @@ export async function getToyPageDubbingProjects(contentId: number): Promise<ToyD
   }));
 }
 
+export const getToyPageDubbingProjects = cachePublicData(
+  "toy-page-credits",
+  loadToyPageDubbingProjects,
+  (rows) => rows.length > 0,
+);
+
 const GAME_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
   studio_data:studios(id, name, logo_url),
@@ -522,7 +567,7 @@ const GAME_PAGE_DUBBING_PROJECTS_SELECT = `id,
   ),
   ${PAGE_CREW_SELECT}`;
 
-export async function getGamePageDubbingProjects(contentId: number) {
+async function loadGamePageDubbingProjects(contentId: number) {
   if (!(await isKnownMedia("video_game", contentId))) return [];
   const supabase = useSupabaseAdmin();
   const { data, error } = await eqMediaRef(
@@ -533,7 +578,7 @@ export async function getGamePageDubbingProjects(contentId: number) {
     contentId,
   );
 
-  if (error) return [];
+  if (error) throw error;
 
   return (data || []).map((project) => ({
     ...omitMedia(project),
@@ -545,6 +590,12 @@ export async function getGamePageDubbingProjects(contentId: number) {
     crew: pageCrew(project.crew),
   }));
 }
+
+export const getGamePageDubbingProjects = cachePublicData(
+  "game-page-credits",
+  loadGamePageDubbingProjects,
+  (rows) => rows.length > 0,
+);
 
 const EPISODE_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
@@ -558,7 +609,7 @@ const EPISODE_PAGE_DUBBING_PROJECTS_SELECT = `id,
     voice_actor:voice_actors(id, firstname, lastname, profile_picture)
   )`;
 
-export async function getEpisodePageDubbingProjectData(
+async function loadEpisodePageDubbingProjectData(
   contentId: number,
   preferredProjectId?: number,
   locale?: string,
@@ -648,7 +699,13 @@ export async function getEpisodePageDubbingProjectData(
   };
 }
 
-export async function getEpisodePageProjectWorks(contentId: number, projectId: number) {
+export const getEpisodePageDubbingProjectData = cachePublicData(
+  "episode-page-credits",
+  loadEpisodePageDubbingProjectData,
+  (projection) => projection.dubbingProjects.length > 0,
+);
+
+async function loadEpisodePageProjectWorks(contentId: number, projectId: number) {
   if (!(await isKnownMedia("tv", contentId))) return { projectId, works: [], voiceActors: [] };
   const supabase = useSupabaseAdmin();
   const { data, error } = await eqMediaRef(
@@ -697,12 +754,18 @@ export async function getEpisodePageProjectWorks(contentId: number, projectId: n
   return { projectId, works, voiceActors: [...voiceActorsById.values()] };
 }
 
+export const getEpisodePageProjectWorks = cachePublicData(
+  "episode-page-project-works",
+  loadEpisodePageProjectWorks,
+  (projection) => projection.works.length > 0,
+);
+
 const SEASON_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
   studio_data:studios(id, name, logo_url),
   works:work(voice_actor:voice_actors(id))`;
 
-export async function getSeasonPageDubbingProjects(contentId: number, contentType: string) {
+async function loadSeasonPageDubbingProjects(contentId: number, contentType: string) {
   const supabase = useSupabaseAdmin();
   if (!isMediaKind(contentType)) return [];
   const kind = contentType;
@@ -715,7 +778,7 @@ export async function getSeasonPageDubbingProjects(contentId: number, contentTyp
     contentId,
   );
 
-  if (error) return [];
+  if (error) throw error;
 
   return (data || []).map((project) => {
     const works = project.works || [];
@@ -739,6 +802,12 @@ export async function getSeasonPageDubbingProjects(contentId: number, contentTyp
     };
   });
 }
+
+export const getSeasonPageDubbingProjects = cachePublicData(
+  "season-page-credits",
+  loadSeasonPageDubbingProjects,
+  (rows) => rows.length > 0,
+);
 
 export async function getWorkVotes(
   workIds: number[],

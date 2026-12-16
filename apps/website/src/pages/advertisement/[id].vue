@@ -148,6 +148,7 @@
 </template>
 
 <script setup lang="ts">
+import { disablePublicPageCache, setPublicDetailData } from "../../utils/public-page-cache";
 import {
   absoluteUrl,
   breadcrumbList,
@@ -188,10 +189,7 @@ const router = useRouter();
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
 const siteUrl = useSiteConfig().url;
-const user = useSupabaseUser();
-const isAdmin = computed(() => {
-  return user.value?.app_metadata?.role === "admin";
-});
+const { isAdmin } = useClientUser();
 
 const adId = computed(() => {
   const idParam = route.params.id;
@@ -214,6 +212,7 @@ const { data, pending, error } = await useAsyncData(
   },
 );
 if (import.meta.server && error.value) throw error.value;
+setPublicDetailData({ media: data.value });
 
 const advertisement = computed<Advertisement | null>(() => data.value?.advertisement || null);
 const dubbingProjects = computed(() => data.value?.dubbingProjects || []);
@@ -230,6 +229,7 @@ const posterUrl = computed(() => {
 
 const {
   items: castItems,
+  error: castError,
   totalItems: castTotal,
   loadingMore: loadingMoreCast,
   loadMore: loadMoreCast,
@@ -248,6 +248,7 @@ const {
       : Promise.resolve(null),
   watch: [activeDubId],
 });
+if (castError.value) disablePublicPageCache();
 
 const advertisementCrew = computed(() => toCrewCardMembers(activeDubProject.value?.crew));
 

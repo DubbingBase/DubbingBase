@@ -1,55 +1,70 @@
 import { removeResponseHeader, setHeader, type H3Event } from "h3";
 
-export type CacheProfile =
-  | "discovery"
-  | "page"
-  | "detail-json"
-  | "character-images"
-  | "character-images-negative"
-  | "static"
-  | "sitemap";
-
 export const NO_STORE_CACHE_CONTROL = "no-store, no-cache, must-revalidate";
 
-const PUBLIC_CACHE_CONTROL: Record<CacheProfile, string> = {
-  discovery: "public, max-age=60, stale-while-revalidate=3600",
-  page: "public, max-age=60, stale-while-revalidate=300",
-  "detail-json": "public, max-age=0, must-revalidate",
+const CACHE_PROFILES = {
+  discovery: {
+    browser: "max-age=60, stale-while-revalidate=3600",
+    edgeMaxAge: 600,
+    edgeStaleWhileRevalidate: 3600,
+  },
+  page: {
+    browser: "max-age=0, must-revalidate",
+    edgeMaxAge: 604800,
+    edgeStaleWhileRevalidate: 86400,
+  },
+  "detail-with-dubbing": {
+    browser: "max-age=300",
+    edgeMaxAge: 86400,
+    edgeStaleWhileRevalidate: 2592000,
+    separateCdn: true,
+  },
+  "detail-without-dubbing": {
+    browser: "max-age=300",
+    edgeMaxAge: 3600,
+    edgeStaleWhileRevalidate: 2592000,
+    separateCdn: true,
+  },
+  "detail-json": {
+    browser: "max-age=0, must-revalidate",
+    edgeMaxAge: 3600,
+    edgeStaleWhileRevalidate: 86400,
+  },
   // Portraits change rarely, so successful responses can use longer HTTP caching.
-  "character-images": "public, max-age=86400, stale-while-revalidate=604800",
+  "character-images": {
+    browser: "max-age=86400, stale-while-revalidate=604800",
+    edgeMaxAge: 604800,
+    edgeStaleWhileRevalidate: 2592000,
+  },
   // Give responses with empty rosters a shorter HTTP cache lifetime.
-  "character-images-negative": "public, max-age=3600, stale-while-revalidate=3600",
-  static: "public, max-age=86400, stale-while-revalidate=2592000",
-  sitemap: "public, max-age=3600, stale-while-revalidate=86400",
+  "character-images-negative": {
+    browser: "max-age=3600, stale-while-revalidate=3600",
+    edgeMaxAge: 86400,
+    edgeStaleWhileRevalidate: 3600,
+  },
+  sitemap: {
+    browser: "max-age=3600, stale-while-revalidate=86400",
+    edgeMaxAge: 86400,
+    edgeStaleWhileRevalidate: 86400,
+  },
 };
 
-const CLOUDFLARE_CACHE_CONTROL: Record<CacheProfile, string> = {
-  discovery: "public, max-age=600, stale-while-revalidate=3600",
-  page: "public, max-age=21600, stale-while-revalidate=86400",
-  "detail-json": "public, max-age=3600, stale-while-revalidate=86400",
-  "character-images": "public, max-age=604800, stale-while-revalidate=2592000",
-  "character-images-negative": "public, max-age=86400, stale-while-revalidate=3600",
-  static: "public, max-age=604800, stale-while-revalidate=2592000",
-  sitemap: "public, max-age=86400, stale-while-revalidate=86400",
-};
-
-function readMaxAge(cacheControl: string): number {
-  return Number(/(?:^|[\s,])max-age=(\d+)/.exec(cacheControl)?.[1] ?? 0);
-}
+type CacheProfile = keyof typeof CACHE_PROFILES;
 
 /**
- * `Cache-Control` as sent to browsers and to shared caches in front of the server (Cloudflare's
- * CDN). `s-maxage` gives shared caches the longer edge lifetime while browsers keep the short
- * `max-age`; `Cloudflare-CDN-Cache-Control` states the same edge lifetime for Cloudflare itself.
+ * The adaptive detail profiles put the edge TTL exclusively in the Cloudflare header.
+ * `s-maxage` implies proxy revalidation, which can suppress asynchronous revalidation.
  */
 export function getPublicCacheControl(profile: CacheProfile): string {
-  const browser = PUBLIC_CACHE_CONTROL[profile];
-  const edgeMaxAge = readMaxAge(CLOUDFLARE_CACHE_CONTROL[profile]);
-  return edgeMaxAge > readMaxAge(browser) ? `${browser}, s-maxage=${edgeMaxAge}` : browser;
+  const policy = CACHE_PROFILES[profile];
+  return "separateCdn" in policy
+    ? `public, ${policy.browser}`
+    : `public, ${policy.browser}, s-maxage=${policy.edgeMaxAge}`;
 }
 
 export function getCloudflareCacheControl(profile: CacheProfile): string {
-  return CLOUDFLARE_CACHE_CONTROL[profile];
+  const { edgeMaxAge, edgeStaleWhileRevalidate } = CACHE_PROFILES[profile];
+  return `public, max-age=${edgeMaxAge}, stale-while-revalidate=${edgeStaleWhileRevalidate}`;
 }
 
 export function setNoCacheHeaders(event: H3Event): void {

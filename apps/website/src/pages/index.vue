@@ -559,9 +559,14 @@ watch(isAdmin, (enabled) => {
   }
 });
 
+const homeRequest = useRequestEvent();
 const homeStatsData = useHomeSection(
   "stats",
-  () => $fetch<HomeDataPayload["homeStats"]>("/api/home-stats"),
+  () =>
+    $fetch<HomeDataPayload["homeStats"]>("/api/home-stats").catch((error: unknown) => {
+      if (homeRequest) homeRequest.context.disablePublicPageCache = true;
+      throw error;
+    }),
   () => ({ voiceActorCount: 0, dubbingProjectCount: 0, workCount: 0 }),
 );
 

@@ -344,6 +344,7 @@
 </template>
 
 <script setup lang="ts">
+import { setPublicDetailData } from "../../utils/public-page-cache";
 import { resolveMediaImage } from "@app/shared-logic";
 import DetailsCrewList from "../../components/layout/details/DetailsCrewList.vue";
 import DetailsSectionTabs from "../../components/layout/details/DetailsSectionTabs.vue";
@@ -437,6 +438,7 @@ const { data, pending, error } = await useAsyncData(
   },
 );
 if (import.meta.server && error.value) throw error.value;
+setPublicDetailData({ media: data.value });
 
 const movie = computed(() => data.value?.movie);
 onMounted(() => {
