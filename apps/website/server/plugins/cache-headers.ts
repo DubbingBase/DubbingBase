@@ -1,3 +1,5 @@
+import { readPath } from "@app/shared-logic";
+import { asString } from "../utils/narrow";
 import { NO_STORE_CACHE_CONTROL } from "../utils/cache/http";
 import { applyCachePolicy, applyDefaultCachePolicy } from "../utils/cache/response-policy";
 
@@ -7,7 +9,9 @@ export default defineNitroPlugin((nitroApp) => {
 
   nitroApp.hooks.hook("beforeResponse", (event) => {
     applyCachePolicy(event, {
-      supabaseCookiePrefix: useRuntimeConfig(event).public.supabase?.cookiePrefix,
+      supabaseCookiePrefix: asString(
+        readPath(useRuntimeConfig(event), "public", "supabase", "cookiePrefix"),
+      ),
     });
   });
 
