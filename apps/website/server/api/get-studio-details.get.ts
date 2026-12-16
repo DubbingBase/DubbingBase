@@ -1,7 +1,14 @@
+import { cachePublicData } from "../utils/cache/public-data";
+import { setPublicCacheHeaders } from "../utils/cache/http";
 import { asString } from "../utils/narrow";
 import { useSupabaseAdmin } from "../utils/db/client";
 import { useTmdbClient } from "../utils";
-import { MEDIA_EMBED, mediaRefFromEmbed, type StudioVoiceActor } from "@app/shared-logic";
+import {
+  APP_LOCALES,
+  MEDIA_EMBED,
+  mediaRefFromEmbed,
+  type StudioVoiceActor,
+} from "@app/shared-logic";
 
 interface StudioProject {
   id: number;
@@ -16,6 +23,16 @@ interface StudioMediaSummary {
   poster_path?: string | null;
 }
 type StudioMedia = StudioMediaSummary | TmdbMediaDetails;
+
+const loadStudioDirectory = cachePublicData("studio-directory", async () => {
+  const { data, count, error } = await useSupabaseAdmin()
+    .from("studios")
+    .select("id,name,city,country,logo_url", { count: "exact" })
+    .order("name")
+    .range(0, 19);
+  if (error) throw error;
+  return { studios: data ?? [], total: count ?? 0 };
+});
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
@@ -34,6 +51,12 @@ export default defineEventHandler(async (event) => {
         ? Math.min(Math.max(requestedLimit, 1), 100)
         : 100;
       const offset = Number.isFinite(requestedOffset) ? Math.max(requestedOffset, 0) : 0;
+
+      if (query.view === "directory" && !search && limit === 20 && offset === 0) {
+        const directory = await loadStudioDirectory();
+        setPublicCacheHeaders(event, "discovery");
+        return directory;
+      }
 
       const countMode: "exact" | undefined = hasPagination ? "exact" : undefined;
       const countOption = { count: countMode };
@@ -73,11 +96,12 @@ export default defineEventHandler(async (event) => {
     let studio;
     if (!isNaN(Number(studioId))) {
       if (studioPageProjection) {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("studios")
           .select("id,name,city,country,description,logo_url,website_url")
           .eq("id", Number(studioId))
           .maybeSingle();
+        if (error) throw error;
         studio = data;
       } else {
         const { data } = await supabase
@@ -89,11 +113,12 @@ export default defineEventHandler(async (event) => {
       }
     } else {
       if (studioPageProjection) {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("studios")
           .select("id,name,city,country,description,logo_url,website_url")
           .ilike("name", studioId)
           .maybeSingle();
+        if (error) throw error;
         studio = data;
       } else {
         const { data } = await supabase
@@ -122,7 +147,7 @@ export default defineEventHandler(async (event) => {
 
     // 2. Fetch dubbed projects by studio_id
     const projectStudioId = studio.id && !isNaN(Number(studio.id)) ? Number(studio.id) : 0;
-    const { data: projectRows } = studioPageProjection
+    const { data: projectRows, error: projectError } = studioPageProjection
       ? await supabase
           .from("dubbing_projects")
           .select(`id,language,${MEDIA_EMBED}`)
@@ -131,6 +156,7 @@ export default defineEventHandler(async (event) => {
           .from("dubbing_projects")
           .select(`*,${MEDIA_EMBED}`)
           .eq("studio_id", projectStudioId);
+    if (studioPageProjection && projectError) throw projectError;
 
     // Projects reference media by media_id; the API keeps exposing the provider reference.
     const projects: StudioProject[] = (projectRows ?? []).flatMap(({ media, ...project }) => {
@@ -145,7 +171,10 @@ export default defineEventHandler(async (event) => {
     const podcastClient = usePodcastClient();
     const adClient = useAdvertisementClient();
     const toyClient = useToyClient();
-    const acceptLanguage = getHeader(event, "accept-language") || undefined;
+    const requestedLanguage = asString(query.lang);
+    const acceptLanguage = APP_LOCALES.some((locale) => locale.language === requestedLanguage)
+      ? requestedLanguage
+      : getHeader(event, "accept-language") || undefined;
 
     const uniqueMediaKeys = Array.from(
       new Set(projects.map((p) => `${p.content_type || "movie"}:${p.content_id}`)),
@@ -231,21 +260,23 @@ export default defineEventHandler(async (event) => {
     let voiceActorsRoster: StudioVoiceActor[] = [];
     if (projects.length > 0) {
       const projectIds = projects.map((p) => p.id);
-      const { data: works } = await supabase
+      const { data: works, error: worksError } = await supabase
         .from("work")
         .select("voice_actor_id")
         .in("dubbing_project_id", projectIds)
         .not("voice_actor_id", "is", null);
+      if (studioPageProjection && worksError) throw worksError;
 
       if (works && works.length > 0) {
         const vaIds = [
           ...new Set(works.map((w) => w.voice_actor_id).filter((id): id is number => id !== null)),
         ];
         if (vaIds.length > 0) {
-          const { data: vaData } = await supabase
+          const { data: vaData, error: vaError } = await supabase
             .from("voice_actors")
             .select("id, firstname, lastname, profile_picture")
             .in("id", vaIds);
+          if (studioPageProjection && vaError) throw vaError;
           voiceActorsRoster = vaData ?? [];
         }
       }

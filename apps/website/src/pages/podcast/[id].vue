@@ -119,6 +119,7 @@
 </template>
 
 <script setup lang="ts">
+import { disablePublicPageCache, setPublicDetailData } from "../../utils/public-page-cache";
 import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -161,10 +162,7 @@ const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
-const user = useSupabaseUser();
-const isAdmin = computed(() => {
-  return user.value?.app_metadata?.role === "admin";
-});
+const { isAdmin } = useClientUser();
 
 const podcastId = computed(() => {
   const idParam = route.params.id;
@@ -189,6 +187,7 @@ const { data, pending, error } = await useAsyncData(
   },
 );
 if (import.meta.server && error.value) throw error.value;
+setPublicDetailData({ media: data.value });
 
 const podcast = computed<Podcast | null>(() => data.value?.podcast || null);
 const dubbingProjects = computed(() => {
@@ -217,6 +216,7 @@ const debouncedCastSearch = refDebounced(castSearchQuery, 150);
 
 const {
   items: castItems,
+  error: castError,
   totalItems: castTotal,
   loadingMore: loadingMoreCast,
   loadMore: loadMoreCast,
@@ -236,6 +236,7 @@ const {
       : Promise.resolve(null),
   watch: [activeDubId, debouncedCastSearch],
 });
+if (castError.value) disablePublicPageCache();
 
 function openExternalUrl(url?: string) {
   if (typeof window !== "undefined" && url) {

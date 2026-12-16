@@ -361,6 +361,7 @@
 </template>
 
 <script setup lang="ts">
+import { setPublicDetailData } from "../../../../../../utils/public-page-cache";
 import { resolveMediaImage } from "@app/shared-logic";
 import MediaDetailsLayout from "../../../../../../components/layout/MediaDetailsLayout.vue";
 import DetailsDubTabs from "../../../../../../components/layout/details/DetailsDubTabs.vue";
@@ -471,7 +472,7 @@ const {
   pending,
   error,
   refresh: refreshPageData,
-} = useAsyncData(
+} = await useAsyncData(
   cacheKey,
   async () => {
     const requestKey = cacheKey.value;
@@ -503,6 +504,7 @@ function retryPageData(): void {
 const data = computed(() =>
   pageData.value?.requestKey === cacheKey.value ? pageData.value.response : undefined,
 );
+setPublicDetailData({ episode: error.value ? undefined : data.value });
 const episode = computed(() => data.value?.episode);
 const projectDataById = ref(new Map<number, EpisodePageProjectWorksResponse>());
 const projectDataErrors = ref(new Set<number>());

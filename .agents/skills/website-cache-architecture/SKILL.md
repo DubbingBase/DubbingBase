@@ -1,28 +1,61 @@
 ---
 name: website-cache-architecture
-description: Preserve DubbingBase website freshness, HTTP cache headers, and the SQLite provider-cache policy when changing data fetching or caching.
+description: Apply DubbingBase's shared expiration policy to website reads, HTTP responses, and SQLite.
 ---
 
 # Website cache architecture
 
-Read this before changing website data freshness, dynamic response headers, or persistent provider caching.
+Read this before designing or changing website reads, cache behavior, or freshness.
 
-## Freshness layers
+## What runs in production
 
-- Nuxt `useAsyncData` may reuse `nuxtApp.payload.data[key]` only while `nuxtApp.isHydrating` is true. Do not read `nuxtApp.static.data` or configure page/Nitro stale-while-revalidate.
-- `server/plugins/cache-headers.ts` is the single owner of dynamic response caching (policy in `server/utils/cache/response-policy.ts`): it defaults every Nitro response to `no-store`. Static files get their `Cache-Control` from `STATIC_HEADER_RULES` in `apps/website/nuxt.config.ts`. Cloudflare's CDN sits in front of the server and honors `Cloudflare-CDN-Cache-Control` and `s-maxage`.
-- Anonymous renders of the pages allow-listed in `apps/website/server/utils/cache/public-pages.ts` are cached by Cloudflare's CDN for a few minutes by that same policy (profile `page`). Their SSR HTML must be identical for every visitor: render user-dependent UI only through `useClientUser()` (never `useSupabaseUser()` in templates), keep the theme out of server output, do not set or read cookies during SSR, and never redirect by `Accept-Language` (language comes from the URL; `LanguageBanner` only suggests). Requests with a Supabase auth cookie or `Authorization` header, non-200 responses, and unlisted routes stay `no-store`. Editors see changes on these pages after the TTL.
-- Public HTTP caching is an explicit opt-in for complete provider-only responses. A response that mixes editable Supabase rows with provider data stays `no-store`, because editors would see stale data after a save until the edge TTL ends. `/api/actor/[id]` (`actor-page` projection, `detail-json`) is a known exception that accepts that staleness; do not copy it to editable surfaces such as `/api/voice-actor/[id]`. To cache the provider part of a mixed page, split it so the editable row is fetched fresh and the provider part is cached by key. Set it only after upstream data is validated and the response is ready. Missing credentials, errors, fallbacks, authenticated responses, and Supabase or mixed responses stay `no-store`.
+Nitro runs on the VPS. Cloudflare CDN caches eligible public HTTP responses, and Cloudflare Tunnel forwards requests that need the origin. SQLite on the VPS stores reusable server-side results. Supabase remains the source of truth for editorial and user data. See [VPS deployment](../../../docs/vps-deployment.md).
 
-## Choosing a layer for provider data
+| Data                                               | Current cache policy                                                                                                                                                                       |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Anonymous HTML for allow-listed pages              | Cloudflare CDN, using the listing and adaptive detail profiles in `server/utils/cache/http.ts`.                                                                                            |
+| Static assets                                      | HTTP headers from Nuxt and `STATIC_HEADER_RULES` in `apps/website/nuxt.config.ts`.                                                                                                         |
+| Stable provider data                               | Local SQLite HTTP cache for raw provider responses and the key-value table for reusable projections.                                                                                       |
+| Public Supabase projections                        | Reuse public catalog, directory, stats and credits data through `cachePublicData`. The current actor-page JSON projection and canonical catalog/directory APIs also opt in to CDN caching. |
+| Editable API views and private or user-scoped data | Use live Supabase reads where the editor or permissions contract needs them. Keep those responses out of shared caches.                                                                    |
 
-Pick the cheapest layer that fits the data, in this order:
+`server/plugins/cache-headers.ts` applies the dynamic HTTP policy from `server/utils/cache/response-policy.ts`, with `no-store` as the default. Route handlers may opt in for complete public responses with an explicit cache profile. Generated previews have their own bounded cache and headers, described below.
+
+Public SSR HTML may contain published Supabase data. The listing profile requires browser revalidation and gives Cloudflare seven days of freshness followed by a one-day stale-while-revalidate window. Public detail HTML uses a five-minute browser TTL. Its separate Cloudflare header allows 24 hours of freshness when the render confirms dubbing data or one hour when it confirms an empty result. Both detail profiles allow 30 days of stale-while-revalidate. Keep the detail headers free of directives that force synchronous revalidation. A failed detail render or an unconfirmed dubbing read stays `no-store`. Missing supplementary provider metadata does not change the detail TTL. Shared SSR output must be identical for all visitors at that URL. Use `useClientUser()` for user-dependent UI, keep theme and language suggestions on the client, and use the explicit locale in the URL. The HTML policy applies to successful anonymous GETs on the allow list in `server/utils/cache/public-pages.ts`. When requests reach Nitro with a Supabase auth cookie or `Authorization`, they bypass that policy. If a route requires a fresh authenticated SSR response, also verify that Cloudflare bypasses the shared cache before looking up the request.
+
+Nuxt `useAsyncData` may reuse `nuxtApp.payload.data[key]` during hydration. Keep freshness policy in the HTTP layer and the existing SQLite store. Avoid adding page-level Nitro caching or reading `nuxtApp.static.data`.
+
+## One policy for website reads
+
+Evaluate entire families of reads together. Apply the same cache rule to equivalent listings, detail pages, and API routes, including their localized variants. Use an existing shared profile or storage path wherever it fits. A difference in caching should follow from a difference in reuse, freshness, or visibility.
+
+Cache a result when reuse delivers a net benefit. Benefits include lower latency, fewer Supabase or provider requests, lower bandwidth, or less work during traffic spikes. Cheap reads can qualify through frequency and reuse. Factor in entry size, key cardinality, writes, rebuilds and invalidation. Prefer a single useful cached representation over copies of the same data in multiple stores.
+
+| What can be reused                                                      | Where to cache it                                                                                                                   |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| A complete public HTTP response shared across visitors                  | Cloudflare CDN through a named response profile. This includes public Supabase-derived data when its freshness contract can be met. |
+| A public result reused by multiple responses or during SSR              | SQLite on the VPS. Reuse the provider HTTP store for raw provider responses and the key-value store for reusable derived results.   |
+| Data that depends on a user, permissions, or a request                  | Keep it out of shared caches. Reuse within the request where appropriate.                                                           |
+| Data with little reuse or a freshness requirement the cache cannot meet | Read from the source.                                                                                                               |
+
+For a cacheable family, define the identity of the result, its audience, and its freshness contract. Use the same key rules across the family. Include locale, projection and result-changing parameters, so equivalent requests reuse the same entry and different results have different keys. Define the TTL and account for the freshness windows of each cache layer. Verify the behavior for the family through its normal entry points.
+
+## Freshness after edits
+
+The editor receives the saved result and can read current data through the uncached editor endpoints. Public visitors use the TTL of each shared cache. An ordinary edit or import does not evict other pages.
+
+`cachePublicData` gives selected public Supabase projections one hour in SQLite. An edge miss can refill Cloudflare from an existing SQLite value, so allow up to one additional hour of staleness when both layers apply. Only store complete results within the entry size limit. Raw editor reads and authorization checks use their original request path.
+
+For an urgent withdrawal, account for the SQLite entry and purge the affected Cloudflare URLs and locales if needed. See [VPS deployment](../../../docs/vps-deployment.md#cache-on-the-vps-and-at-cloudflare) for rollout and cache-bypass requirements.
+
+## Existing SQLite stores
+
+Choose the store that matches the representation:
 
 1. **Provider HTTP cache** (`edgeCache(ttl)` from `server/utils/cache/edge.ts`, spread into the provider `fetch` init; `createEdgeCachingFetch` stores the answer in the `http` tables of the SQLite cache) for raw, large, per-URL provider responses such as TMDB, TVDB, OpenLibrary and Wikidata GETs. It is local to the server process host, best-effort and cannot be purged by key. Only 2xx text answers to GET requests are kept for the TTL; everything else passes through. Every provider GET with stable data uses it (TMDB, TVDB, OpenLibrary, Wikidata/Wikimedia, the iTunes podcast lookup); new provider clients must too. IGDB queries are POST, which `edgeCache()` does not cover, so they use `fetchWithEdgePostCache` (the same SQLite HTTP store under a synthetic GET key; never put credentials in the key; opt in per query with `edgeTtl`). Never use it for searches, trending lists, volatile Wikipedia content, POST requests (IGDB), or anything carrying per-user data.
-2. **Key-value cache** (`getOrFetch` / `set`, below; the SQLite `kv` table) only for small derived results that are expensive to rebuild: mappings, projections, and values built from several upstream calls. **Write sparingly:** every row grows the SQLite file on the VPS disk. One write per logical page or mapping is the budget; never write once per item of a fan-out (per production, per cast member, per search). Commit `e7cd8744` removed per-request caching of raw TMDB responses in the key-value cache as low-reuse; do not bring it back without measured provider-cache misses and an estimate of the extra writes.
-3. **`Cache-Control` on our own responses** (below) for complete provider-only responses.
+2. **Key-value cache** (`getOrFetch` / `set`, below; the SQLite `kv` table) for reusable derived results such as mappings and projections. Prefer small values with equivalent callers sharing the same entry. **Write sparingly:** every row grows the SQLite file on the VPS disk. One write per logical page or mapping is the budget; never write once per item of a fan-out (per production, per cast member, per search). Commit `e7cd8744` removed per-request caching of raw TMDB responses in the key-value cache as low-reuse; do not bring it back without measured provider-cache misses and an estimate of the extra writes.
 
-Layers fall through: a key-value miss refetches from the provider, which usually hits the provider HTTP cache. During SSR `$fetch('/api/...')` is an in-process call and never touches Cloudflare's CDN, so SSR depends on page-HTML caching and on layers 1 and 2.
+Layers fall through: a key-value miss refetches from the provider, which usually hits the provider HTTP cache. During SSR `$fetch('/api/...')` is an in-process call and never touches Cloudflare's CDN, so SSR can reuse local SQLite values when Cloudflare forwards the page request to Nitro.
 
 Key design: cache at the unit that costs one write. The voice-actor page keeps one key-value blob per voice actor (`voice-actor-page-media`); when its key changes (a work was added) the rebuild re-reads each production from the provider HTTP cache instead of writing per-production entries. Cache only complete values, so a partial failure is retried instead of pinned.
 
@@ -44,9 +77,9 @@ Key design: cache at the unit that costs one write. The voice-actor page keeps o
 - `TMDBClient.get` retries once on 429/5xx/timeout (delay capped at 1 s, `Retry-After` honored). Keep total retries under the 12 s `withMediaServiceTimeout`.
 - In-flight coalescing is per process; it only merges identical concurrent calls inside one server process.
 
-## Persistent provider values
+## Persistent cache behavior
 
-- The production server keeps stable provider values in the local SQLite store (`getCacheKv()` in `server/utils/index.ts`); development and tests have no store and fetch uncached. Do not add Redis, server-side in-memory value caches, other Nitro caches, or purge-after-write logic.
+- The production server keeps reusable data in the local SQLite store (`getCacheKv()` in `server/utils/index.ts`); development and tests have no store and fetch uncached. Reuse this store for derived results with a net caching benefit. Keep shared cache layers limited to Cloudflare and SQLite, with the existing bounded in-memory cache for generated previews.
 - Every raw `getOrFetch` call must use its discriminated policy: `persistent` requires an explicit `ttl`; `read-only` and `none` reject TTLs. There is no implicit TTL.
 - `persistent` reads and writes the cache, `read-only` reads without writing, and `none` bypasses it. In-flight request coalescing does not make a response value cache.
 - Stable metadata and mappings use the explicit `STABLE` lifetime. Provider auth tokens declare their lifetime at the call site.
@@ -58,4 +91,4 @@ Key design: cache at the unit that costs one write. The voice-actor page keeps o
 - Do not store mixed search responses or DubbingBase records. Search HTTP responses stay `no-store`. Keep search results out of the key-value cache and the provider HTTP cache.
 - The search page may reuse fresh cached movie, show, game, audiobook and podcast results for the current term and locale. Include only existing matches while serving the requested category. A switch on a miss runs the usual scoped request. The All view ranks completed matches at the shared 750 ms deadline or when all sources finish, whichever comes first. Never cache unfinished results.
 
-Keep provider-only caching separate from Supabase or authenticated data paths, and preserve the default response when adding a page-specific projection.
+Keep the default HTTP response behavior when adding a page-specific projection.

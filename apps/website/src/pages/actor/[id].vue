@@ -384,6 +384,7 @@
 </template>
 
 <script setup lang="ts">
+import { setPublicDetailData } from "../../utils/public-page-cache";
 import { resolveMediaImage } from "@app/shared-logic";
 import DetailsMetaChip from "../../components/layout/details/DetailsMetaChip.vue";
 import PersonDetailsLayout from "../../components/layout/PersonDetailsLayout.vue";
@@ -461,6 +462,7 @@ const { data: initialData, error } = await useAsyncData(
   },
 );
 if (import.meta.server && error.value) throw error.value;
+setPublicDetailData({ actor: initialData.value });
 
 if (import.meta.server) prepareActorSsrData(initialData.value);
 

@@ -114,3 +114,18 @@ describe("GET /api/get-studio-details directory listing", () => {
     expect(builder.options).toEqual({ count: "exact" });
   });
 });
+
+it("reports a studio lookup failure instead of returning an empty public detail", async () => {
+  const query = {
+    select: () => query,
+    eq: () => query,
+    maybeSingle: async () => ({ data: null, error: new Error("Database unavailable") }),
+  };
+  routeMocks.useSupabaseAdmin.mockReturnValue({ from: () => query });
+  const app = createApp();
+  app.use("/", handler);
+  const response = await toWebHandler(app)(
+    new Request("http://localhost/?studioId=12&projection=studio-page"),
+  );
+  expect(response.status).toBe(500);
+});

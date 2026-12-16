@@ -395,6 +395,7 @@
 </template>
 
 <script setup lang="ts">
+import { setPublicDetailData } from "../../utils/public-page-cache";
 import MediaSkeleton from "../../components/MediaSkeleton.vue";
 import DetailsCrewList from "../../components/layout/details/DetailsCrewList.vue";
 import DetailsSectionTabs from "../../components/layout/details/DetailsSectionTabs.vue";
@@ -504,10 +505,7 @@ const { data, pending, refresh, error } = await useAsyncData(
   },
 );
 if (import.meta.server && error.value) throw error.value;
-if (import.meta.server && data.value?.game_data_status === "degraded") {
-  const requestEvent = useRequestEvent();
-  if (requestEvent) requestEvent.context.disablePublicPageCache = true;
-}
+setPublicDetailData({ media: data.value });
 
 const game = computed(() => data.value?.game);
 const dubbingProjects = computed(() => {

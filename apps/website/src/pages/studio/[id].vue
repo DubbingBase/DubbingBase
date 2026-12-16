@@ -248,7 +248,12 @@
 </template>
 
 <script setup lang="ts">
-import { displayDubbingLanguage, filterDetailCollectionItems } from "@app/shared-logic";
+import { setPublicDetailData } from "../../utils/public-page-cache";
+import {
+  displayDubbingLanguage,
+  filterDetailCollectionItems,
+  resolveLocaleLanguage,
+} from "@app/shared-logic";
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useStudioData, fetchStudioDetails } from "@app/shared-logic";
@@ -305,13 +310,24 @@ function getMediaTypeLabel(contentType?: string) {
   return contentType || t("search.media");
 }
 
-const { data: initialStudioDetails, refresh: refreshStudioDetails } = await useAsyncData(
-  `studio-${route.params.id}`,
-  () => fetchStudioDetails(String(route.params.id), "studio-page"),
+const {
+  data: initialStudioDetails,
+  refresh: refreshStudioDetails,
+  error: initialStudioError,
+} = await useAsyncData(
+  () => `studio-${route.params.id}-${locale.value}`,
+  () =>
+    fetchStudioDetails(
+      String(route.params.id),
+      "studio-page",
+      resolveLocaleLanguage(locale.value) || "en-US",
+    ),
   {
     getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
   },
 );
+
+setPublicDetailData({ studio: initialStudioError.value ? undefined : initialStudioDetails.value });
 
 const { studio, dubbedProjects, voiceActorsRoster, loading, error } = useStudioData(
   [],

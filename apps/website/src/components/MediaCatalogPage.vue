@@ -79,6 +79,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { disablePublicPageCache } from "../utils/public-page-cache";
 import type { PaginatedResponse } from "@app/shared-logic";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { absoluteUrl, collectionPageNodes, jsonLdScript } from "../utils/structured-data";
@@ -122,6 +123,7 @@ const { items, firstPageItems, totalItems, pending, error, loadingMore, loadMore
       }),
     cacheHydration: true,
   });
+if (error.value) disablePublicPageCache();
 
 const itemKey = (item: CatalogItem): number => item.id;
 

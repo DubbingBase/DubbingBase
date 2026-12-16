@@ -646,6 +646,7 @@
 </template>
 
 <script setup lang="ts">
+import { setPublicDetailData } from "../../utils/public-page-cache";
 import PersonDetailsLayout from "../../components/layout/PersonDetailsLayout.vue";
 import {
   useVoiceActorData,
@@ -767,6 +768,7 @@ const voiceActorDataRequest = await useAsyncData(
 );
 const { data, pending, error } = voiceActorDataRequest;
 if (import.meta.server && error.value) throw error.value;
+setPublicDetailData({ voiceActor: data.value });
 const mergedIntoId = data.value?.mergedIntoId;
 if (mergedIntoId && mergedIntoId !== voiceActorId) {
   await navigateTo(localePath(`/voice-actor/${mergedIntoId}`), { redirectCode: 308 });

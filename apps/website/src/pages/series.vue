@@ -61,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import { disablePublicPageCache } from "../utils/public-page-cache";
 import { absoluteUrl, collectionPageNodes, jsonLdScript } from "../utils/structured-data";
 import { resolveMediaImage } from "@app/shared-logic";
 import { computed } from "vue";
@@ -93,7 +94,7 @@ const {
   data,
   pending: isLoading,
   error,
-} = useAsyncData(
+} = await useAsyncData(
   () => `series-page:${trendingLanguage.value}`,
   async () => {
     const data = await $fetch<SerieTrendingResponse>("/api/trending/shows", {
@@ -106,6 +107,8 @@ const {
     getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
   },
 );
+
+if (error.value) disablePublicPageCache();
 
 const series = computed(() => data.value || []);
 

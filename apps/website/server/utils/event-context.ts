@@ -1,5 +1,6 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { Database } from "@app/shared-logic";
+import type { PublicDetailData } from "../../shared/public-detail-data";
 
 /**
  * Types the keys this server stores on `event.context`. H3 declares the context with an
@@ -15,6 +16,8 @@ declare module "h3" {
     user?: User;
     /** Prevents a public SSR route with degraded provider data from entering shared cache. */
     disablePublicPageCache?: boolean;
+    /** Page projections used to classify public detail HTML after SSR. */
+    publicDetailData?: PublicDetailData;
     /** User-scoped client, cached by `resolveUser`. */
     supabase?: SupabaseClient<Database>;
     /** Groups notifications from the local queue requests in one dispatcher run. */

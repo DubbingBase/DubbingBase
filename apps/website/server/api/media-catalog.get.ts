@@ -9,6 +9,8 @@ import {
 import { useSupabaseAdmin } from "../utils/db/client";
 import { isIgdbGame } from "../utils/api/igdb";
 import { parsePagination } from "../utils/pagination";
+import { cachePublicData } from "../utils/cache/public-data";
+import { setPublicCacheHeaders } from "../utils/cache/http";
 
 const MEDIA_CATEGORIES = {
   game: { contentType: "video_game", path: "/game" },
@@ -124,6 +126,21 @@ async function resolveGameCatalogItems(ids: number[]): Promise<CatalogItem[]> {
   }
 }
 
+async function queryCatalogPage(category: MediaCategory, page: number, pageSize: number) {
+  const { data, error } = await useSupabaseAdmin().rpc("page_media_catalog", {
+    p_content_type: MEDIA_CATEGORIES[category].contentType,
+    p_page: page,
+    p_page_size: pageSize,
+  });
+  if (error || !data?.[0]) {
+    console.error(`[media-catalog] Failed to load ${category} IDs:`, error);
+    throw createError({ statusCode: 500, message: "Failed to load media catalog" });
+  }
+  return data[0];
+}
+
+const loadCatalogPage = cachePublicData("catalog-page", queryCatalogPage);
+
 export default defineEventHandler(async (event): Promise<PaginatedResponse<CatalogItem>> => {
   const category = getQuery(event).type;
   if (!isMediaCategory(category)) {
@@ -131,21 +148,13 @@ export default defineEventHandler(async (event): Promise<PaginatedResponse<Catal
   }
 
   const requestedPagination = parsePagination(getQuery(event));
-  const { data, error } = await useSupabaseAdmin(event).rpc("page_media_catalog", {
-    p_content_type: MEDIA_CATEGORIES[category].contentType,
-    p_page: requestedPagination.page,
-    p_page_size: requestedPagination.pageSize,
-  });
-
-  if (error || !data?.[0]) {
-    console.error(`[media-catalog] Failed to load ${category} IDs:`, error);
-    throw createError({
-      statusCode: 500,
-      message: "Failed to load media catalog",
-    });
-  }
-
-  const page = data[0];
+  // The listing uses the standard page size and first page most often. Keep arbitrary
+  // deep or differently sized requests from filling the shared store with clamped copies.
+  const loadPage =
+    requestedPagination.page === 1 && requestedPagination.pageSize === 12
+      ? loadCatalogPage
+      : queryCatalogPage;
+  const page = await loadPage(category, requestedPagination.page, requestedPagination.pageSize);
   const { content_ids: items, page: currentPage, page_size: pageSize } = page;
   const pagination = {
     page: currentPage,
@@ -158,5 +167,9 @@ export default defineEventHandler(async (event): Promise<PaginatedResponse<Catal
       ? await resolveGameCatalogItems(items)
       : await Promise.all(items.map((id) => resolveCatalogItem(category, id)));
 
-  return { data: catalogItems, pagination };
+  if (loadPage === loadCatalogPage) setPublicCacheHeaders(event, "discovery");
+  return {
+    data: catalogItems,
+    pagination,
+  };
 });

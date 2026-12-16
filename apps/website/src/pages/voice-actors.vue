@@ -118,6 +118,7 @@
 </template>
 
 <script setup lang="ts">
+import { disablePublicPageCache } from "../utils/public-page-cache";
 import { absoluteUrl, collectionPageNodes, jsonLdScript } from "../utils/structured-data";
 import { ref, computed } from "vue";
 import { refDebounced } from "@vueuse/core";
@@ -194,6 +195,7 @@ const {
   watch: [debouncedSearch],
   cacheHydration: true,
 });
+if (error.value) disablePublicPageCache();
 
 useHead({
   script: computed(() => {

@@ -11,7 +11,7 @@ import {
 } from "./http";
 
 describe("HTTP cache headers", () => {
-  it("defines cache windows for provider and OG image responses", () => {
+  it("defines cache windows for public responses", () => {
     expect(getPublicCacheControl("discovery")).toBe(
       "public, max-age=60, stale-while-revalidate=3600, s-maxage=600",
     );
@@ -24,24 +24,36 @@ describe("HTTP cache headers", () => {
     expect(getCloudflareCacheControl("detail-json")).toBe(
       "public, max-age=3600, stale-while-revalidate=86400",
     );
-    expect(getPublicCacheControl("static")).toBe(
-      "public, max-age=86400, stale-while-revalidate=2592000, s-maxage=604800",
-    );
     expect(getPublicCacheControl("page")).toBe(
-      "public, max-age=60, stale-while-revalidate=300, s-maxage=21600",
+      "public, max-age=0, must-revalidate, s-maxage=604800",
     );
     expect(getCloudflareCacheControl("page")).toBe(
-      "public, max-age=21600, stale-while-revalidate=86400",
+      "public, max-age=604800, stale-while-revalidate=86400",
     );
-    expect(getCloudflareCacheControl("static")).toBe(
+    expect(getPublicCacheControl("character-images")).toBe(
+      "public, max-age=86400, stale-while-revalidate=604800, s-maxage=604800",
+    );
+    expect(getCloudflareCacheControl("character-images")).toBe(
       "public, max-age=604800, stale-while-revalidate=2592000",
+    );
+    expect(getPublicCacheControl("character-images-negative")).toBe(
+      "public, max-age=3600, stale-while-revalidate=3600, s-maxage=86400",
+    );
+    expect(getCloudflareCacheControl("character-images-negative")).toBe(
+      "public, max-age=86400, stale-while-revalidate=3600",
+    );
+    expect(getPublicCacheControl("sitemap")).toBe(
+      "public, max-age=3600, stale-while-revalidate=86400, s-maxage=86400",
+    );
+    expect(getCloudflareCacheControl("sitemap")).toBe(
+      "public, max-age=86400, stale-while-revalidate=86400",
     );
   });
 
   it("gives shared caches the edge lifetime through s-maxage while browsers keep max-age", () => {
     // Shared caches that ignore Cloudflare-CDN-Cache-Control still read `s-maxage`.
-    expect(getPublicCacheControl("page")).toContain("s-maxage=21600");
-    expect(getPublicCacheControl("page")).toContain("max-age=60,");
+    expect(getPublicCacheControl("page")).toContain("s-maxage=604800");
+    expect(getPublicCacheControl("page")).toContain("max-age=0,");
   });
 
   it("defines the no-store value for dynamic responses", () => {

@@ -183,6 +183,7 @@
 </template>
 
 <script setup lang="ts">
+import { setPublicDetailData } from "../../../../utils/public-page-cache";
 import { resolveMediaImage } from "@app/shared-logic";
 import MediaDetailsLayout from "../../../../components/layout/MediaDetailsLayout.vue";
 import DetailsDubTabs from "../../../../components/layout/details/DetailsDubTabs.vue";
@@ -318,9 +319,12 @@ if (import.meta.server) {
   const requestEvent = useRequestEvent();
   onServerPrefetch(async () => {
     await refreshSeasonData();
-    if (seasonError.value && requestEvent) {
+    if (!requestEvent || !isSeasonRoute.value) return;
+    if (seasonError.value) {
       setResponseStatus(requestEvent, seasonError.value.statusCode ?? 500);
+      return;
     }
+    setPublicDetailData({ season: currentSeasonData.value }, requestEvent);
   });
 }
 

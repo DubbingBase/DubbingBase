@@ -17,6 +17,8 @@ import {
 } from "../cache/http";
 
 const routeMocks = vi.hoisted(() => ({
+  catalogRpc: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  getToy: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getTrending: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getTrendingGames: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   fetchMediaCredits: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -28,8 +30,14 @@ vi.mock("../index", () => ({
     fetchMediaCredits: routeMocks.fetchMediaCredits,
   }),
   useIgdbClient: () => ({ getTrendingGames: routeMocks.getTrendingGames }),
+  useToyClient: () => ({ getToy: routeMocks.getToy }),
 }));
 
+vi.mock("../db/client", () => ({
+  useSupabaseAdmin: () => ({ rpc: routeMocks.catalogRpc }),
+}));
+
+let catalogHandler: EventHandler;
 let trendingMoviesHandler: EventHandler;
 let trendingShowsHandler: EventHandler;
 let getTrendingGamesResponse: typeof import("../../api/trending/games.get").getTrendingGamesResponse;
@@ -38,6 +46,7 @@ beforeAll(async () => {
   vi.stubGlobal("createError", createError);
   vi.stubGlobal("defineEventHandler", defineEventHandler);
   vi.stubGlobal("getQuery", getQuery);
+  catalogHandler = (await import("../../api/media-catalog.get")).default;
   trendingMoviesHandler = (await import("../../api/trending/movies.get")).default;
   trendingShowsHandler = (await import("../../api/trending/shows.get")).default;
   getTrendingGamesResponse = (await import("../../api/trending/games.get"))
@@ -89,10 +98,10 @@ function expectNoStore(response: Response): void {
   expect(response.headers.has("cloudflare-cdn-cache-control")).toBe(false);
 }
 
-function expectPublic(response: Response, profile: "discovery" | "static"): void {
-  expect(response.headers.get("cache-control")).toBe(getPublicCacheControl(profile));
+function expectDiscoveryCache(response: Response): void {
+  expect(response.headers.get("cache-control")).toBe(getPublicCacheControl("discovery"));
   expect(response.headers.get("cloudflare-cdn-cache-control")).toBe(
-    getCloudflareCacheControl(profile),
+    getCloudflareCacheControl("discovery"),
   );
 }
 
@@ -106,7 +115,7 @@ describe("provider-only endpoint response caching", () => {
     const response = await request(handler, "/api/test?lang=fr-FR");
 
     expect(response.status).toBe(200);
-    expectPublic(response, "discovery");
+    expectDiscoveryCache(response);
   });
 
   it("projects movie card fields only when requested", async () => {
@@ -156,7 +165,7 @@ describe("provider-only endpoint response caching", () => {
         poster_path: "/poster.jpg",
       },
     ]);
-    expectPublic(projectedResponse, "discovery");
+    expectDiscoveryCache(projectedResponse);
   });
 
   it.each(["movies", "shows"])(
@@ -240,7 +249,7 @@ describe("provider-only endpoint response caching", () => {
 
     const success = await requestTrendingGames(config);
     expect(routeMocks.getTrendingGames).toHaveBeenCalledTimes(1);
-    expectPublic(success, "discovery");
+    expectDiscoveryCache(success);
 
     routeMocks.getTrendingGames.mockRejectedValue(new Error("provider failed"));
     const failure = await requestTrendingGames(config);
@@ -298,5 +307,35 @@ describe("provider-only endpoint response caching", () => {
         expect.stringContaining("/game_localizations"),
       ]),
     );
+  });
+});
+
+describe("public media catalog caching", () => {
+  const path = "/api/media-catalog?type=toy&page=1&pageSize=12";
+
+  it("uses the normal cache policy when an item needs fallback metadata", async () => {
+    routeMocks.catalogRpc.mockResolvedValueOnce({
+      data: [{ content_ids: [42], page: 1, page_size: 12, total_items: 1, total_pages: 1 }],
+      error: null,
+    });
+    routeMocks.getToy.mockResolvedValueOnce(null);
+
+    const response = await request(catalogHandler, path);
+
+    expect(response.status).toBe(200);
+    expectDiscoveryCache(response);
+    await expect(response.json()).resolves.toEqual({
+      data: [{ id: 42, title: "Toy #42", coverUrl: null, href: "/toy/42" }],
+      pagination: { page: 1, pageSize: 12, totalItems: 1, totalPages: 1 },
+    });
+  });
+
+  it("keeps a failed catalog database read out of cache", async () => {
+    routeMocks.catalogRpc.mockResolvedValueOnce({ data: null, error: { message: "Unavailable" } });
+
+    const response = await request(catalogHandler, path);
+
+    expect(response.status).toBe(500);
+    expectNoStore(response);
   });
 });
