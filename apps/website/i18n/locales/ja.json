@@ -393,7 +393,6 @@
     "newestFirst": "新しい順",
     "oldestFirst": "古い順",
     "noWorksFound": "この声優の作品は見つかりませんでした。",
-    "loadingWorks": "役を読み込み中…",
     "notFound": "俳優が見つかりません。",
     "active": "活動期間：{years}",
     "noResultsFor": "「{query}」に一致する声優は見つかりませんでした。",

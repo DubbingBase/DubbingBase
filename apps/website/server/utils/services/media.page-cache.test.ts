@@ -75,12 +75,8 @@ function titleIdOf(input: RequestInfo | URL): number {
   return Number(new URL(String(input)).pathname.split("/")[3]);
 }
 
-function loadPage(voiceActorId: number, options: { providerBudgetMs?: number } = {}) {
-  return new MediaService(new TMDBClient()).getVoiceActorWithWorkAndMedia(
-    voiceActorId,
-    undefined,
-    options,
-  );
+function loadPage(voiceActorId: number) {
+  return new MediaService(new TMDBClient()).getVoiceActorWithWorkAndMedia(voiceActorId);
 }
 
 function storedEntries(): { key: string; fetchedAt: number; titles: string[] }[] {
@@ -115,7 +111,6 @@ describe("voice actor page provider cache", () => {
     expect(result.enhancedWorks.map((work) => work.media.id).sort()).toEqual([11, 12, 13, 14]);
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(titleIdOf(fetchMock.mock.calls[3]?.[0] ?? "")).toBe(14);
-    expect(result.pending).toBe(false);
 
     // The same page again is answered from the stored entry.
     await loadPage(1);
@@ -153,35 +148,22 @@ describe("voice actor page provider cache", () => {
     // The provider is blocked, yet the old entry answers without waiting for it.
     const result = await loadPage(2);
     expect(result.enhancedWorks).toHaveLength(2);
-    expect(result.pending).toBe(false);
 
     release();
     await vi.waitFor(() => expect(storedEntries()[0]?.fetchedAt).toBeGreaterThan(eightDaysAgo));
   });
 
-  it("answers with what is ready when the budget runs out, then lets the next call join the job", async () => {
-    let release: () => void = () => undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const id = titleIdOf(input);
-      if (id !== 31) await gate;
-      return Response.json(tmdbTitle(id));
-    });
+  it("shares one provider fan-out between concurrent requests for the same voice actor", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+      Response.json(tmdbTitle(titleIdOf(input))),
+    );
     vi.stubGlobal("fetch", fetchMock);
     useWorks(3, [31, 32, 33]);
 
-    const partial = await loadPage(3, { providerBudgetMs: 20 });
-    expect(partial.pending).toBe(true);
-    expect(partial.enhancedWorks.map((work) => work.media.id)).toEqual([31]);
-    expect(storedEntries()).toEqual([]);
+    const [first, second] = await Promise.all([loadPage(3), loadPage(3)]);
 
-    release();
-    const complete = await loadPage(3, { providerBudgetMs: 5000 });
-    expect(complete.pending).toBe(false);
-    expect(complete.enhancedWorks).toHaveLength(3);
-    // Joined the running job: no title was requested twice.
+    expect(first.enhancedWorks).toHaveLength(3);
+    expect(second.enhancedWorks).toHaveLength(3);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(storedEntries()[0]?.titles).toEqual(["movie:31", "movie:32", "movie:33"]);
   });
@@ -197,7 +179,6 @@ describe("voice actor page provider cache", () => {
 
     const first = await loadPage(4);
     expect(first.enhancedWorks.map((work) => work.media.id).sort()).toEqual([41, 43]);
-    expect(first.pending).toBe(false);
     expect(storedEntries()[0]?.titles).toEqual(["movie:41", "movie:43"]);
 
     fetchMock.mockImplementation(async (input: RequestInfo | URL) =>

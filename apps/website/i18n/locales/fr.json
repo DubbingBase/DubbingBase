@@ -392,7 +392,6 @@
     "newestFirst": "Plus récents",
     "oldestFirst": "Plus anciens",
     "noWorksFound": "Aucune œuvre trouvée pour ce comédien.",
-    "loadingWorks": "Chargement des rôles…",
     "notFound": "Acteur introuvable.",
     "active": "En activité : {years}",
     "noResultsFor": "Aucun comédien trouvé pour « {query} ».",
