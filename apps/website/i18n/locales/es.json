@@ -365,9 +365,8 @@
     "title": "Perfil",
     "recentContributions": "Contribuciones recientes",
     "settings": "Configuración",
-    "toStartEarningPoints": " para empezar a ganar puntos.",
     "username": "Nombre de usuario",
-    "noGamifiedContributionsYet": "Aún no has contribuido. Ve al ",
+    "noGamifiedContributionsYet": "Aún no has contribuido. Ve al {hub} para empezar a ganar puntos.",
     "saving": "Guardando…",
     "onEntity": "en {type} ({id})",
     "pointsAwarded": "+{pts} pts"
@@ -655,8 +654,6 @@
     "readyToHelpDescription": "Gana puntos añadiendo y corrigiendo créditos.",
     "startContributing": "Comenzar a contribuir",
     "noRecentActivities": "No hay actividades recientes",
-    "pts1250": "1.250 pts",
-    "pts2000": "2.000 pts",
     "clickOrDropImage": "Haz clic o suelta una imagen",
     "clickOrDropLogo": "Haz clic o suelta un logo",
     "categoryAll": "Todas las contribuciones",
@@ -669,7 +666,6 @@
     "externalIds": "IDs externos",
     "findingTask": "Buscando una tarea…",
     "helpCompleteProfile": "Completa lo que sepas de este perfil.",
-    "lv": "LV",
     "oops": "Algo salió mal",
     "profilePicture": "Foto de perfil",
     "removeImage": "Eliminar imagen",
@@ -681,7 +677,14 @@
     "unknownEntity": "Entidad desconocida",
     "submitting": "Enviando…",
     "submitAndEarnPoints": "Enviar y ganar puntos",
-    "activityFor": "{action} para {name} (+{pts} pts)"
+    "yourProgress": "Tu progreso como colaborador",
+    "signInForProgress": "Inicia sesión para ver tu puntuación y tu rango",
+    "silverContributor": "Colaborador de plata",
+    "points": "{points} pts",
+    "scoreUnavailable": "No se pudo cargar tu puntuación.",
+    "communityActivity": "Contribuciones recientes de la comunidad",
+    "activityUnavailable": "No se pudieron cargar las contribuciones recientes.",
+    "activityEntry": "{user} contribuyó a {entity}"
   },
   "dubbing": {
     "cast": "Reparto",

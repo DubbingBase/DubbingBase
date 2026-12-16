@@ -364,9 +364,8 @@
     "title": "Profil",
     "recentContributions": "Contributions récentes",
     "settings": "Paramètres",
-    "toStartEarningPoints": " pour commencer à gagner des points.",
     "username": "Nom d’utilisateur",
-    "noGamifiedContributionsYet": "Vous n’avez pas encore contribué. Rendez-vous dans le ",
+    "noGamifiedContributionsYet": "Vous n’avez pas encore contribué. Rendez-vous dans le {hub} pour commencer à gagner des points.",
     "saving": "Enregistrement…",
     "onEntity": "sur {type} ({id})",
     "pointsAwarded": "+{pts} pts"
@@ -654,8 +653,6 @@
     "readyToHelpDescription": "Gagnez des points en ajoutant et en corrigeant des crédits.",
     "startContributing": "Commencer à contribuer",
     "noRecentActivities": "Aucune activité récente",
-    "pts1250": "1 250 pts",
-    "pts2000": "2 000 pts",
     "clickOrDropImage": "Cliquez ou déposez une image",
     "clickOrDropLogo": "Cliquez ou déposez un logo",
     "categoryAll": "Toutes les contributions",
@@ -668,7 +665,6 @@
     "externalIds": "IDs externes",
     "findingTask": "Recherche d’une tâche…",
     "helpCompleteProfile": "Renseignez ce que vous savez sur cette fiche.",
-    "lv": "LV",
     "oops": "Une erreur est survenue",
     "profilePicture": "Photo de profil",
     "removeImage": "Supprimer l’image",
@@ -680,7 +676,14 @@
     "unknownEntity": "Entité inconnue",
     "submitting": "Envoi en cours…",
     "submitAndEarnPoints": "Envoyer et gagner des points",
-    "activityFor": "{action} pour {name} (+{pts} pts)"
+    "yourProgress": "Votre progression",
+    "signInForProgress": "Connectez-vous pour voir votre score et votre rang",
+    "silverContributor": "Contributeur Argent",
+    "points": "{points} pts",
+    "scoreUnavailable": "Impossible de charger votre score.",
+    "communityActivity": "Contributions récentes de la communauté",
+    "activityUnavailable": "Impossible de charger les contributions récentes.",
+    "activityEntry": "{user} a contribué à {entity}"
   },
   "dubbing": {
     "cast": "Distribution",
