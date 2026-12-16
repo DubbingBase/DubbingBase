@@ -160,7 +160,9 @@ interface ProjectedVoiceActorPageMedia {
 }
 
 interface VoiceActorPageTmdbMediaCacheValue {
-  complete: boolean;
+  /** When the entries were fetched (epoch ms). Older entries are served once more while they refresh. */
+  fetchedAt: number;
+  /** Complete projections only: a title that failed or came back partial is absent, so it is retried. */
   medias: Record<string, VoiceActorPageMedia>;
 }
 
@@ -168,8 +170,6 @@ interface VoiceActorPageTmdbBackdropCacheValue {
   backdropPath: string | null;
 }
 
-export const VOICE_ACTOR_PAGE_TMDB_MEDIA_NAMESPACE =
-  createCacheNamespace<VoiceActorPageTmdbMediaCacheValue>();
 export const VOICE_ACTOR_PAGE_TMDB_BACKDROP_NAMESPACE =
   createCacheNamespace<VoiceActorPageTmdbBackdropCacheValue>();
 
@@ -341,6 +341,78 @@ async function fetchPotentialWikipediaUrl(
   }
 }
 
+/** A stored page is served as is for this long; later it is served once more while a refresh runs. */
+const PAGE_MEDIA_REVALIDATE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+/** Entries outlive the revalidation window, so a stale one can still be served instantly. */
+const PAGE_MEDIA_STORE_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+interface PageMediaResult {
+  media: VoiceActorPageMedia | null;
+  /** False when the provider answer was partial: served for this render, never stored. */
+  complete: boolean;
+}
+
+/** The provider fan-out of one voice actor page, which keeps running after a render stops waiting. */
+interface PageMediaJob {
+  /** Titles fetched so far, readable while the job runs. */
+  results: Map<string, PageMediaResult>;
+  finished: boolean;
+  /** Settles when the job is over; never rejects. */
+  done: Promise<void>;
+}
+
+// In-flight coalescing per process only (like `getOrFetch`): never a value cache. A render that
+// hits the time budget leaves its job here, so the next request joins it instead of restarting it.
+const PAGE_MEDIA_JOBS = new Map<string, PageMediaJob>();
+
+function startPageMediaJob(options: {
+  key: string;
+  targets: MediaTarget[];
+  concurrency: number;
+  fetchTarget: (target: MediaTarget) => Promise<PageMediaResult>;
+  onFinish: (results: ReadonlyMap<string, PageMediaResult>) => Promise<void>;
+}): PageMediaJob {
+  const job: PageMediaJob = { results: new Map(), finished: false, done: Promise.resolve() };
+  let nextIndex = 0;
+  job.done = Promise.all(
+    Array.from({ length: Math.min(options.concurrency, options.targets.length) }, async () => {
+      while (true) {
+        const target = options.targets[nextIndex++];
+        if (!target) return;
+        job.results.set(
+          `${target.contentType}:${target.contentId}`,
+          await options.fetchTarget(target),
+        );
+      }
+    }),
+  )
+    .then(() => options.onFinish(job.results))
+    .catch((error: unknown) => {
+      console.error("Voice actor page media job failed:", error);
+    })
+    .finally(() => {
+      job.finished = true;
+      if (PAGE_MEDIA_JOBS.get(options.key) === job) PAGE_MEDIA_JOBS.delete(options.key);
+    });
+  PAGE_MEDIA_JOBS.set(options.key, job);
+  return job;
+}
+
+/** Resolves when `promise` does or after `ms`, whichever comes first. */
+async function waitUpTo(promise: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      promise,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export class MediaService {
   constructor(
     private tmdbClient: TMDBClient,
@@ -350,7 +422,14 @@ export class MediaService {
   async getVoiceActorWithWorkAndMedia(
     voiceActorId: number,
     language?: string,
-    options: { includePotentialWikipediaUrl?: boolean } = {},
+    options: {
+      includePotentialWikipediaUrl?: boolean;
+      /**
+       * Stop waiting for provider data after this long. The fetches carry on in the background and
+       * the result says `pending`, so a render can answer with what is ready. Unset: wait for all.
+       */
+      providerBudgetMs?: number;
+    } = {},
   ) {
     const supabase = useSupabaseAdmin();
 
@@ -696,8 +775,15 @@ export class MediaService {
       };
     };
 
-    type FetchTargetData = Awaited<ReturnType<typeof fetchTarget>>["data"];
-    const fetchedResultsMap = new Map<string, FetchTargetData>();
+    const mediaKeyOf = ({ contentType, contentId }: MediaTarget) => `${contentType}:${contentId}`;
+    const fetchPageTarget = async (target: MediaTarget): Promise<PageMediaResult> => {
+      if (target.contentType === "movie" || target.contentType === "tv") {
+        const projection = await fetchTmdbMedia(target);
+        return { media: projection?.media ?? null, complete: projection?.complete ?? false };
+      }
+      const fetched = await fetchTarget(target);
+      return { media: fetched.data.media, complete: true };
+    };
 
     const tmdbTargets = uniqueTargets.filter(
       (target) => target.contentType === "movie" || target.contentType === "tv",
@@ -706,81 +792,72 @@ export class MediaService {
       (target) => target.contentType !== "movie" && target.contentType !== "tv",
     );
 
-    if (tmdbTargets.length > 0) {
-      const cache = useCache();
-      const targetSignature = hashCacheValue(
-        JSON.stringify({
-          targets: tmdbTargets
-            .map(({ contentType, contentId }) => `${contentType}:${contentId}`)
-            .sort(),
-          actorIds: Array.from(relevantActorIds).sort((a, b) => a - b),
-        }),
-      );
-      const cacheKey = buildCacheKey({
-        provider: "tmdb",
-        resource: "voice-actor-page-media",
-        id: voiceActorId,
-        language: tmdbLanguage,
-        params: { targetSignature, v: 2 },
-      });
-      let fetchedFromTmdb = false;
-      const cachedTmdbMedia = await cache.getOrFetch(
-        VOICE_ACTOR_PAGE_TMDB_MEDIA_NAMESPACE,
-        cacheKey,
-        async () => {
-          fetchedFromTmdb = true;
+    // One stored entry per voice actor and language (one write per page rebuild). It keeps every
+    // title fetched so far: adding a work only fetches the new title, and an entry past its
+    // revalidation window is served at once while a background job refreshes it.
+    const cache = useCache();
+    const pageKey = buildCacheKey({
+      provider: "tmdb",
+      resource: "voice-actor-page-media",
+      id: voiceActorId,
+      language: tmdbLanguage,
+      params: {
+        actors: hashCacheValue(JSON.stringify(Array.from(relevantActorIds).sort((a, b) => a - b))),
+        v: 3,
+      },
+    });
+    const stored =
+      tmdbTargets.length > 0 ? await cache.read<VoiceActorPageTmdbMediaCacheValue>(pageKey) : null;
+    const known = stored?.medias ?? {};
+    const missingTmdbTargets = tmdbTargets.filter(
+      (target) => !Object.hasOwn(known, mediaKeyOf(target)),
+    );
+    const mustRefresh =
+      stored !== null && Date.now() - stored.fetchedAt > PAGE_MEDIA_REVALIDATE_AFTER_MS;
+    // Other providers keep their own caches and are not part of the stored entry.
+    const needsProviderData = missingTmdbTargets.length > 0 || otherTargets.length > 0;
+    const targetsToFetch = [...(mustRefresh ? tmdbTargets : missingTmdbTargets), ...otherTargets];
+
+    let job = PAGE_MEDIA_JOBS.get(pageKey);
+    if (!job && targetsToFetch.length > 0) {
+      job = startPageMediaJob({
+        key: pageKey,
+        targets: targetsToFetch,
+        concurrency: CONCURRENCY,
+        fetchTarget: fetchPageTarget,
+        onFinish: async (results) => {
           const medias: Record<string, VoiceActorPageMedia> = {};
-          let complete = true;
-          let nextIndex = 0;
-
-          await Promise.all(
-            Array.from({ length: Math.min(CONCURRENCY, tmdbTargets.length) }, async () => {
-              while (true) {
-                const idx = nextIndex++;
-                if (idx >= tmdbTargets.length) return;
-                const target = tmdbTargets[idx];
-                if (!target) return;
-
-                const projection = await fetchTmdbMedia(target);
-                if (projection) {
-                  medias[`${target.contentType}:${target.contentId}`] = projection.media;
-                  if (!projection.complete) complete = false;
-                } else {
-                  complete = false;
-                }
-              }
-            }),
-          );
-
-          return { complete, medias };
+          let fetchedAny = false;
+          for (const target of tmdbTargets) {
+            const key = mediaKeyOf(target);
+            const fresh = results.get(key);
+            if (fresh?.complete && fresh.media) {
+              medias[key] = fresh.media;
+              fetchedAny = true;
+            } else if (Object.hasOwn(known, key) && known[key]) {
+              medias[key] = known[key];
+            }
+          }
+          if (!fetchedAny) return;
+          const value: VoiceActorPageTmdbMediaCacheValue = { fetchedAt: Date.now(), medias };
+          await cache.set(pageKey, value, PAGE_MEDIA_STORE_TTL_SECONDS);
         },
-        { cachePolicy: "read-only" },
-      );
-
-      if (fetchedFromTmdb && cachedTmdbMedia.complete) {
-        await cache.set(cacheKey, cachedTmdbMedia, "STABLE");
-      }
-
-      for (const [key, media] of Object.entries(cachedTmdbMedia.medias)) {
-        fetchedResultsMap.set(key, {
-          media,
-        });
-      }
+      });
+    }
+    if (job && needsProviderData) {
+      await (options.providerBudgetMs === undefined
+        ? job.done
+        : waitUpTo(job.done, options.providerBudgetMs));
     }
 
-    let nextIndex = 0;
-    await Promise.all(
-      Array.from({ length: Math.min(CONCURRENCY, otherTargets.length) }, async () => {
-        while (true) {
-          const idx = nextIndex++;
-          if (idx >= otherTargets.length) return;
-          const target = otherTargets[idx];
-          if (!target) return;
-          const res = await fetchTarget(target);
-          if (res?.data) fetchedResultsMap.set(res.key, res.data);
-        }
-      }),
-    );
+    const fetchedResultsMap = new Map<string, PageMediaResult>();
+    for (const [key, media] of Object.entries(known)) {
+      fetchedResultsMap.set(key, { media, complete: true });
+    }
+    if (job) {
+      for (const [key, result] of job.results) fetchedResultsMap.set(key, result);
+    }
+    const pending = job !== undefined && !job.finished && needsProviderData;
 
     // 3. Construct compact enhancedWorks on the server (avoids sending massive raw cast lists)
     const enhancedWorks = [];
@@ -913,6 +990,8 @@ export class MediaService {
       medias: Array.from(compactMediasMap.values()),
       potentialWikipediaUrl,
       backdropPath,
+      /** True when the time budget ran out first: the missing titles are still being fetched. */
+      pending,
     };
   }
 

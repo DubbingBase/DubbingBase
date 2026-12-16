@@ -5,6 +5,13 @@ import { APP_LOCALES } from "@app/shared-logic";
 import { useSupabaseAdmin } from "../../utils/db/client";
 import { loadPictureCredits } from "../../utils/voice-actor-picture";
 import { isVoiceActorClaimed } from "../../utils/voice-actor-claim";
+/**
+ * How long the page projection waits for provider data (titles, posters, dates) before it answers
+ * with what is ready. With warm caches this is never reached and the answer is complete; on a cold
+ * actor the rest keeps loading on the server and the page fetches it again a moment later.
+ */
+const PAGE_PROVIDER_BUDGET_MS = 1500;
+
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, "id");
   if (!id) {
@@ -36,6 +43,7 @@ export default defineEventHandler(async (event) => {
     const getProfile = (actorId: number) =>
       mediaService.getVoiceActorWithWorkAndMedia(actorId, acceptLanguage, {
         includePotentialWikipediaUrl: !pageProjection,
+        ...(pageProjection ? { providerBudgetMs: PAGE_PROVIDER_BUDGET_MS } : {}),
       });
     let mergedIntoId: number | null = null;
     const baseData = await getProfile(voiceActorId).catch(async (failure: unknown) => {

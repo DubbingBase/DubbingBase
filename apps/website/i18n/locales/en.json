@@ -393,6 +393,7 @@
     "newestFirst": "Newest first",
     "oldestFirst": "Oldest first",
     "noWorksFound": "No works found for this actor.",
+    "loadingWorks": "Loading roles…",
     "notFound": "Actor not found.",
     "active": "Active: {years}",
     "noResultsFor": "No actor found for “{query}”.",

@@ -393,6 +393,7 @@
     "newestFirst": "Más recientes",
     "oldestFirst": "Más antiguos",
     "noWorksFound": "No se encontraron obras para este actor.",
+    "loadingWorks": "Cargando papeles…",
     "notFound": "Actor no encontrado.",
     "active": "En activo: {years}",
     "noResultsFor": "No se encontró ningún actor para «{query}».",

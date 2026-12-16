@@ -16,12 +16,15 @@ type VoiceActorPageResponse = Omit<VoiceActorResponse, "enhancedWorks"> & {
   /** An admin linked an account to this voice actor: the profile is run by the voice actor. */
   claimed?: boolean;
   mergedIntoId?: number;
+  /** Provider data (titles, posters) was still loading when the server answered: ask again. */
+  pending?: boolean;
 };
 
 type VoiceActorPageDataPayload = VoiceActorDataPayload & {
   workCount: number;
   claimed: boolean;
   mergedIntoId?: number;
+  pending: boolean;
 };
 
 export async function fetchVoiceActorPageData(
@@ -66,6 +69,7 @@ export async function fetchVoiceActorPageData(
       pictureCredit: response.pictureCredit ?? null,
       claimed: response.claimed ?? false,
       mergedIntoId: response.mergedIntoId,
+      pending: response.pending ?? false,
       backdropPath: response.backdropPath ?? null,
     };
   } catch (error) {

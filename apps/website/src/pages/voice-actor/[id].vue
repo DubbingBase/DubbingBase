@@ -280,7 +280,7 @@
             v-if="worksTotal === 0"
             class="theme-text-muted text-center py-12 theme-input rounded-2xl border theme-border-subtle theme-border"
           >
-            {{ $t("voiceActor.noWorksFound") }}
+            {{ worksLoading ? $t("voiceActor.loadingWorks") : $t("voiceActor.noWorksFound") }}
           </div>
 
           <template v-if="displayMode === 'list'">
@@ -646,7 +646,7 @@
 </template>
 
 <script setup lang="ts">
-import { setPublicDetailData } from "../../utils/public-page-cache";
+import { disablePublicPageCache, setPublicDetailData } from "../../utils/public-page-cache";
 import PersonDetailsLayout from "../../components/layout/PersonDetailsLayout.vue";
 import {
   useVoiceActorData,
@@ -658,6 +658,7 @@ import {
   isPictureLicense,
 } from "@app/shared-logic";
 import { fetchVoiceActorPageData } from "../../composables/useVoiceActorPageData";
+import { useRefreshWhilePending } from "../../composables/useRefreshWhilePending";
 import { useRouter, useRoute } from "vue-router";
 import {
   Clapperboard as ClapperboardIcon,
@@ -756,18 +757,22 @@ function getMediaLink(contentType?: string | null, mediaId?: number | string) {
   return `/movie/${mediaId}`;
 }
 
+function pageTmdbLanguage(): string {
+  return APP_LOCALES.find((l) => l.code === locale.value)?.language || "en-US";
+}
+
 const voiceActorDataRequest = await useAsyncData(
   `voice-actor-${voiceActorId}-${locale.value}`,
-  () => {
-    const tmdbLanguage = APP_LOCALES.find((l) => l.code === locale.value)?.language || "en-US";
-    return fetchVoiceActorPageData(voiceActorId, tmdbLanguage);
-  },
+  () => fetchVoiceActorPageData(voiceActorId, pageTmdbLanguage()),
   {
     getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
   },
 );
 const { data, pending, error } = voiceActorDataRequest;
 if (import.meta.server && error.value) throw error.value;
+// Titles and posters still loading on the server: this page is partial, so it must not fill the
+// shared HTML cache. The browser asks again below and the next visit finds the data cached.
+if (data.value?.pending) disablePublicPageCache();
 setPublicDetailData({ voiceActor: data.value });
 const mergedIntoId = data.value?.mergedIntoId;
 if (mergedIntoId && mergedIntoId !== voiceActorId) {
@@ -810,6 +815,15 @@ const voiceActorDisplayName = computed(() =>
 async function onHistoryReverted(): Promise<void> {
   await voiceActorDataRequest.refresh();
 }
+
+// A failed ask keeps what is already shown (the loader returns null on errors).
+const worksLoading = useRefreshWhilePending(
+  () => data.value?.pending === true,
+  async () => {
+    const next = await fetchVoiceActorPageData(voiceActorId, pageTmdbLanguage());
+    if (next) data.value = next;
+  },
+);
 
 const { user } = useClientUser();
 

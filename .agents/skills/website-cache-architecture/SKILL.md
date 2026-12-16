@@ -57,7 +57,9 @@ Choose the store that matches the representation:
 
 Layers fall through: a key-value miss refetches from the provider, which usually hits the provider HTTP cache. During SSR `$fetch('/api/...')` is an in-process call and never touches Cloudflare's CDN, so SSR can reuse local SQLite values when Cloudflare forwards the page request to Nitro.
 
-Key design: cache at the unit that costs one write. The voice-actor page keeps one key-value blob per voice actor (`voice-actor-page-media`); when its key changes (a work was added) the rebuild re-reads each production from the provider HTTP cache instead of writing per-production entries. Cache only complete values, so a partial failure is retried instead of pinned.
+Key design: cache at the unit that costs one write. The voice-actor page keeps one key-value entry per voice actor and language (`voice-actor-page-media`), written once per rebuild, holding every production fetched so far with a `fetchedAt` time. Adding a work fetches only the missing production and rewrites the entry. An entry older than seven days (it lives for thirty) is served at once while a background job refreshes it (stale-while-revalidate). Only complete productions are stored: one that failed or came back partial is absent, so it is retried instead of pinned.
+
+The page projection of `/api/voice-actor/:id` waits at most 1.5 s for provider data. If the fan-out is not finished it answers with what is ready and `pending: true`; the job keeps running in the server process (coalesced per process like `getOrFetch`, never a value cache) and the page asks again. The partial page calls `disablePublicPageCache()`, so it never fills the shared HTML cache; a complete one keeps the normal detail profile.
 
 ## Generated preview images
 

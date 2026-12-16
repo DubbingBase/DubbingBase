@@ -121,14 +121,17 @@ export class TMDBClient {
         throw new Error(`TMDB API error: ${response.status}`);
       }
 
-      const data: unknown = await response.json();
+      // Read the body once: the fallback copy below stores this text as is instead of
+      // serializing the parsed payload again (a media page with credits is about 60 KB).
+      const text = await response.text();
+      const data: unknown = JSON.parse(text);
       if (!isTmdbResponse(data)) {
         throw new Error(`TMDB API returned an invalid response for ${endpoint}`);
       }
       // A cache HIT already means a recent copy exists; keep the long-lived
       // fallback only when this call actually reached TMDB.
       if (tmdbEdgeCacheTtl(endpoint) > 0 && response.headers.get(PROVIDER_CACHE_HEADER) !== "HIT") {
-        await rememberStale(url.toString(), JSON.stringify(data), STALE_TTL_SECONDS);
+        await rememberStale(url.toString(), text, STALE_TTL_SECONDS);
       }
       return data;
     } catch (e: unknown) {
