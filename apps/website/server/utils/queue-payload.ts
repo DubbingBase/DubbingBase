@@ -6,7 +6,7 @@ import {
 } from "@app/shared-logic";
 
 /** pgmq JSON is untrusted. Old `language` fields identify Wikipedia editions only. */
-export type QueueMediaType = "movie" | "tv" | "season" | "episode" | "video_game";
+export type QueueMediaType = "movie" | "tv" | "season" | "episode";
 
 export interface ValidQueueBase {
   tmdbId: number;
@@ -65,8 +65,7 @@ function validateBase(payload: unknown): Validated<ValidQueueBase> {
     mediaType !== "movie" &&
     mediaType !== "tv" &&
     mediaType !== "season" &&
-    mediaType !== "episode" &&
-    mediaType !== "video_game"
+    mediaType !== "episode"
   ) {
     return {
       ok: false,

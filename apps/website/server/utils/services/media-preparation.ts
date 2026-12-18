@@ -1,9 +1,4 @@
-import {
-  resolveMediaImage,
-  isDubbingLanguage,
-  displayDubbingLanguage,
-  type DubbingLanguage,
-} from "@app/shared-logic";
+import { isDubbingLanguage, displayDubbingLanguage, type DubbingLanguage } from "@app/shared-logic";
 import { z } from "zod";
 import { getErrorMessage } from "../error-message";
 import {
@@ -12,7 +7,7 @@ import {
   isRetryableMediaRequestError,
 } from "../retryable-request";
 import { applyWikipediaCredits, type WikipediaCredit } from "./voice-actor";
-import { useWikipediaCache, useIgdbClient } from "../index";
+import { useWikipediaCache } from "../index";
 import type { SimpleCache } from "../cache";
 import { llmGenerateObject } from "../llm";
 import { normalizeString, sanitizeExtractedCredit } from "../normalize";
@@ -236,20 +231,6 @@ export interface PrepareMediaResult {
   error?: string;
 }
 
-export interface PrepareGameResult {
-  ok: boolean;
-  changes?: number;
-  creditsAdded?: number;
-  title?: string;
-  imageUrl?: string;
-  llmModel?: string;
-  llmQuota?: string;
-  note?: string;
-  languages?: string[];
-  wikipediaUrl?: string;
-  error?: string;
-}
-
 // ---------------------------------------------------------------------------
 // 1. Check Stage (Queue 2: wiki_check) - 0 LLM Cost, Regex TOC validation
 // ---------------------------------------------------------------------------
@@ -359,102 +340,6 @@ export async function checkMediaDubbingSections(options: {
     return {
       ok: false,
       title: mediaTitle,
-      wikipediaUrl: wikiPageUrl,
-      error: errorMsg,
-      retryable: isRetryableMediaRequestError(error),
-    };
-  }
-}
-
-/** Finds dubbing sections on a Wikipedia page linked to an IGDB game. */
-export async function checkGameDubbingSections(options: {
-  igdbId: number;
-  wikipediaLanguage: string;
-  resolvedMetadata?: { title: string; wikiId: string; pageTitle: string };
-  cache?: SimpleCache;
-}): Promise<CheckSectionsResult> {
-  const { igdbId, wikipediaLanguage, cache } = options;
-  let gameTitle = "Unknown title";
-  let wikiPageUrl: string | undefined = undefined;
-
-  try {
-    const igdbClient = useIgdbClient(cache);
-    const game = options.resolvedMetadata ? undefined : await igdbClient.getGame(igdbId);
-
-    if (!game && !options.resolvedMetadata) {
-      throw new Error(`IGDB game ${igdbId} not found`);
-    }
-
-    gameTitle = options.resolvedMetadata?.title || game?.name || "Unknown title";
-
-    const wikipediaCache = useWikipediaCache(cache);
-    const searchData = options.resolvedMetadata
-      ? undefined
-      : await wikipediaCache.searchWikidataEntities(gameTitle, "en");
-
-    if (!options.resolvedMetadata && (!searchData?.search || searchData.search.length === 0)) {
-      throw new Error(
-        `No Wikidata entry found for video game "${gameTitle}" — skipping Wikipedia extraction.`,
-      );
-    }
-
-    const bestMatch = options.resolvedMetadata ? undefined : searchData?.search[0];
-    if (!bestMatch && !options.resolvedMetadata) {
-      throw new Error(`No Wikidata entry found for video game "${gameTitle}".`);
-    }
-    const wikiId = options.resolvedMetadata?.wikiId || bestMatch?.id;
-    if (!wikiId) throw new Error(`No Wikidata entry found for video game "${gameTitle}".`);
-    const entityData = options.resolvedMetadata
-      ? undefined
-      : await wikipediaCache.getAllSitelinksEntity(wikiId);
-    const sitelinks = entityData?.entities[wikiId]?.sitelinks;
-
-    const pageTitle =
-      options.resolvedMetadata?.pageTitle || sitelinks?.[sitelinkKey(wikipediaLanguage)]?.title;
-    if (!pageTitle) {
-      const wikidataUrl = `https://www.wikidata.org/wiki/${wikiId}`;
-      throw new Error(
-        `No "${wikipediaLanguage}" Wikipedia sitelink found on Wikidata (${wikidataUrl}) for "${gameTitle}".`,
-      );
-    }
-
-    wikiPageUrl = `https://${wikipediaLanguage}.wikipedia.org/wiki/${encodeURIComponent(pageTitle.replace(/ /g, "_"))}`;
-
-    const wikipediaPage = await wikipediaCache.getWikipediaPageInfo(pageTitle, wikipediaLanguage);
-
-    const pages = wikipediaPage?.query?.pages || {};
-    const firstPage = Object.keys(pages)[0];
-    const pageId = firstPage ? pages[firstPage]?.pageid : undefined;
-
-    if (!pageId) {
-      throw new Error(`Failed to resolve Wikipedia page ID for "${pageTitle}" (${wikiPageUrl}).`);
-    }
-
-    const wikipediaPageSections = await wikipediaCache.getPageSections(pageId, wikipediaLanguage);
-
-    const sections = requireWikipediaSections(wikipediaPageSections);
-    const revisionId = wikipediaPageSections.parse?.revid;
-    if (!revisionId) throw new Error("Wikipedia did not return a revision ID for the section list");
-
-    const sectionCandidates = await selectDubbingCandidateSections(sections);
-    const matchedSectionIndexes = sectionCandidates.map((candidate) => candidate.index);
-
-    return {
-      ok: true,
-      title: gameTitle,
-      wikiId,
-      pageId,
-      pageTitle,
-      revisionId,
-      sectionIndexes: matchedSectionIndexes,
-      sectionCandidates,
-      wikipediaUrl: wikiPageUrl,
-    };
-  } catch (error) {
-    const errorMsg = getErrorMessage(error);
-    return {
-      ok: false,
-      title: gameTitle,
       wikipediaUrl: wikiPageUrl,
       error: errorMsg,
       retryable: isRetryableMediaRequestError(error),
@@ -640,153 +525,6 @@ export async function extractMediaDubbingCredits(options: {
   }
 }
 
-/** Extracts credits from selected Wikipedia sections for an IGDB game. */
-export async function extractGameDubbingCredits(options: {
-  igdbId: number;
-  wikipediaLanguage: string;
-  dubbingLanguage?: DubbingLanguage;
-  pageId: number;
-  sectionIndexes: number[];
-  scanMetadata?: {
-    title?: string;
-    wikiId?: string;
-    pageTitle?: string;
-    revisionId?: number;
-    sectionHeadings?: string[];
-    posterPath?: string;
-  };
-  cache?: SimpleCache;
-}): Promise<ExtractCreditsResult> {
-  const { igdbId, wikipediaLanguage, pageId, sectionIndexes, cache } = options;
-  let gameTitle = "Unknown title";
-  let imageUrl: string | undefined = undefined;
-
-  const dubbingLanguage = options.dubbingLanguage;
-  if (!isDubbingLanguage(dubbingLanguage)) {
-    return {
-      ok: false,
-      changes: 0,
-      creditsAdded: 0,
-      error: "Regional dubbing language is required for extraction",
-    };
-  }
-
-  try {
-    const igdbClient = useIgdbClient(cache);
-    const [game, characters] = await Promise.all([
-      options.scanMetadata?.title ? Promise.resolve(null) : igdbClient.getGame(igdbId),
-      igdbClient.getGameCharacters(igdbId),
-    ]);
-
-    if (!game && !options.scanMetadata?.title) {
-      throw new Error(`IGDB game ${igdbId} not found`);
-    }
-
-    gameTitle = options.scanMetadata?.title || game?.name || "Unknown title";
-    const coverImageId = options.scanMetadata?.posterPath || game?.cover?.image_id;
-    if (coverImageId) {
-      imageUrl = resolveMediaImage(coverImageId, { igdbSize: "cover_big" }) || undefined;
-    }
-
-    const wikipediaCache = useWikipediaCache(cache);
-    const validated = await getValidatedExtractionSections({
-      wikipedia: wikipediaCache,
-      pageId,
-      language: wikipediaLanguage,
-      sectionIndexes,
-      scanMetadata: options.scanMetadata,
-    });
-    if (!validated.ok) {
-      return {
-        ok: false,
-        changes: 0,
-        creditsAdded: 0,
-        title: gameTitle,
-        imageUrl,
-        error: validated.error,
-      };
-    }
-    const llmResult = await extractWikipediaBatches({
-      sections: validated.sections,
-      mediaTitle: gameTitle,
-      wikipediaLanguage,
-      dubbingLanguage,
-    });
-    const extractedCredits: WikipediaCredit[] = [];
-    for (const entry of llmResult.items) {
-      const credit = sanitizeExtractedCredit(entry);
-      if (!credit) continue;
-
-      const character = normalizeString(credit.performance);
-      const matches = character
-        ? characters.filter((candidate) => normalizeString(candidate.name) === character)
-        : [];
-      const match = matches.length === 1 ? matches[0] : undefined;
-      const name = match?.name?.trim();
-      extractedCredits.push({
-        firstname: credit.firstname,
-        lastname: credit.lastname,
-        originalActor: entry.actor,
-        sourceCharacterName: entry.performance,
-        sourceRoleName: credit.performance,
-        actorId: null,
-        // Older imports used a synthetic actor ID when the original performer
-        // text did not match an IGDB character. Keep it for duplicate detection.
-        legacyActorId:
-          Math.abs(
-            entry.actor
-              .split("")
-              .reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) | 0, 0),
-          ) + 8_000_000_000,
-        role:
-          match && Number.isSafeInteger(match.id) && match.id > 0 && name && name.length <= 300
-            ? { reference: String(match.id), name }
-            : null,
-      });
-    }
-
-    const persistedCredits = await applyWikipediaCredits(
-      igdbId,
-      "video_game",
-      dubbingLanguage,
-      { language: wikipediaLanguage, pageId, revisionId: validated.revisionId },
-      deduplicateWikipediaCredits(extractedCredits),
-    );
-
-    return {
-      ok: true,
-      changes: persistedCredits.newVoiceActors,
-      creditsAdded: persistedCredits.creditsAdded,
-      creditsOverlapped: persistedCredits.creditsOverlapped,
-      creditsPending: persistedCredits.creditsPending,
-      title: gameTitle,
-      imageUrl,
-      llmModel: llmResult.llmModel,
-      llmQuota: llmResult.llmQuota,
-      note:
-        persistedCredits.creditsPending > 0
-          ? `${persistedCredits.creditsPending} credits need character or voice actor review.`
-          : persistedCredits.creditsAdded === 0 && persistedCredits.creditsOverlapped === 0
-            ? `No dubbing entries matched (LLM: ${llmResult.llmModel || "unknown"}). Check if Wikipedia has dubbing tables for ${wikipediaLanguage}.`
-            : undefined,
-    };
-  } catch (error) {
-    const errorMsg = getErrorMessage(error);
-    console.error(`[media-preparation:pipe3] extractGame failed:`, errorMsg, error);
-    return {
-      ok: false,
-      changes: 0,
-      creditsAdded: 0,
-      title: gameTitle,
-      imageUrl,
-      error: errorMsg,
-      retryable:
-        isRetryableMediaRequestError(error) ||
-        (error instanceof Error && error.name === "RetryableQueueItemError"),
-    };
-  }
-}
-
 // ---------------------------------------------------------------------------
 // High-Level Full Preparation Wrappers (for manual / instant UI execution)
 // ---------------------------------------------------------------------------
@@ -838,56 +576,6 @@ export async function prepareMedia(options: {
     sectionIndexes: check.sectionIndexes!,
     seasonNumber: options.seasonNumber,
     episodeNumber: options.episodeNumber,
-  });
-
-  return {
-    ok: extract.ok,
-    changes: extract.changes,
-    creditsAdded: extract.creditsAdded,
-    title: extract.title || check.title,
-    imageUrl: extract.imageUrl,
-    llmModel: extract.llmModel,
-    llmQuota: extract.llmQuota,
-    note: extract.note,
-    wikipediaUrl: check.wikipediaUrl,
-    languages: [wikipediaLanguage],
-    error: extract.error,
-  };
-}
-
-export async function prepareGame(options: {
-  igdbId: number;
-  wikipediaLanguage: string;
-  dubbingLanguage: DubbingLanguage;
-}): Promise<PrepareGameResult> {
-  const { igdbId, wikipediaLanguage, dubbingLanguage } = options;
-  if (!wikipediaLanguage) {
-    throw new Error("Direct prepareGame requires a Wikipedia source language.");
-  }
-
-  if (!isDubbingLanguage(dubbingLanguage)) {
-    throw new Error("Regional dubbing language is required for extraction");
-  }
-
-  const check = await checkGameDubbingSections({
-    igdbId,
-    wikipediaLanguage,
-  });
-  if (!check.ok) {
-    return {
-      ok: false,
-      title: check.title,
-      wikipediaUrl: check.wikipediaUrl,
-      error: check.error,
-    };
-  }
-
-  const extract = await extractGameDubbingCredits({
-    igdbId,
-    wikipediaLanguage,
-    dubbingLanguage,
-    pageId: check.pageId!,
-    sectionIndexes: check.sectionIndexes!,
   });
 
   return {

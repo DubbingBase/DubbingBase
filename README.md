@@ -55,9 +55,10 @@ running stack. No local Supabase environment file is needed.
   to keep its data and ports.
 - To discard a disposable stack, run `pnpm exec supabase stack destroy`
   from `packages/database` before removing the worktree. The CLI asks for confirmation.
-- `mise run db-reset` replays the migrations without loading the optional local
-  `packages/database/supabase/seed.sql`. To reset a disposable stack with that
-  seed, run `pnpm exec supabase db reset` from `packages/database`.
+- `mise run db-reset` replays the migrations without any data. Fresh stacks never load
+  the ignored local `packages/database/supabase/seed.sql` automatically, because it
+  drifts from the migrations. Use `mise run pull-production` for data. To load an
+  up-to-date seed anyway, run `psql "$(node scripts/local-supabase.mjs db-url)" -f packages/database/supabase/seed.sql`.
 
 #### Moving data from the previous local stack
 

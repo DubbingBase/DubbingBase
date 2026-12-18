@@ -32,16 +32,38 @@
           id="contribution-category"
           v-model="selectedCategory"
           :disabled="isSubmitting"
-          class="mt-2 w-full theme-input rounded-lg px-4 py-3 theme-focus"
+          class="mt-2 w-full theme-input border theme-border-subtle rounded-lg px-4 py-3 theme-focus"
         >
           <option value="any">{{ $t("contribute.categoryAll") }}</option>
           <option value="enrich_voice_actor">{{ $t("contribute.categoryVoiceActors") }}</option>
           <option value="enrich_studio">{{ $t("contribute.categoryStudios") }}</option>
+          <option value="assign_project_studio">
+            {{ $t("contribute.categoryProjectStudio") }}
+          </option>
+          <option value="localize_character">{{ $t("contribute.categoryCharacterNames") }}</option>
+          <option value="match_external_id">{{ $t("contribute.categoryExternalIds") }}</option>
+          <option value="review_wikipedia_credit">
+            {{ $t("contribute.categoryWikipediaCredits") }}
+          </option>
+          <option value="confirm_work_credit">{{ $t("contribute.categoryCreditChecks") }}</option>
+          <option value="report_duplicate_actor">{{ $t("contribute.categoryDuplicates") }}</option>
+          <option value="confirm_external_id">
+            {{ $t("contribute.categoryExternalIdChecks") }}
+          </option>
         </select>
       </label>
 
+      <p
+        v-if="notice"
+        role="status"
+        data-test="answer-notice"
+        class="rounded-xl border theme-border-subtle theme-surface-muted px-4 py-3 text-sm theme-text"
+      >
+        {{ notice }}
+      </p>
+
       <!-- Main Task Card -->
-      <div class="theme-surface rounded-2xl border theme-border p-8 shadow-2xl relative">
+      <div class="theme-surface rounded-2xl border theme-border-subtle p-6 sm:p-8 relative">
         <div v-if="requiresLogin || (mounted && !user)" class="text-center py-12">
           <NuxtLink :to="loginLocation" class="theme-primary-text underline">
             {{ $t("nav.login") }}
@@ -55,7 +77,7 @@
           class="flex flex-col items-center justify-center py-12 space-y-4"
         >
           <div
-            class="w-12 h-12 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin"
+            class="w-12 h-12 border-4 theme-border-subtle border-t-[var(--app-color-primary)] rounded-full animate-spin"
           ></div>
           <p class="theme-text-muted animate-pulse">
             {{ $t("contribute.findingTask") }}
@@ -65,7 +87,7 @@
         <!-- Error / No Tasks State -->
         <div v-else-if="error && !currentTask" role="alert" class="text-center py-12 space-y-6">
           <div
-            class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-500/10 theme-status-danger-text"
+            class="inline-flex items-center justify-center w-16 h-16 rounded-full border theme-status-danger"
           >
             <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -85,7 +107,7 @@
           <button
             @click="retryTask"
             data-test="retry-task"
-            class="px-6 py-2 theme-surface-muted theme-hover-surface-muted theme-text rounded-lg transition-colors"
+            class="min-h-11 px-6 py-2 theme-surface-muted theme-hover-surface-muted border theme-border-subtle theme-text rounded-xl font-medium transition-colors theme-focus"
           >
             {{ $t("contribute.tryAgain") }}
           </button>
@@ -96,21 +118,29 @@
           <button
             data-test="retry-task"
             @click="retryTask"
-            class="px-6 py-2 theme-surface-muted theme-hover-surface-muted rounded-lg theme-focus"
+            class="min-h-11 px-6 py-2 theme-surface-muted theme-hover-surface-muted border theme-border-subtle rounded-xl font-medium theme-focus"
           >
             {{ $t("common.retry") }}
           </button>
         </div>
 
+        <ContributionAnswerTask
+          v-else-if="answerTask"
+          :key="claimId ?? undefined"
+          :task="answerTask"
+          :submitting="isSubmitting"
+          :error="error"
+          @answer="submitAnswerTask"
+          @skip="skipTask"
+        />
+
         <!-- Task Content -->
         <div v-else-if="currentTask" class="space-y-8">
           <div class="text-center space-y-2">
-            <h2
-              class="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400"
-            >
+            <h2 class="text-sm font-semibold uppercase tracking-wider theme-text-muted">
               {{ $t("contribute.whoIsThis") }}
             </h2>
-            <p class="text-xl theme-text">
+            <p class="text-2xl font-bold theme-text">
               {{
                 currentTask.name ||
                 (currentTask.firstname
@@ -136,7 +166,7 @@
                   $t("contribute.profilePicture")
                 }}</label>
                 <div
-                  class="border-2 border-dashed theme-border rounded-xl p-8 text-center hover:border-blue-500/50 hover:bg-blue-500/5 transition-all cursor-pointer relative"
+                  class="border-2 border-dashed theme-border rounded-xl p-8 text-center hover:border-[var(--app-color-primary)] transition-colors cursor-pointer relative theme-focus"
                   role="button"
                   tabindex="0"
                   :aria-label="$t('contribute.clickOrDropImage')"
@@ -146,7 +176,7 @@
                   @dragover.prevent="isDragging = true"
                   @dragleave.prevent="isDragging = false"
                   @drop.prevent="handleDrop"
-                  :class="{ 'border-blue-500 bg-blue-500/10': isDragging }"
+                  :class="{ 'theme-primary-border theme-selected': isDragging }"
                 >
                   <input
                     :disabled="isSubmitting"
@@ -196,7 +226,7 @@
                 <select
                   :disabled="isSubmitting"
                   v-model="formFields.nationality"
-                  class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none appearance-none"
+                  class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus appearance-none"
                 >
                   <option value="" disabled>
                     {{ $t("voiceActorEdit.selectNationality") }}
@@ -234,7 +264,7 @@
                   :disabled="isSubmitting"
                   v-model="formFields.date_of_birth"
                   type="date"
-                  class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none"
+                  class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus"
                 />
               </div>
 
@@ -247,12 +277,12 @@
                   v-model="formFields.bio"
                   rows="4"
                   placeholder="Brief biography..."
-                  class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none"
+                  class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus"
                 ></textarea>
               </div>
 
               <!-- External IDs -->
-              <div class="space-y-4 pt-4 border-t theme-border">
+              <div class="space-y-4 pt-4 border-t theme-border-subtle">
                 <h3 class="text-lg font-medium theme-text">
                   {{ $t("contribute.externalIds") }}
                 </h3>
@@ -266,7 +296,7 @@
                     @input="formFields.tmdb_id = readInput($event)"
                     type="number"
                     placeholder="e.g. 12345"
-                    class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus disabled:opacity-50 disabled:cursor-not-allowed"
                     :disabled="isSubmitting || currentTask.tmdb_id != null"
                   />
                 </div>
@@ -284,15 +314,15 @@
                     @input="formFields.wikidata_id = readInput($event)"
                     type="text"
                     placeholder="e.g. Q12345"
-                    class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus disabled:opacity-50 disabled:cursor-not-allowed"
                     :disabled="isSubmitting || currentTask.wikidata_id != null"
                   />
                 </div>
               </div>
 
               <!-- Social Links -->
-              <div class="space-y-4 pt-4 border-t theme-border">
-                <h3 class="text-lg font-medium text-white">
+              <div class="space-y-4 pt-4 border-t theme-border-subtle">
+                <h3 class="text-lg font-medium theme-text">
                   {{ $t("contribute.socialLinks") }}
                 </h3>
 
@@ -306,7 +336,7 @@
                       @input="formFields.twitter = readInput($event)"
                       type="url"
                       placeholder="https://x.com/..."
-                      class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus disabled:opacity-50 disabled:cursor-not-allowed"
                       :disabled="isSubmitting || currentTask.social_media_links?.twitter != null"
                     />
                   </div>
@@ -319,7 +349,7 @@
                       @input="formFields.instagram = readInput($event)"
                       type="url"
                       placeholder="https://instagram.com/..."
-                      class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus disabled:opacity-50 disabled:cursor-not-allowed"
                       :disabled="isSubmitting || currentTask.social_media_links?.instagram != null"
                     />
                   </div>
@@ -332,7 +362,7 @@
                       @input="formFields.tiktok = readInput($event)"
                       type="url"
                       placeholder="https://tiktok.com/@..."
-                      class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus disabled:opacity-50 disabled:cursor-not-allowed"
                       :disabled="isSubmitting || currentTask.social_media_links?.tiktok != null"
                     />
                   </div>
@@ -345,7 +375,7 @@
                       @input="formFields.facebook = readInput($event)"
                       type="url"
                       placeholder="https://facebook.com/..."
-                      class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus disabled:opacity-50 disabled:cursor-not-allowed"
                       :disabled="isSubmitting || currentTask.social_media_links?.facebook != null"
                     />
                   </div>
@@ -360,7 +390,7 @@
                   $t("admin.studios.studioLogo")
                 }}</label>
                 <div
-                  class="border-2 border-dashed theme-border rounded-xl p-8 text-center hover:border-purple-500/50 hover:bg-purple-500/5 transition-all cursor-pointer relative"
+                  class="border-2 border-dashed theme-border rounded-xl p-8 text-center hover:border-[var(--app-color-primary)] transition-colors cursor-pointer relative theme-focus"
                   role="button"
                   tabindex="0"
                   :aria-label="$t('contribute.clickOrDropImage')"
@@ -371,7 +401,7 @@
                   @dragleave.prevent="isDragging = false"
                   @drop.prevent="handleDrop"
                   :class="{
-                    'border-purple-500 bg-purple-500/10': isDragging,
+                    'theme-primary-border theme-selected': isDragging,
                   }"
                 >
                   <input
@@ -424,7 +454,7 @@
                   v-model="formFields.country"
                   type="text"
                   placeholder="e.g. United States"
-                  class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none"
+                  class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus"
                 />
               </div>
 
@@ -435,7 +465,7 @@
                   v-model="formFields.city"
                   type="text"
                   placeholder="e.g. Los Angeles"
-                  class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none"
+                  class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus"
                 />
               </div>
 
@@ -448,12 +478,12 @@
                   v-model="formFields.website_url"
                   type="url"
                   placeholder="https://..."
-                  class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none"
+                  class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus"
                 />
               </div>
 
               <!-- Social Links -->
-              <div class="space-y-4 pt-4 border-t theme-border">
+              <div class="space-y-4 pt-4 border-t theme-border-subtle">
                 <h3 class="text-lg font-medium theme-text">
                   {{ $t("contribute.socialLinks") }}
                 </h3>
@@ -468,7 +498,7 @@
                       @input="formFields.twitter = readInput($event)"
                       type="url"
                       placeholder="https://x.com/..."
-                      class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus disabled:opacity-50 disabled:cursor-not-allowed"
                       :disabled="isSubmitting || currentTask.social_media_links?.twitter != null"
                     />
                   </div>
@@ -481,7 +511,7 @@
                       @input="formFields.instagram = readInput($event)"
                       type="url"
                       placeholder="https://instagram.com/..."
-                      class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus disabled:opacity-50 disabled:cursor-not-allowed"
                       :disabled="isSubmitting || currentTask.social_media_links?.instagram != null"
                     />
                   </div>
@@ -494,7 +524,7 @@
                       @input="formFields.tiktok = readInput($event)"
                       type="url"
                       placeholder="https://tiktok.com/@..."
-                      class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus disabled:opacity-50 disabled:cursor-not-allowed"
                       :disabled="isSubmitting || currentTask.social_media_links?.tiktok != null"
                     />
                   </div>
@@ -507,7 +537,7 @@
                       @input="formFields.facebook = readInput($event)"
                       type="url"
                       placeholder="https://facebook.com/..."
-                      class="w-full theme-input border-none rounded-lg theme-text px-4 py-3 theme-focus outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="w-full theme-input border theme-border-subtle rounded-lg theme-text px-4 py-3 theme-focus disabled:opacity-50 disabled:cursor-not-allowed"
                       :disabled="isSubmitting || currentTask.social_media_links?.facebook != null"
                     />
                   </div>
@@ -516,23 +546,23 @@
             </template>
 
             <!-- Actions -->
-            <div class="flex items-center gap-4 pt-4 border-t theme-border">
+            <div class="flex items-center gap-4 pt-4 border-t theme-border-subtle">
               <button
                 type="button"
                 @click="skipTask"
-                class="flex-1 py-3 px-4 theme-surface-muted theme-hover-surface-muted theme-text rounded-xl font-medium transition-colors"
+                class="flex-1 min-h-11 py-3 px-4 theme-surface-muted theme-hover-surface-muted border theme-border-subtle theme-text rounded-xl font-medium transition-colors theme-focus"
                 :disabled="isSubmitting"
               >
                 {{ $t("contribute.skipTask") }}
               </button>
               <button
                 type="submit"
-                class="flex-1 py-3 px-4 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-400 hover:to-purple-400 text-white rounded-xl font-medium shadow-[0_0_20px_rgba(59,130,246,0.3)] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
+                class="flex-1 min-h-11 py-3 px-4 theme-primary-bg theme-hover-primary-bg rounded-xl font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-color-focus)]"
                 :disabled="!hasAnyInput || isSubmitting"
               >
                 <svg
                   v-if="isSubmitting"
-                  class="animate-spin h-5 w-5 text-white"
+                  class="animate-spin h-5 w-5"
                   xmlns="http://www.w3.org/2000/svg"
                   fill="none"
                   viewBox="0 0 24 24"
@@ -565,7 +595,14 @@
 
 <script setup lang="ts">
 import { ref, computed, reactive, watch, onMounted, onBeforeUnmount } from "vue";
-import { useContribute, type ContributionCategory } from "../../../composables/useContribute";
+import {
+  useContribute,
+  type ContributionAnswer,
+  type ContributionCategory,
+} from "../../../composables/useContribute";
+import ContributionAnswerTask from "../../../components/contribute/ContributionAnswerTask.vue";
+import { isAnswerCategory } from "../../../utils/contribution-tasks";
+import { rememberSkippedTask } from "../../../composables/useSkippedTasks";
 
 const localePath = useLocalePath();
 const route = useRoute();
@@ -575,7 +612,11 @@ const mounted = ref(false);
 const selectedCategory = computed<ContributionCategory>({
   get: () => {
     const category = route.query.category;
-    return category === "enrich_voice_actor" || category === "enrich_studio" ? category : "any";
+    return category === "enrich_voice_actor" ||
+      category === "enrich_studio" ||
+      isAnswerCategory(category)
+      ? category
+      : "any";
   },
   set: (category) => {
     void router.replace({ query: { ...route.query, category } });
@@ -589,7 +630,9 @@ const loginLocation = computed(() => ({
 const {
   getRandomTask,
   submitTask,
+  submitAnswer,
   reset,
+  answerTask,
   currentTask,
   activeCategory,
   claimId,
@@ -627,6 +670,8 @@ const resetForm = () => {
   clearFile();
 };
 
+const notice = ref<string | null>(null);
+
 const loadTask = async (skipClaimId?: string) => {
   if (isSubmitting.value) return;
   resetForm();
@@ -639,7 +684,14 @@ const loadTask = async (skipClaimId?: string) => {
 };
 
 const skipTask = async () => {
-  if (claimId.value) await loadTask(claimId.value);
+  if (!claimId.value) return;
+  // Hide this profile from the contributor's next tasks for a while.
+  const skipped = currentTask.value?.id ?? answerTask.value?.id;
+  if (skipped !== undefined && activeCategory.value && activeCategory.value !== "any") {
+    rememberSkippedTask(activeCategory.value, skipped);
+  }
+  notice.value = null;
+  await loadTask(claimId.value);
 };
 
 const retryTask = async () => loadTask();
@@ -705,11 +757,11 @@ const playConfetti = () => {
 
   for (let i = 0; i < 50; i++) {
     const confetti = document.createElement("div");
-    confetti.className = "absolute w-3 h-3 bg-blue-500 rounded-sm";
+    confetti.className = "absolute w-3 h-3 rounded-sm";
     confetti.style.left = Math.random() * 100 + "vw";
     confetti.style.top = "-10px";
-    const colors = ["#3b82f6", "#8b5cf6", "#10b981", "#ef4444"];
-    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)] || "#3b82f6";
+    const colors = ["#67e8f9", "#86efac", "#facc15", "#fca5a5"];
+    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)] || "#67e8f9";
     confetti.style.transition = "all 2s ease-out";
 
     container.appendChild(confetti);
@@ -727,6 +779,7 @@ const playConfetti = () => {
 
 const submit = async () => {
   if (!hasAnyInput.value || !currentTask.value || !activeCategory.value) return;
+  notice.value = null;
 
   const payload: Record<string, string | File | undefined> = {};
   if (selectedFile.value) payload.file = selectedFile.value;
@@ -743,6 +796,26 @@ const submit = async () => {
     await loadTask(); // Load next task after confirmed success.
   }
 };
+const { t } = useI18n();
+
+const noticeFor = (status: string, points: number, decision: string | null): string => {
+  if (status === "stale_task") return t("contribute.alreadySettled");
+  if (status === "already_voted") return t("contribute.alreadyAnswered");
+  if (status === "duplicate_external_id") return t("contribute.idAlreadyUsed");
+  if (points > 0) return t("contribute.pointsEarned", { points });
+  return decision === "pending" || decision === "proposed"
+    ? t("contribute.answerRecorded")
+    : t("contribute.thanks");
+};
+
+const submitAnswerTask = async (answer: ContributionAnswer) => {
+  const result = await submitAnswer(answer);
+  if (!result) return;
+  notice.value = noticeFor(result.status, result.pointsAwarded, result.decision);
+  if (result.pointsAwarded > 0) playConfetti();
+  await loadTask();
+};
+
 const readInput = (event: Event): string =>
   event.target instanceof HTMLInputElement ? event.target.value : "";
 
@@ -754,6 +827,7 @@ onMounted(() => {
     [selectedCategory, () => user.value?.id],
     (value, previous) => {
       if (value[1] !== previous?.[1]) reset();
+      notice.value = null;
       void loadTask();
     },
     { immediate: true },

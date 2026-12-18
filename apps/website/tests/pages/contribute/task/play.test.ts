@@ -32,6 +32,7 @@ const mountPage = async (route = "/contribute/task/play") => {
 };
 
 beforeEach(() => {
+  localStorage.clear();
   mocks.fetch.mockReset();
   mocks.navigate.mockReset();
   user.value = { id: "user-1" };
@@ -98,7 +99,7 @@ describe("contribution page", () => {
 
     expect(mocks.fetch).toHaveBeenLastCalledWith("/api/get-random-task", {
       method: "POST",
-      body: { category: "any", skipClaimId: "claim-1" },
+      body: { category: "any", skipClaimId: "claim-1", excluded: ["enrich_voice_actor:1"] },
       retry: 0,
     });
     expect(wrapper.text()).toContain("Grace Actor");

@@ -1,10 +1,18 @@
 import { ref } from "vue";
 import type { Tables } from "@app/supabase/types";
+import { readSkippedTasks } from "./useSkippedTasks";
+import {
+  isAnswerCategory,
+  parseAnswerTask,
+  type AnswerCategory,
+  type AnswerTask,
+} from "../utils/contribution-tasks";
 
-export type ContributionCategory = "any" | "enrich_voice_actor" | "enrich_studio";
+export type ContributionCategory = "any" | "enrich_voice_actor" | "enrich_studio" | AnswerCategory;
 
 type VoiceActor = Tables<"voice_actors">;
 type Studio = Tables<"studios">;
+type EnrichCategory = "enrich_voice_actor" | "enrich_studio";
 export type ClaimedCategory = Exclude<ContributionCategory, "any">;
 
 // The contribution form uses one display shape for actors and studios.
@@ -28,7 +36,7 @@ export interface ContributionTask
   social_media_links?: Record<string, string | null> | null;
 }
 
-const supportedFields: Record<ClaimedCategory, readonly string[]> = {
+const supportedFields: Record<EnrichCategory, readonly string[]> = {
   enrich_voice_actor: [
     "file",
     "nationality",
@@ -55,7 +63,8 @@ const supportedFields: Record<ClaimedCategory, readonly string[]> = {
 
 export type ContributionClaim =
   | {
-      task: ContributionTask;
+      // Enrich tasks are the typed profile shape; answer tasks stay untyped until parsed.
+      task: ContributionTask | Record<string, unknown>;
       category: ClaimedCategory;
       claimId: string;
       expiresAt: string;
@@ -72,16 +81,43 @@ interface ContributionSuccess {
   pointsAwarded: number;
 }
 
+export interface ContributionAnswerResult {
+  status: string;
+  pointsAwarded: number;
+  /** pending (more votes needed), decided, escalated or proposed. */
+  decision: string | null;
+  applied: boolean;
+}
+
+/** What the contributor sends for an answer task; the server checks it against the claim. */
+export type ContributionAnswer =
+  | { studio_id: number }
+  | { studio_name: string }
+  | { language: string; name: string }
+  | { field: "tmdb_id" | "wikidata_id"; value: string }
+  | { answer: string };
+
 export const fetchRandomTask = (
   category: ContributionCategory,
   skipClaimId?: string,
+  excluded: string[] = [],
 ): Promise<ContributionClaim> =>
   $fetch<ContributionClaim>("/api/get-random-task", {
     method: "POST",
-    body: { category, ...(skipClaimId ? { skipClaimId } : {}) },
+    body: {
+      category,
+      ...(skipClaimId ? { skipClaimId } : {}),
+      ...(excluded.length ? { excluded } : {}),
+    },
     // Retrying a claim can create another reservation after a lost response.
     retry: 0,
   });
+
+const isContributionTask = (value: unknown): value is ContributionTask =>
+  typeof value === "object" &&
+  value !== null &&
+  "id" in value &&
+  (typeof value.id === "number" || typeof value.id === "string");
 
 const errorStatus = (error: unknown): number | undefined => {
   if (typeof error !== "object" || error === null) return;
@@ -95,6 +131,7 @@ export const useContribute = () => {
   const isSubmitting = ref(false);
   const error = ref<string | null>(null);
   const currentTask = ref<ContributionTask | null>(null);
+  const answerTask = ref<AnswerTask | null>(null);
   const activeCategory = ref<ContributionCategory | null>(null);
   const claimId = ref<string | null>(null);
   const expiresAt = ref<string | null>(null);
@@ -104,6 +141,7 @@ export const useContribute = () => {
 
   const clearClaim = (): void => {
     currentTask.value = null;
+    answerTask.value = null;
     claimId.value = null;
     expiresAt.value = null;
   };
@@ -133,6 +171,10 @@ export const useContribute = () => {
         action === "load"
           ? "This contribution category is not supported."
           : "Please check your contribution and try again.";
+    } else if (action === "submit" && status === 422) {
+      error.value = t("contribute.idNotFound");
+    } else if (action === "submit" && status === 503) {
+      error.value = t("contribute.idCheckUnavailable");
     } else if (action === "submit" && status === 413) {
       error.value = t("contribute.uploadTooLarge");
     } else if (action === "submit" && status === 415) {
@@ -155,15 +197,27 @@ export const useContribute = () => {
     activeCategory.value = category;
     isLoading.value = true;
     try {
-      const data = await fetchRandomTask(category, skipClaimId);
+      const data = await fetchRandomTask(category, skipClaimId, readSkippedTasks());
       if (request !== requestId) return;
+      const isEnrich = data.category === "enrich_voice_actor" || data.category === "enrich_studio";
       if (
-        (data.category !== "enrich_voice_actor" && data.category !== "enrich_studio") ||
+        (!isEnrich && !isAnswerCategory(data.category)) ||
         (data.task !== null && (!data.claimId || !data.expiresAt)) ||
         (data.task === null && (data.claimId !== null || data.expiresAt !== null))
       )
         throw new Error("Invalid claim response");
-      currentTask.value = data.task;
+      if (data.task !== null && isAnswerCategory(data.category)) {
+        const parsed = parseAnswerTask(data.category, data.task);
+        if (!parsed) throw new Error("Invalid claim response");
+        answerTask.value = parsed;
+        currentTask.value = null;
+      } else {
+        answerTask.value = null;
+        const task = data.task;
+        if (task === null) currentTask.value = null;
+        else if (isContributionTask(task)) currentTask.value = task;
+        else throw new Error("Invalid claim response");
+      }
       activeCategory.value = data.category;
       claimId.value = data.claimId;
       expiresAt.value = data.expiresAt;
@@ -194,7 +248,8 @@ export const useContribute = () => {
     try {
       const formData = new FormData();
       formData.append("claimId", claimId.value);
-      if (!activeCategory.value || activeCategory.value === "any") return null;
+      if (activeCategory.value !== "enrich_voice_actor" && activeCategory.value !== "enrich_studio")
+        return null;
       for (const key of supportedFields[activeCategory.value]) {
         const value = fields[key];
         if (value !== undefined && value !== "") formData.append(key, value);
@@ -218,10 +273,48 @@ export const useContribute = () => {
     }
   };
 
+  const submitAnswer = async (
+    answer: ContributionAnswer,
+  ): Promise<ContributionAnswerResult | null> => {
+    if (isSubmitting.value || isLoading.value || !answerTask.value || !claimId.value) return null;
+    if (
+      !expiresAt.value ||
+      !Number.isFinite(Date.parse(expiresAt.value)) ||
+      Date.parse(expiresAt.value) <= Date.now()
+    ) {
+      clearClaim();
+      error.value = "This task has expired. Please load another task.";
+      return null;
+    }
+    const request = requestId;
+    isSubmitting.value = true;
+    error.value = null;
+    try {
+      const data = await $fetch<ContributionAnswerResult>("/api/submit-task-answer", {
+        method: "POST",
+        body: { claimId: claimId.value, answer },
+        retry: 0,
+      });
+      if (request !== requestId) return null;
+      if (typeof data.status !== "string" || !Number.isFinite(data.pointsAwarded)) {
+        throw new Error("Invalid submission response");
+      }
+      clearClaim();
+      return data;
+    } catch (cause: unknown) {
+      if (request === requestId) handleError(cause, "submit");
+      return null;
+    } finally {
+      if (request === requestId) isSubmitting.value = false;
+    }
+  };
+
   return {
     getRandomTask,
     submitTask,
+    submitAnswer,
     reset,
+    answerTask,
     currentTask,
     activeCategory,
     claimId,

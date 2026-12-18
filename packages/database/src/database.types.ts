@@ -146,6 +146,101 @@ export type Database = {
         };
         Relationships: [];
       };
+      contribution_decisions: {
+        Row: {
+          applied: boolean;
+          category: string;
+          decided_at: string;
+          entity_id: string;
+          note: string | null;
+          outcome: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          applied?: boolean;
+          category: string;
+          decided_at?: string;
+          entity_id: string;
+          note?: string | null;
+          outcome: string;
+        };
+        Update: {
+          applied?: boolean;
+          category?: string;
+          decided_at?: string;
+          entity_id?: string;
+          note?: string | null;
+          outcome?: string;
+        };
+        Relationships: [];
+      };
+      contribution_external_id_proposals: {
+        Row: {
+          created_at: string;
+          field: string;
+          found_name: string | null;
+          id: number;
+          proposed_by: string;
+          value: string;
+          voice_actor_id: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          field: string;
+          found_name?: string | null;
+          id?: never;
+          proposed_by: string;
+          value: string;
+          voice_actor_id: number;
+        };
+        Update: {
+          created_at?: string;
+          field?: string;
+          found_name?: string | null;
+          id?: never;
+          proposed_by?: string;
+          value?: string;
+          voice_actor_id?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "contribution_external_id_proposals_voice_actor_id_fkey";
+            columns: ["voice_actor_id"];
+            isOneToOne: false;
+            referencedRelation: "voice_actors";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      contribution_votes: {
+        Row: {
+          answer: string;
+          category: string;
+          created_at: string;
+          entity_id: string;
+          user_id: string;
+          weight: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          answer: string;
+          category: string;
+          created_at?: string;
+          entity_id: string;
+          user_id: string;
+          weight: number;
+        };
+        Update: {
+          answer?: string;
+          category?: string;
+          created_at?: string;
+          entity_id?: string;
+          user_id?: string;
+          weight?: number;
+        };
+        Relationships: [];
+      };
       dubbing_language_reviews: {
         Row: {
           applied_at: string;
@@ -1564,7 +1659,7 @@ export type Database = {
       };
       character_search_text: { Args: { p_labels: Json; p_name: string }; Returns: string };
       claim_gamification_task: {
-        Args: { p_category: string; p_user_id: string };
+        Args: { p_category: string; p_excluded_entities?: string[]; p_user_id: string };
         Returns: {
           category: string;
           claim_id: string;
@@ -1573,7 +1668,7 @@ export type Database = {
         }[];
       };
       claim_gamification_task_retry_safe: {
-        Args: { p_category: string; p_user_id: string };
+        Args: { p_category: string; p_excluded_entities?: string[]; p_user_id: string };
         Returns: {
           category: string;
           claim_id: string;
@@ -2095,6 +2190,10 @@ export type Database = {
         Args: { p_keep_id: number; p_other_ids: number[] };
         Returns: Json;
       };
+      prioritize_media_queue_item: {
+        Args: { p_id: number; p_queue_name: string };
+        Returns: boolean;
+      };
       reprocess_legacy_wiki_check_reviews: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -2120,6 +2219,10 @@ export type Database = {
           p_voice_actor_id: number | null;
         };
         Returns: number;
+      };
+      revert_contribution_audit: {
+        Args: { p_admin_id: string; p_audit_log_id: string };
+        Returns: string;
       };
       save_admin_credit_import: {
         Args: {
@@ -2316,7 +2419,12 @@ export type Database = {
       show_limit: { Args: Record<PropertyKey, never>; Returns: number };
       show_trgm: { Args: { "": string }; Returns: string[] };
       skip_gamification_task_retry_safe: {
-        Args: { p_category: string; p_skip_claim_id: string; p_user_id: string };
+        Args: {
+          p_category: string;
+          p_excluded_entities?: string[];
+          p_skip_claim_id: string;
+          p_user_id: string;
+        };
         Returns: {
           category: string;
           claim_id: string;
@@ -2325,6 +2433,16 @@ export type Database = {
         }[];
       };
       soundex: { Args: { "": string }; Returns: string };
+      submit_contribution_task: {
+        Args: { p_answer: Json; p_claim_id: string; p_user_id: string };
+        Returns: {
+          result_applied: boolean;
+          result_category: string;
+          result_decision: string;
+          result_points: number;
+          result_status: string;
+        }[];
+      };
       submit_gamification_task_contribution: {
         Args: { p_claim_id: string; p_is_admin?: boolean; p_updates: Json; p_user_id: string };
         Returns: {
