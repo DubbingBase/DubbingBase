@@ -201,4 +201,52 @@ describe("contribution claims", () => {
     expect(state.claimId.value).toBe("opaque-claim");
     expect(state.isSubmitting.value).toBe(false);
   });
+
+  it("parses an answer task and posts the answer with the claim", async () => {
+    const state = useContribute();
+    fetchMock.mockResolvedValueOnce({
+      task: {
+        id: 9,
+        language: "fr-FR",
+        media_kind: "movie",
+        media_content_id: 603,
+        actor: { id: 4, firstname: "Ada", lastname: "Lovelace" },
+        role: "Neo",
+      },
+      category: "confirm_work_credit",
+      claimId: "claim-9",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+    });
+    await state.getRandomTask("confirm_work_credit");
+    expect(state.currentTask.value).toBeNull();
+    expect(state.answerTask.value).toMatchObject({ category: "confirm_work_credit", id: 9 });
+
+    fetchMock.mockResolvedValueOnce({
+      status: "submitted",
+      pointsAwarded: 2,
+      decision: "decided",
+      applied: true,
+    });
+    const result = await state.submitAnswer({ answer: "yes" });
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/submit-task-answer", {
+      method: "POST",
+      body: { claimId: "claim-9", answer: { answer: "yes" } },
+      retry: 0,
+    });
+    expect(result).toMatchObject({ pointsAwarded: 2 });
+    expect(state.answerTask.value).toBeNull();
+  });
+
+  it("rejects an answer task of an unexpected shape", async () => {
+    const state = useContribute();
+    fetchMock.mockResolvedValueOnce({
+      task: { id: 9 },
+      category: "confirm_work_credit",
+      claimId: "claim-9",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+    });
+    await state.getRandomTask("confirm_work_credit");
+    expect(state.answerTask.value).toBeNull();
+    expect(state.error.value).toBe("Unable to load a task. Please try again.");
+  });
 });

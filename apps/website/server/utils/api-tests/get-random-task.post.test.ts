@@ -162,6 +162,50 @@ describe("POST /api/get-random-task", () => {
     });
   });
 
+  it("forwards the contributor's recently skipped profiles to the claim and skip RPCs", async () => {
+    const excluded = ["enrich_voice_actor:12", "enrich_studio:3"];
+    routeMocks.rpc.mockResolvedValue({
+      data: [
+        {
+          task: { id: 9, bio: null },
+          category: "enrich_voice_actor",
+          claim_id: "33333333-3333-4333-8333-333333333333",
+          expires_at: "2026-10-14T18:37:00.000Z",
+        },
+      ],
+      error: null,
+    });
+
+    await postPayload({ category: "any", excluded });
+    expect(routeMocks.rpc).toHaveBeenLastCalledWith("claim_gamification_task_retry_safe", {
+      p_category: "any",
+      p_user_id: "user-1",
+      p_excluded_entities: excluded,
+    });
+
+    const skipClaimId = "11111111-1111-4111-8111-111111111111";
+    await postPayload({ category: "any", skipClaimId, excluded });
+    expect(routeMocks.rpc).toHaveBeenLastCalledWith("skip_gamification_task_retry_safe", {
+      p_category: "any",
+      p_user_id: "user-1",
+      p_skip_claim_id: skipClaimId,
+      p_excluded_entities: excluded,
+    });
+  });
+
+  it.each([
+    ["a non-array", "enrich_studio:3"],
+    ["an entry with another category", ["enrich_movie:3"]],
+    ["a non-numeric id", ["enrich_studio:abc"]],
+    ["an entry that is not a string", [3]],
+    ["more than 200 entries", Array.from({ length: 201 }, (_, id) => `enrich_studio:${id + 1}`)],
+  ])("rejects %s as the excluded profiles", async (_label, excluded) => {
+    const response = await postPayload({ category: "any", excluded });
+
+    expect(response.status).toBe(400);
+    expect(routeMocks.rpc).not.toHaveBeenCalled();
+  });
+
   it("preserves all four response keys when no task can be claimed", async () => {
     routeMocks.rpc.mockResolvedValue({
       data: [
@@ -202,4 +246,31 @@ describe("POST /api/get-random-task", () => {
       expiresAt: null,
     });
   });
+
+  it("serves the answer categories and accepts their task keys as exclusions", async () => {
+    routeMocks.rpc.mockResolvedValue({
+      data: [{ task: null, category: "report_duplicate_actor", claim_id: null, expires_at: null }],
+      error: null,
+    });
+    const excluded = [
+      "report_duplicate_actor:12:34",
+      "localize_character:123e4567-e89b-42d3-a456-426614174000",
+      "assign_project_studio:56",
+    ];
+    const response = await postPayload({ category: "report_duplicate_actor", excluded });
+    expect(response.status).toBe(200);
+    expect(routeMocks.rpc).toHaveBeenCalledWith(
+      "claim_gamification_task_retry_safe",
+      expect.objectContaining({ p_excluded_entities: excluded }),
+    );
+  });
+
+  it.each(["made_up:1", "report_duplicate_actor:12:", "localize_character:not-a-uuid"])(
+    "rejects the exclusion %s",
+    async (entry) => {
+      const response = await postPayload({ category: "any", excluded: [entry] });
+      expect(response.status).toBe(400);
+      expect(routeMocks.rpc).not.toHaveBeenCalled();
+    },
+  );
 });
