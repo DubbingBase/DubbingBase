@@ -19,7 +19,6 @@ const tuning: MediaQueueWorkerTuning = {
   backoffMinMs: 2_000,
   backoffMaxMs: 8_000,
   slowCheckMs: 500,
-  digestMaxMs: 10_000,
   heartbeatMs: 1_000,
 };
 
@@ -116,7 +115,7 @@ describe("createMediaQueueWorker", () => {
     await worker.stop();
   });
 
-  it("uses one digest per busy period and posts it once the queues are empty", async () => {
+  it("posts one digest per message, so each media item gets its own notification", async () => {
     const h = createHarness();
     h.backlog.wiki_scan = 3;
     const worker = createMediaQueueWorker(h.deps, tuning);
@@ -125,26 +124,20 @@ describe("createMediaQueueWorker", () => {
     await vi.advanceTimersByTimeAsync(2_000);
 
     expect(h.ran).toHaveLength(3);
-    expect(h.calls.beginDigest).toBe(1);
-    expect(h.calls.flushDigest).toBe(1);
-
-    h.backlog.wiki_scan = 1;
-    await vi.advanceTimersByTimeAsync(2_000);
-    expect(h.calls.beginDigest).toBe(2);
-    expect(h.calls.flushDigest).toBe(2);
+    expect(h.calls.beginDigest).toBe(3);
+    expect(h.calls.flushDigest).toBe(3);
     await worker.stop();
   });
 
-  it("posts the digest during a long backlog instead of holding it back", async () => {
+  it("opens no digest while the queues are empty", async () => {
     const h = createHarness();
-    h.backlog.wiki_scan = 1_000;
     const worker = createMediaQueueWorker(h.deps, tuning);
     worker.start();
 
-    await vi.advanceTimersByTimeAsync(25_000);
+    await vi.advanceTimersByTimeAsync(3_000);
 
-    expect(h.calls.flushDigest).toBeGreaterThanOrEqual(2);
-    expect(h.calls.beginDigest).toBe(h.calls.flushDigest + 1);
+    expect(h.calls.beginDigest).toBe(0);
+    expect(h.calls.flushDigest).toBe(0);
     await worker.stop();
   });
 

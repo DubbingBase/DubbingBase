@@ -227,7 +227,7 @@ The worker never adds load faster than the database answers: it waits 300 ms aft
 backs off from 5 s to 60 s when the readiness check fails or takes longer than 2 s, and does nothing
 while the Supabase circuit breaker is open. A queue that fails or reports ready but pops nothing
 (for example an exhausted LLM quota) is left alone for 30 s. Messages in flight at a crash come
-back after their visibility timeout. Notifications go out as one Discord digest per busy period.
+back after their visibility timeout. Discord notifications go out as one digest per message, so one per media item.
 
 The server clock decides when the cron fires, so keep it in UTC or synced (`timedatectl`). A restart
 during a deploy drops at most one cron tick.

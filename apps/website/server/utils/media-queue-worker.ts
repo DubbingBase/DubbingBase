@@ -18,8 +18,6 @@ export interface MediaQueueWorkerTuning {
   backoffMaxMs: number;
   /** A readiness check slower than this means the database is struggling. */
   slowCheckMs: number;
-  /** Notifications are posted as one digest at the latest after this long. */
-  digestMaxMs: number;
   /** The lease is renewed this often while a message is being processed. */
   heartbeatMs: number;
 }
@@ -31,7 +29,6 @@ export const defaultMediaQueueWorkerTuning: MediaQueueWorkerTuning = {
   backoffMinMs: 5_000,
   backoffMaxMs: 60_000,
   slowCheckMs: 2_000,
-  digestMaxMs: 60_000,
   heartbeatMs: 10_000,
 };
 
@@ -45,9 +42,9 @@ export interface MediaQueueWorkerDependencies {
   getReady(): Promise<MediaQueueName[]>;
   /** Pops and processes exactly one message of `queue`. Never rejects. */
   runOne(queue: MediaQueueName): Promise<QueueLaneResult>;
-  /** Opens a notification digest shared by the messages of one busy period. */
+  /** Opens a notification digest for the message about to be processed. */
   beginDigest(): void;
-  /** Posts the open digest, if any. */
+  /** Posts the open digest: one Discord message per media item. */
   flushDigest(): Promise<void>;
   now(): number;
 }
@@ -102,14 +99,10 @@ export function createMediaQueueWorker(
   const backoffMs = () =>
     Math.min(tuning.backoffMaxMs, tuning.backoffMinMs * 2 ** Math.min(failureStreak - 1, 10));
 
-  let digestOpenedAt: number | undefined;
-  const flushDigest = async () => {
-    if (digestOpenedAt === undefined) return;
-    digestOpenedAt = undefined;
-    await deps.flushDigest().catch((error: unknown) => {
+  const flushDigest = () =>
+    deps.flushDigest().catch((error: unknown) => {
       console.error("[MediaQueueWorker] Digest flush failed.", error);
     });
-  };
 
   const runOneWithHeartbeat = async (queue: MediaQueueName) => {
     const heartbeat = setInterval(() => deps.holdLease(), tuning.heartbeatMs);
@@ -122,7 +115,6 @@ export function createMediaQueueWorker(
 
   async function iterate(): Promise<void> {
     if (!deps.holdLease()) {
-      await flushDigest();
       await sleep(tuning.idleMs, true);
       return;
     }
@@ -130,7 +122,6 @@ export function createMediaQueueWorker(
     // While Supabase is unreachable every call would fail or add load to a struggling project.
     if (deps.circuitOpen()) {
       failureStreak++;
-      await flushDigest();
       await sleep(backoffMs(), false);
       return;
     }
@@ -142,7 +133,6 @@ export function createMediaQueueWorker(
     } catch (error) {
       failureStreak++;
       console.error("[MediaQueueWorker] Queue readiness check failed; backing off.", error);
-      await flushDigest();
       await sleep(backoffMs(), false);
       return;
     }
@@ -159,20 +149,14 @@ export function createMediaQueueWorker(
       (queue) => ready.includes(queue) && (parkedUntil.get(queue) ?? 0) <= now,
     );
     if (next === undefined) {
-      await flushDigest();
       await sleep(slow ? backoffMs() : tuning.idleMs, !slow);
       return;
     }
 
-    if (digestOpenedAt !== undefined && now - digestOpenedAt >= tuning.digestMaxMs) {
-      await flushDigest();
-    }
-    if (digestOpenedAt === undefined) {
-      deps.beginDigest();
-      digestOpenedAt = now;
-    }
-
+    // One digest per message, so each media item gets its own Discord notification.
+    deps.beginDigest();
     const result = await runOneWithHeartbeat(next);
+    await flushDigest();
     if (!result.ok || result.processed === 0) {
       // Ready but nothing poppable (an exhausted LLM quota, a message another process holds),
       // or a failure: leave this queue alone so the loop cannot spin on it.
@@ -192,7 +176,6 @@ export function createMediaQueueWorker(
         await sleep(backoffMs(), false);
       }
     }
-    await flushDigest();
     deps.releaseLease();
   }
 
