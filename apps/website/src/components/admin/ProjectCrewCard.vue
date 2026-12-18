@@ -19,6 +19,7 @@
           :options="voiceActorOptions"
           :search-fn="lookups.searchVoiceActors"
           :placeholder="$t('projectEditor.searchVoiceActor')"
+          :clearable="!trustedEditor"
           :allow-create="!trustedEditor"
           :display-fn="lookups.voiceActorLabel"
           @update:model-value="
