@@ -8,10 +8,7 @@ import {
   validateDubbingLanguage,
 } from "@app/shared-logic";
 import { requireDubbingLanguage } from "./dubbing-language";
-import {
-  extractMediaDubbingCredits,
-  extractGameDubbingCredits,
-} from "./services/media-preparation";
+import { extractMediaDubbingCredits } from "./services/media-preparation";
 
 describe("dubbing language validation", () => {
   it.each(["fr-FR", "fr-CA", "ko-KR"])("accepts supported region %s", (code) => {
@@ -82,18 +79,7 @@ it("does not fetch, call an LLM, or create credits for source-only extraction", 
       pageId: 2,
       sectionIndexes: [1],
     });
-    const game = await extractGameDubbingCredits({
-      igdbId: 1,
-      wikipediaLanguage: "de",
-      pageId: 2,
-      sectionIndexes: [1],
-    });
     expect(movie).toMatchObject({
-      ok: false,
-      creditsAdded: 0,
-      error: "Regional dubbing language is required for extraction",
-    });
-    expect(game).toMatchObject({
       ok: false,
       creditsAdded: 0,
       error: "Regional dubbing language is required for extraction",

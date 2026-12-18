@@ -1,620 +1,398 @@
 <template>
   <div class="space-y-6">
-    <!-- Header Card -->
-    <div
-      class="theme-surface-overlay p-6 rounded-2xl border theme-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+    <!-- Header -->
+    <header
+      class="theme-surface-overlay p-6 rounded-2xl border theme-border flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
     >
       <div>
-        <h3 class="text-lg font-bold theme-text">
-          {{ $t("admin.queue.title") }}
-        </h3>
-        <p class="text-sm theme-text-muted">
-          {{ $t("admin.queue.description") }}
-        </p>
-        <p v-if="activeCount !== null" class="text-xs theme-status-warning-text mt-1">
-          {{ $t("admin.queue.pendingCount", { count: activeCount }) }}
-        </p>
+        <h1 class="text-lg font-bold theme-text">{{ $t("admin.queue.title") }}</h1>
+        <p class="text-sm theme-text-muted">{{ $t("admin.queue.pipelineHelp") }}</p>
       </div>
-      <div class="flex items-center space-x-3">
+      <div class="flex flex-wrap items-center gap-2">
         <button
           v-if="isDev"
-          @click="clearQueue"
+          type="button"
           :disabled="isClearing || isLoading"
-          class="py-2.5 px-5 bg-red-600 hover:bg-red-500 disabled:bg-[var(--app-color-surface-muted)] disabled:text-[var(--app-color-text-muted)] text-white font-semibold rounded-xl shadow-lg transition-all duration-150 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center shrink-0"
+          class="inline-flex items-center gap-2 rounded-xl border border-[var(--app-color-danger-border)] theme-status-danger theme-status-danger-text px-4 py-2 text-sm font-semibold disabled:opacity-50"
+          @click="clearQueue"
         >
-          <span
-            v-if="isClearing"
-            class="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"
-          ></span>
-          <span>{{ $t("admin.queue.clearQueue") }}</span>
+          <Trash2Icon class="size-4" aria-hidden="true" />
+          {{ $t("admin.queue.clearQueue") }}
         </button>
         <button
-          @click="startProcessing"
-          :disabled="isProcessing || isLoading"
-          class="py-2.5 px-5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-[var(--app-color-surface-muted)] disabled:text-[var(--app-color-text-muted)] text-white font-semibold rounded-xl shadow-lg transition-all duration-150 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center shrink-0"
-        >
-          <span
-            v-if="isProcessing"
-            class="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"
-          ></span>
-          <span>{{ $t("admin.queue.startProcessing") }}</span>
-        </button>
-        <button
-          @click="() => refreshQueue()"
+          type="button"
           :disabled="isLoading"
-          class="py-2.5 px-5 bg-blue-600 hover:bg-blue-500 disabled:bg-[var(--app-color-surface-muted)] disabled:text-[var(--app-color-text-muted)] text-white font-semibold rounded-xl shadow-lg transition-all duration-150 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center shrink-0"
+          class="inline-flex items-center gap-2 rounded-xl border theme-border theme-surface-muted px-4 py-2 text-sm font-semibold theme-text disabled:opacity-50"
+          @click="() => refreshQueue()"
         >
-          <span
-            v-if="isLoading"
-            class="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"
-          ></span>
-          <span>{{ $t("admin.queue.refreshQueue") }}</span>
+          <RefreshCwIcon class="size-4" :class="{ 'animate-spin': isLoading }" aria-hidden="true" />
+          {{ $t("admin.queue.refreshQueue") }}
         </button>
       </div>
-    </div>
+    </header>
 
-    <!-- Error Alert -->
     <div
       v-if="error"
-      class="p-4 theme-status-danger border border-[var(--app-color-danger-border)] rounded-xl flex items-center space-x-3 theme-status-danger-text text-sm"
+      class="p-4 theme-status-danger border border-[var(--app-color-danger-border)] rounded-xl text-sm theme-status-danger-text"
+      role="alert"
     >
-      <svg
-        class="h-5 w-5 theme-status-danger-text shrink-0"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-      >
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-        />
-      </svg>
-      <span>{{ error }}</span>
+      {{ error }}
     </div>
 
-    <!-- Queue Loading State -->
+    <!-- A missing server secret pauses a stage: nothing is failing, requests wait untouched -->
+    <section
+      v-if="pausedStages.length > 0"
+      class="rounded-2xl border p-5 theme-status-danger border-[var(--app-color-danger-border)]"
+      role="alert"
+    >
+      <div class="flex items-start gap-3">
+        <AlertTriangleIcon
+          class="mt-0.5 size-5 shrink-0 theme-status-danger-text"
+          aria-hidden="true"
+        />
+        <div class="min-w-0 flex-1 space-y-1">
+          <p class="font-semibold theme-text">{{ $t("admin.queue.pausedTitle") }}</p>
+          <p
+            v-for="paused in pausedStages"
+            :key="paused.stage"
+            class="text-sm theme-text-secondary"
+          >
+            {{
+              $t("admin.queue.pausedBody", {
+                stage: $t(`admin.queue.stage.${paused.stage}.name`),
+                keys: paused.missing.join(", "),
+              })
+            }}
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Where the queue stands: one sentence, then the facts behind it -->
+    <section
+      class="rounded-2xl border p-5"
+      :class="
+        headline.tone === 'success'
+          ? 'theme-status-success'
+          : headline.tone === 'warning'
+            ? 'theme-status-warning'
+            : 'theme-surface-overlay theme-border'
+      "
+      aria-live="polite"
+    >
+      <div class="flex items-start gap-3">
+        <component :is="headline.icon" class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+        <div class="min-w-0 flex-1 space-y-2">
+          <p class="font-semibold theme-text">{{ headline.text }}</p>
+          <ul class="flex flex-wrap gap-x-6 gap-y-1 text-sm theme-text-secondary">
+            <li v-if="health.oldestPendingMs !== null">
+              {{ $t("admin.queue.oldestWaiting", { age: oldestWaitingText }) }}
+            </li>
+            <li>
+              {{ $t("admin.queue.runningNow", { count: health.processing }, health.processing) }}
+            </li>
+            <li v-if="health.manualPending > 0">
+              {{
+                $t(
+                  "admin.queue.manualWaiting",
+                  { count: health.manualPending },
+                  health.manualPending,
+                )
+              }}
+            </li>
+            <li v-if="failureGroups.length > 0">
+              <button type="button" class="underline font-medium" @click="selectTab('attention')">
+                {{
+                  $t(
+                    "admin.queue.recentFailures",
+                    { count: failedItems.length, causes: failureGroups.length },
+                    failedItems.length,
+                  )
+                }}
+              </button>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- The queues the dispatcher drains, in the order a request travels -->
+    <section aria-labelledby="queue-stages" class="space-y-3">
+      <h2 id="queue-stages" class="sr-only">{{ $t("admin.queue.stagesTitle") }}</h2>
+      <ol class="grid gap-3 sm:grid-cols-2">
+        <li v-for="(snapshot, index) in stageSnapshots" :key="snapshot.stage">
+          <button
+            type="button"
+            class="h-full w-full rounded-2xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-color-focus)]"
+            :class="
+              filterQueue === snapshot.stage
+                ? 'theme-selected theme-primary-border'
+                : 'theme-surface-overlay theme-border theme-hover-surface-muted'
+            "
+            :aria-pressed="filterQueue === snapshot.stage"
+            :title="$t('admin.queue.filterByStage')"
+            @click="toggleStage(snapshot.stage)"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider theme-text-muted">
+                {{ index + 1 }} · {{ $t(`admin.queue.stage.${snapshot.stage}.name`) }}
+              </span>
+              <span
+                v-if="snapshot.failureRate !== null"
+                class="text-xs font-semibold"
+                :class="failureRateClass(snapshot.failureRate)"
+              >
+                {{
+                  $t("admin.queue.failureRate", { rate: Math.round(snapshot.failureRate * 100) })
+                }}
+              </span>
+            </div>
+            <p class="mt-1 text-xs leading-relaxed theme-text-muted">
+              {{ $t(`admin.queue.stage.${snapshot.stage}.help`) }}
+            </p>
+            <dl class="mt-3 grid grid-cols-3 gap-2 text-center">
+              <div>
+                <dt class="text-[10px] uppercase tracking-wider theme-text-muted">
+                  {{ $t("admin.queue.waiting") }}
+                </dt>
+                <dd class="text-xl font-bold theme-text">{{ snapshot.pending }}</dd>
+              </div>
+              <div>
+                <dt class="text-[10px] uppercase tracking-wider theme-text-muted">
+                  {{ $t("admin.queue.running") }}
+                </dt>
+                <dd class="text-xl font-bold theme-text">{{ snapshot.processing }}</dd>
+              </div>
+              <div>
+                <dt class="text-[10px] uppercase tracking-wider theme-text-muted">
+                  {{ $t("admin.queue.done") }}
+                </dt>
+                <dd class="text-xl font-bold theme-text">{{ compact(snapshot.completed) }}</dd>
+              </div>
+            </dl>
+            <div
+              v-if="snapshot.failureRate !== null"
+              class="mt-3 h-1.5 overflow-hidden rounded-full theme-surface-muted"
+              aria-hidden="true"
+            >
+              <div
+                class="h-full rounded-full bg-[var(--app-color-danger-text)]"
+                :style="{ width: `${Math.max(2, Math.round(snapshot.failureRate * 100))}%` }"
+              ></div>
+            </div>
+          </button>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Tabs and filters -->
+    <section
+      class="flex flex-wrap items-center gap-3 theme-surface-overlay p-4 rounded-2xl border theme-border"
+    >
+      <div role="tablist" class="flex items-center theme-input p-1 rounded-xl border theme-border">
+        <button
+          v-for="tab in tabs"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === tab.id"
+          class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150 flex items-center gap-1.5"
+          :class="
+            activeTab === tab.id
+              ? 'theme-primary-bg shadow-md'
+              : 'theme-text-muted theme-hover-text'
+          "
+          @click="selectTab(tab.id)"
+        >
+          <span>{{ tab.label }}</span>
+          <span v-if="tab.count !== null" class="tabular-nums opacity-80">{{ tab.count }}</span>
+        </button>
+      </div>
+
+      <label class="flex items-center gap-2 text-xs font-semibold uppercase theme-text-muted">
+        {{ $t("admin.queue.type") }}
+        <select
+          v-model="filterType"
+          class="theme-surface-muted border theme-border theme-text text-xs rounded-lg px-3 py-1.5 normal-case font-normal"
+        >
+          <option value="all">{{ $t("admin.queue.all") }}</option>
+          <option v-for="type in mediaTypes" :key="type" :value="type">{{ type }}</option>
+        </select>
+      </label>
+      <label class="flex items-center gap-2 text-xs font-semibold uppercase theme-text-muted">
+        {{ $t("admin.queue.search") }}
+        <input
+          v-model="filterSearch"
+          type="text"
+          inputmode="numeric"
+          :placeholder="$t('admin.queue.searchPlaceholder')"
+          class="theme-surface-muted border theme-border theme-text text-xs rounded-lg px-3 py-1.5 w-32 normal-case font-normal"
+        />
+      </label>
+      <button
+        v-if="hasActiveFilter"
+        type="button"
+        class="text-xs font-semibold underline theme-text-muted theme-hover-text"
+        @click="resetFilters"
+      >
+        {{ $t("admin.queue.resetFilters") }}
+      </button>
+      <button
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-lg border theme-border theme-surface-muted px-3 py-1.5 text-xs font-semibold theme-text-secondary theme-hover-surface-muted"
+        :title="$t('admin.queue.sortToggle')"
+        @click="toggleSort"
+      >
+        <ArrowUpDownIcon class="size-3.5" aria-hidden="true" />
+        {{ sortOrder === "oldest" ? $t("admin.queue.sortOldest") : $t("admin.queue.sortNewest") }}
+      </button>
+      <span class="ml-auto text-xs theme-text-muted">
+        {{
+          $t("admin.queue.filterCount", { filtered: filteredItems.length, total: tabItems.length })
+        }}
+      </span>
+    </section>
+
+    <!-- Needs attention: failures by cause -->
+    <section
+      v-if="activeTab === 'attention' && failureGroups.length > 0"
+      class="theme-surface-overlay border theme-border rounded-2xl overflow-hidden"
+    >
+      <div class="px-5 py-4 border-b theme-border">
+        <h2 class="font-semibold theme-text">{{ $t("admin.queue.failuresTitle") }}</h2>
+        <p class="text-xs theme-text-muted">
+          {{ $t("admin.queue.failuresHelp", { count: failedItems.length }) }}
+        </p>
+      </div>
+      <ul class="divide-y theme-divide">
+        <li
+          v-for="group in failureGroups"
+          :key="group.key"
+          class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3"
+          :class="selectedCause === group.key ? 'theme-selected' : ''"
+        >
+          <span
+            class="inline-flex min-w-10 justify-center rounded-full theme-status-danger px-2 py-0.5 text-xs font-bold tabular-nums"
+          >
+            {{ group.count }}
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-mono text-xs theme-text" :title="group.sample">
+              {{ group.sample }}
+            </p>
+            <p class="mt-0.5 flex flex-wrap gap-x-2 text-[11px] theme-text-muted">
+              <span>{{ $t("admin.queue.affects") }}</span>
+              <span v-for="stage in group.stages" :key="stage" class="font-semibold">
+                {{ $t(`admin.queue.stage.${stage}.name`) }}
+              </span>
+            </p>
+          </div>
+          <button
+            type="button"
+            class="rounded-lg border theme-border px-3 py-1.5 text-xs font-semibold theme-text-secondary theme-hover-surface-muted"
+            @click="selectedCause = selectedCause === group.key ? null : group.key"
+          >
+            {{
+              selectedCause === group.key
+                ? $t("admin.queue.showAllCauses")
+                : $t("admin.queue.showGroup")
+            }}
+          </button>
+          <button
+            type="button"
+            :disabled="retryProgress !== null"
+            class="inline-flex items-center gap-1.5 rounded-lg theme-primary-bg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+            @click="retryGroup(group)"
+          >
+            <RotateCwIcon class="size-3.5" aria-hidden="true" />
+            {{ $t("admin.queue.retryGroup", { count: group.count }) }}
+          </button>
+        </li>
+      </ul>
+      <p
+        v-if="retryProgress"
+        class="px-5 py-3 text-xs theme-text-secondary border-t theme-border"
+        aria-live="polite"
+      >
+        {{ $t("admin.queue.retrying", retryProgress) }}
+      </p>
+    </section>
+
+    <!-- Archived: what the scanner decided -->
+    <section
+      v-if="activeTab === 'archived' && outcomeChips.length > 0"
+      class="flex flex-wrap items-center gap-2"
+    >
+      <span class="text-xs font-semibold uppercase theme-text-muted">
+        {{ $t("admin.queue.outcomes") }}
+      </span>
+      <button
+        v-for="chip in outcomeChips"
+        :key="chip.id"
+        type="button"
+        class="rounded-full border px-3 py-1 text-xs font-semibold transition-colors"
+        :class="
+          outcomeFilter === chip.id
+            ? 'theme-selected theme-primary-border'
+            : 'theme-border theme-text-secondary theme-hover-surface-muted'
+        "
+        :aria-pressed="outcomeFilter === chip.id"
+        @click="outcomeFilter = outcomeFilter === chip.id ? 'all' : chip.id"
+      >
+        {{ chip.label }} <span class="tabular-nums opacity-70">{{ chip.count }}</span>
+      </button>
+    </section>
+
+    <!-- List -->
     <div
       v-if="isLoading"
       class="flex flex-col items-center justify-center py-24 space-y-3 theme-surface-overlay border theme-border rounded-2xl"
     >
-      <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-500"></div>
-      <p class="theme-text-muted text-sm">
-        {{ $t("admin.queue.loadingQueue") }}
-      </p>
+      <Loader2Icon class="size-8 animate-spin theme-text-muted" aria-hidden="true" />
+      <p class="theme-text-muted text-sm">{{ $t("admin.queue.loadingQueue") }}</p>
     </div>
 
-    <!-- Queue Content (Filters + Table) -->
-    <div v-else class="space-y-6">
-      <!-- Filters -->
-      <div
-        class="flex flex-wrap items-center gap-3 theme-surface-overlay p-4 rounded-2xl border theme-border"
-      >
-        <!-- Archive / Active Toggle -->
-        <div class="flex items-center theme-input p-1 rounded-xl border theme-border">
-          <button
-            type="button"
-            @click="selectArchiveFilter('active')"
-            class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150 flex items-center space-x-1.5"
-            :class="
-              archiveFilter === 'active'
-                ? 'theme-primary-bg shadow-md'
-                : 'theme-text-muted theme-hover-text'
-            "
-          >
-            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span>
-              {{ $t("admin.queue.active") }}
-              <template v-if="activeCount !== null"> ({{ activeCount }})</template>
-            </span>
-          </button>
-          <button
-            type="button"
-            @click="selectArchiveFilter('archived')"
-            class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150 flex items-center space-x-1.5"
-            :class="
-              archiveFilter === 'archived'
-                ? 'theme-primary-bg shadow-md'
-                : 'theme-text-muted theme-hover-text'
-            "
-          >
-            <span class="w-2 h-2 rounded-full theme-surface-muted"></span>
-            <span>
-              {{ $t("admin.queue.archived") }}
-              <template v-if="archivedCount !== null"> ({{ archivedCount }})</template>
-            </span>
-          </button>
-          <button
-            type="button"
-            @click="selectArchiveFilter('all')"
-            class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150"
-            :class="
-              archiveFilter === 'all'
-                ? 'theme-primary-bg shadow-md'
-                : 'theme-text-muted theme-hover-text'
-            "
-          >
-            {{ $t("admin.queue.all") }} ({{ allQueueItems.length }})
-          </button>
-        </div>
-
-        <div class="h-6 w-px theme-surface-muted hidden sm:block"></div>
-
-        <div class="flex items-center space-x-2">
-          <label class="text-xs theme-text-muted font-semibold uppercase">{{
-            $t("admin.queue.queue")
-          }}</label>
-          <select
-            v-model="filterQueue"
-            class="theme-surface-muted border theme-border theme-text text-xs rounded-lg px-3 py-1.5 focus:ring-1 focus:ring-[var(--app-color-focus)] focus:border-[var(--app-color-focus)]"
-          >
-            <option value="all">{{ $t("admin.queue.allQueues") }}</option>
-            <option value="wiki_extract">
-              {{ $t("admin.queue.llmExtractionReady") }}
-            </option>
-            <option value="wiki_scan">
-              {{ $t("admin.queue.wikiScan") }}
-            </option>
-            <option value="wiki_check">
-              {{ $t("admin.queue.tocSectionCheck") }}
-            </option>
-            <option value="wiki_discovery">
-              {{ $t("admin.queue.wikidataDiscovery") }}
-            </option>
-          </select>
-        </div>
-        <div class="flex items-center space-x-2">
-          <label class="text-xs theme-text-muted font-semibold uppercase">{{
-            $t("admin.queue.status")
-          }}</label>
-          <select
-            v-model="filterStatus"
-            class="theme-surface-muted border theme-border theme-text text-xs rounded-lg px-3 py-1.5 focus:ring-1 focus:ring-[var(--app-color-focus)] focus:border-[var(--app-color-focus)]"
-          >
-            <option value="all">{{ $t("admin.queue.all") }}</option>
-            <option value="pending">{{ $t("admin.queue.pending") }}</option>
-            <option value="processing">
-              {{ $t("admin.queue.processing") }}
-            </option>
-            <option value="completed">{{ $t("admin.queue.completed") }}</option>
-            <option value="failed">{{ $t("admin.queue.failed") }}</option>
-          </select>
-        </div>
-        <div class="flex items-center space-x-2">
-          <label class="text-xs theme-text-muted font-semibold uppercase">{{
-            $t("admin.queue.type")
-          }}</label>
-          <select
-            v-model="filterType"
-            class="theme-surface-muted border theme-border theme-text text-xs rounded-lg px-3 py-1.5 focus:ring-1 focus:ring-[var(--app-color-focus)] focus:border-[var(--app-color-focus)]"
-          >
-            <option value="all">{{ $t("admin.queue.all") }}</option>
-            <option value="movie">{{ $t("admin.queue.movie") }}</option>
-            <option value="tv">{{ $t("admin.queue.tv") }}</option>
-            <option value="season">{{ $t("admin.queue.season") }}</option>
-            <option value="episode">{{ $t("admin.queue.episode") }}</option>
-            <option value="video_game">{{ $t("admin.queue.typeGame") }}</option>
-            <option value="audiobook">{{ $t("audiobook.title") }}</option>
-            <option value="podcast">{{ $t("admin.queue.typePodcast") }}</option>
-            <option value="advertisement">
-              {{ $t("admin.queue.typeAdvertisement") }}
-            </option>
-            <option value="toy">{{ $t("admin.queue.typeToy") }}</option>
-          </select>
-        </div>
-        <div class="flex items-center space-x-2">
-          <label class="text-xs theme-text-muted font-semibold uppercase">{{
-            $t("admin.queue.search")
-          }}</label>
-          <input
-            v-model="filterSearch"
-            type="text"
-            :placeholder="$t('admin.queue.searchPlaceholder')"
-            class="theme-surface-muted border theme-border theme-text text-xs rounded-lg px-3 py-1.5 w-32 focus:ring-1 focus:ring-[var(--app-color-focus)] focus:border-[var(--app-color-focus)]"
-          />
-        </div>
-        <span class="text-xs theme-text-muted ml-auto">
-          {{
-            $t("admin.queue.filterCount", {
-              filtered: filteredItems.length,
-              total: allQueueItems.length,
-            })
-          }}
-        </span>
-      </div>
-
-      <!-- Empty State -->
-      <div
-        v-if="filteredItems.length === 0"
-        class="text-center py-20 theme-surface-overlay border theme-border rounded-2xl space-y-2"
-      >
-        <div
-          class="h-12 w-12 rounded-full theme-surface-overlay flex items-center justify-center theme-text-muted mx-auto"
-        >
-          <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-        </div>
-        <p class="theme-text-muted font-semibold">
-          {{ $t("admin.queue.noMediaRequests") }}
-        </p>
-        <p class="text-xs theme-text-muted">
-          {{ $t("admin.queue.queueEmpty") }}
-        </p>
-      </div>
-
-      <!-- Queue Grid / Table -->
-      <div
-        v-else
-        class="theme-surface-overlay border theme-border rounded-2xl overflow-hidden shadow-xl"
-      >
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr
-                class="theme-surface-overlay border-b theme-border text-xs font-semibold theme-text-muted uppercase tracking-wider"
-              >
-                <th class="py-4 px-6">{{ $t("admin.queue.mediaDetails") }}</th>
-                <th class="py-4 px-6">{{ $t("admin.queue.appLink") }}</th>
-                <th class="py-4 px-6">{{ $t("admin.queue.requestedBy") }}</th>
-                <th class="py-4 px-6">{{ $t("common.status") }}</th>
-                <th class="py-4 px-6">{{ $t("admin.queue.errors") }}</th>
-                <th class="py-4 px-6 w-16 text-right">
-                  {{ $t("common.actions") }}
-                </th>
-              </tr>
-            </thead>
-            <tbody class="divide-y theme-divide">
-              <tr
-                v-for="item in filteredItems"
-                :key="item.id"
-                class="theme-hover-surface-muted transition-colors"
-              >
-                <!-- Media details column -->
-                <td class="py-4 px-6">
-                  <div class="flex items-center space-x-2">
-                    <AppChip size="xs" uppercase :tone="getTypeTone(item.media_type)">
-                      {{ item.media_type }}
-                    </AppChip>
-                    <AppChip
-                      v-if="item.queue_name === 'wiki_extract'"
-                      size="xs"
-                      uppercase
-                      tone="info"
-                      >{{ $t("admin.queue.llmReady") }}</AppChip
-                    >
-                    <AppChip
-                      v-else-if="item.queue_name === 'wiki_scan'"
-                      size="xs"
-                      uppercase
-                      tone="warning"
-                      >{{ $t("admin.queue.wikiScan") }}</AppChip
-                    >
-                    <AppChip
-                      v-else-if="item.queue_name === 'wiki_check'"
-                      size="xs"
-                      uppercase
-                      tone="info"
-                      >{{ $t("admin.queue.tocCheck") }}</AppChip
-                    >
-                    <AppChip
-                      v-else-if="item.queue_name === 'wiki_discovery'"
-                      size="xs"
-                      uppercase
-                      tone="warning"
-                      >{{ $t("admin.queue.discovery") }}</AppChip
-                    >
-                    <AppChip v-if="item.wikipedia_language" size="xs" uppercase tone="info">
-                      {{ $t("admin.wikipediaLanguage") }}:
-                      {{ item.wikipedia_language }}
-                    </AppChip>
-                    <AppChip v-if="item.dubbing_language" size="xs" tone="info">
-                      {{ $t("admin.regionalDubbingLanguage") }}:
-                      {{ item.dubbing_language }}
-                    </AppChip>
-                    <AppChip
-                      v-if="item.is_manual"
-                      size="xs"
-                      uppercase
-                      tone="danger"
-                      title="Enqueued manually (top priority)"
-                    >
-                      {{ $t("admin.queue.priority") }}
-                    </AppChip>
-                    <div class="flex items-center space-x-3">
-                      <a
-                        :href="`https://www.themoviedb.org/${item.media_type === 'tv' || item.media_type === 'season' || item.media_type === 'episode' ? 'tv' : 'movie'}/${item.tmdb_id}`"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="text-xs font-semibold theme-status-info-text hover:text-[var(--app-color-info-text)] hover:underline flex items-center"
-                        :title="$t('admin.queue.viewOnTmdb')"
-                      >
-                        <span>{{ $t("common.tmdbLabel") }}{{ item.tmdb_id }}</span>
-                        <svg
-                          class="w-3 h-3 ml-1"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                          ></path>
-                        </svg>
-                      </a>
-                      <a
-                        :href="`https://hub.toolforge.org/${item.media_type === 'tv' || item.media_type === 'season' || item.media_type === 'episode' ? 'P4983' : 'P4947'}:${item.tmdb_id}?lang=${item.wikipedia_language || 'fr'}`"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="text-xs font-semibold theme-text-muted theme-hover-text hover:underline flex items-center"
-                        :title="$t('admin.queue.viewOnWikipedia')"
-                      >
-                        <span>{{ $t("admin.queue.wikipedia") }}</span>
-                        <svg
-                          class="w-3 h-3 ml-1"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                          ></path>
-                        </svg>
-                      </a>
-                    </div>
-                  </div>
-                  <div class="mt-1 flex items-center space-x-2">
-                    <span
-                      v-if="item.season_number !== null && item.season_number !== undefined"
-                      class="text-xs px-2 py-0.5 theme-input border theme-border theme-text-secondary rounded font-bold"
-                    >
-                      {{
-                        $t("admin.queue.seasonNumber", {
-                          number: item.season_number,
-                        })
-                      }}
-                    </span>
-                    <span
-                      v-if="item.episode_number !== null && item.episode_number !== undefined"
-                      class="text-xs px-2 py-0.5 theme-input border theme-border theme-text-secondary rounded font-bold"
-                    >
-                      {{
-                        $t("admin.queue.episodeNumber", {
-                          number: item.episode_number,
-                        })
-                      }}
-                    </span>
-                  </div>
-                </td>
-
-                <!-- App Link column -->
-                <td class="py-4 px-6 whitespace-nowrap">
-                  <NuxtLink
-                    :to="getAppMediaUrl(item)"
-                    target="_blank"
-                    class="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg theme-status-info hover:bg-[var(--app-color-info-bg)] theme-status-info-text hover:text-[var(--app-color-info-text)] border border-[var(--app-color-info-border)] text-xs font-semibold transition-all duration-150 group shadow-sm"
-                  >
-                    <span>{{ $t("admin.queue.openInApp") }}</span>
-                    <svg
-                      class="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                      />
-                    </svg>
-                  </NuxtLink>
-                </td>
-
-                <!-- Requester column -->
-                <td class="py-4 px-6">
-                  <div class="font-medium theme-text text-sm truncate max-w-xs">
-                    {{ getUserEmail(item.requested_by) }}
-                  </div>
-                  <div class="text-xs theme-text-muted mt-0.5">
-                    {{ formatTime(item.created_at) }}
-                  </div>
-                </td>
-
-                <!-- Status column -->
-                <td class="py-4 px-6">
-                  <div class="flex items-center space-x-2">
-                    <AppChip size="xs" uppercase :tone="getStatusTone(item.status)">
-                      <span
-                        v-if="item.status === 'processing'"
-                        class="h-2 w-2 rounded-full bg-blue-400 animate-pulse"
-                      ></span>
-                      <span>{{ item.status }}</span>
-                    </AppChip>
-                  </div>
-                </td>
-
-                <!-- Errors column -->
-                <td class="py-4 px-6">
-                  <div
-                    v-if="item.error_message"
-                    class="text-xs theme-status-danger-text max-w-sm leading-relaxed theme-status-danger border border-[var(--app-color-danger-border)] rounded-xl p-2.5 font-mono"
-                  >
-                    <div class="line-clamp-2">{{ item.error_message }}</div>
-                    <a
-                      v-if="extractUrl(item.error_message)"
-                      :href="extractUrl(item.error_message)!"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="mt-1.5 inline-flex items-center theme-status-info-text hover:text-[var(--app-color-info-text)] hover:underline text-[11px] font-sans font-medium"
-                    >
-                      <span>{{
-                        extractUrl(item.error_message)?.includes("wikidata.org")
-                          ? $t("admin.queue.openWikidata")
-                          : $t("admin.queue.viewOnWikipedia")
-                      }}</span>
-                      <svg
-                        class="w-3 h-3 ml-1"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                        ></path>
-                      </svg>
-                    </a>
-                  </div>
-                  <div v-if="item.archive_reason" class="mt-2 text-xs leading-relaxed">
-                    <div class="font-semibold theme-status-info-text">
-                      {{ $t("admin.queue.archiveOutcome") }}:
-                      {{ item.archive_reason }}
-                    </div>
-                    <p v-if="item.archive_details" class="mt-1 theme-text-secondary">
-                      {{ item.archive_details }}
-                    </p>
-                    <details v-if="item.detected_regions || item.candidate_sections" class="mt-1.5">
-                      <summary class="cursor-pointer theme-text-muted theme-hover-text">
-                        {{ $t("admin.queue.archiveDiagnostics") }}
-                      </summary>
-                      <div v-if="item.detected_regions" class="mt-1">
-                        <p class="font-semibold">
-                          {{ $t("admin.queue.detectedRegions") }}
-                        </p>
-                        <pre class="max-h-32 overflow-auto whitespace-pre-wrap">{{
-                          formatArchiveMetadata(item.detected_regions)
-                        }}</pre>
-                      </div>
-                      <div v-if="item.candidate_sections" class="mt-1">
-                        <p class="font-semibold">
-                          {{ $t("admin.queue.candidateSections") }}
-                        </p>
-                        <pre class="max-h-32 overflow-auto whitespace-pre-wrap">{{
-                          formatArchiveMetadata(item.candidate_sections)
-                        }}</pre>
-                      </div>
-                    </details>
-                  </div>
-                  <div v-else-if="!item.error_message" class="text-xs theme-text-muted italic">
-                    —
-                  </div>
-                </td>
-
-                <!-- Actions column -->
-                <td class="py-4 px-6 text-right">
-                  <div class="flex items-center justify-end space-x-1">
-                    <button
-                      v-if="item.status === 'failed' || item.status === 'completed'"
-                      @click="reEnqueueItem(item)"
-                      :disabled="reEnqueuingId === item.id || deletingId === item.id"
-                      :title="$t('admin.queue.reEnqueueItem')"
-                      class="p-2 theme-text-muted hover:text-[var(--app-color-info-text)] hover:bg-[var(--app-color-info-bg)] rounded-lg transition-colors disabled:opacity-50"
-                    >
-                      <svg
-                        v-if="reEnqueuingId === item.id"
-                        class="w-4 h-4 animate-spin theme-status-info-text"
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                      >
-                        <circle
-                          class="opacity-25"
-                          cx="12"
-                          cy="12"
-                          r="10"
-                          stroke="currentColor"
-                          stroke-width="4"
-                        ></circle>
-                        <path
-                          class="opacity-75"
-                          fill="currentColor"
-                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                        ></path>
-                      </svg>
-                      <svg
-                        v-else
-                        class="w-4 h-4"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                        />
-                      </svg>
-                    </button>
-                    <button
-                      @click="deleteItem(item.id, item.queue_name)"
-                      :disabled="deletingId === item.id || reEnqueuingId === item.id"
-                      :title="$t('admin.queue.deleteItem')"
-                      class="p-2 theme-text-muted hover:text-[var(--app-color-danger-text)] hover:bg-[var(--app-color-danger-bg)] rounded-lg transition-colors disabled:opacity-50"
-                    >
-                      <svg
-                        v-if="deletingId === item.id"
-                        class="w-4 h-4 animate-spin theme-status-danger-text"
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                      >
-                        <circle
-                          class="opacity-25"
-                          cx="12"
-                          cy="12"
-                          r="10"
-                          stroke="currentColor"
-                          stroke-width="4"
-                        ></circle>
-                        <path
-                          class="opacity-75"
-                          fill="currentColor"
-                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                        ></path>
-                      </svg>
-                      <svg
-                        v-else
-                        class="w-4 h-4"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                        />
-                      </svg>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+    <div
+      v-else-if="filteredItems.length === 0"
+      class="text-center py-16 theme-surface-overlay border theme-border rounded-2xl space-y-2"
+    >
+      <CheckCircle2Icon class="mx-auto size-8 theme-text-muted" aria-hidden="true" />
+      <p class="theme-text font-semibold">{{ emptyTitle }}</p>
+      <p class="text-xs theme-text-muted">{{ emptyHelp }}</p>
     </div>
 
-    <!-- Toast Notifications -->
+    <div v-else>
+      <ul
+        class="theme-surface-overlay border theme-border rounded-2xl overflow-hidden divide-y theme-divide"
+      >
+        <QueueItemRow
+          v-for="item in visibleItems"
+          :key="`${item.queue_name}:${item.id}`"
+          :item="item"
+          :requester-label="requesterLabel(item.requested_by)"
+          :now="now"
+          :busy="busyKey === itemKey(item)"
+          @prioritize="prioritizeItem"
+          @retry="reEnqueueItem"
+          @remove="deleteItem"
+        />
+      </ul>
+      <ShowMoreButton
+        :remaining-count="filteredItems.length - visibleItems.length"
+        @click="visibleCount += PAGE_SIZE"
+      />
+      <ShowMoreButton
+        v-if="activeTab === 'archived' && visibleCount >= filteredItems.length"
+        :remaining-count="olderArchivedCount"
+        :loading="isLoadingOlder"
+        :label="$t('admin.queue.loadOlder')"
+        @click="loadOlderArchived"
+      />
+    </div>
+
     <div
       v-if="toast.show"
-      class="fixed bottom-6 right-6 z-50 p-4 rounded-xl border shadow-2xl text-sm max-w-sm flex items-center space-x-3"
+      class="fixed bottom-6 right-6 z-50 p-4 rounded-xl border shadow-2xl text-sm max-w-sm"
       :class="
         toast.type === 'success'
           ? 'theme-status-success border-[var(--app-color-success-border)] theme-status-success-text'
@@ -622,20 +400,48 @@
             ? 'theme-status-danger border-[var(--app-color-danger-border)] theme-status-danger-text'
             : 'theme-surface-overlay theme-border theme-text'
       "
+      role="status"
     >
-      <span>{{ toast.message }}</span>
+      {{ toast.message }}
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
-import { refDebounced } from "@vueuse/core";
-import type { Database } from "@app/supabase";
+import { computed, ref, watch } from "vue";
+import { refDebounced, useIntervalFn, useNow } from "@vueuse/core";
+import {
+  AlertTriangle as AlertTriangleIcon,
+  ArrowUpDown as ArrowUpDownIcon,
+  CheckCircle2 as CheckCircle2Icon,
+  Loader2 as Loader2Icon,
+  RefreshCw as RefreshCwIcon,
+  RotateCw as RotateCwIcon,
+  Trash2 as Trash2Icon,
+  Workflow as WorkflowIcon,
+} from "lucide-vue-next";
+import { isRecord, readProperty } from "@app/shared-logic";
+import QueueItemRow from "~/components/admin/QueueItemRow.vue";
 import type { QueueItem } from "~/utils/queue-item";
-import { isRecord } from "@app/shared-logic";
-import type { AppChipTone } from "~/components/AppChip.vue";
 import { readErrorMessage } from "~/utils/error-message";
+import {
+  activeHealth,
+  describeArchiveOutcome,
+  errorCauseKey,
+  formatAge,
+  groupFailures,
+  isQueueStage,
+  ACTIVE_STAGES,
+  isPrioritizable,
+  sortQueueItems,
+  type SortOrder,
+  stageSnapshot,
+  type FailureGroup,
+  type QueueStage,
+} from "~/utils/queue-insights";
+
+type Tab = "active" | "attention" | "archived";
+type OutcomeFilter = string;
 
 interface ListUsersResponse {
   users?: Array<{ id: string; email: string }>;
@@ -658,246 +464,355 @@ definePageMeta({
   middleware: "admin",
 });
 
-const isProcessing = ref(false);
+/** Rows drawn at once, so a long list never lands in the DOM whole. */
+const PAGE_SIZE = 25;
+/** Newest failures kept for the cause breakdown. */
+const FAILURE_WINDOW = 200;
+/** Most requests the admin API returns in one call. */
+const API_PAGE = 500;
+/** Active requests read in all, so the oldest ones are present when sorting oldest first. */
+const ACTIVE_WINDOW = 2000;
+const ARCHIVE_STEP = 100;
+
 const isClearing = ref(false);
-const deletingId = ref<number | null>(null);
-const reEnqueuingId = ref<number | null>(null);
+const isLoadingOlder = ref(false);
+const busyKey = ref<string | null>(null);
+const retryProgress = ref<{ done: number; total: number } | null>(null);
 const error = ref("");
 const isDev = import.meta.env.DEV;
 
 const route = useRoute();
-const filterQueue = ref("all");
-const filterStatus = ref<"all" | "pending" | "processing" | "completed" | "failed">("all");
+const activeTab = ref<Tab>("active");
+const filterQueue = ref<QueueStage | "all">("all");
 const filterType = ref("all");
 const filterSearch = ref("");
 const debouncedFilterSearch = refDebounced(filterSearch, 150);
-const archiveFilter = ref<"active" | "archived" | "all">("active");
+const selectedCause = ref<string | null>(null);
+const outcomeFilter = ref<OutcomeFilter>("all");
+const visibleCount = ref(PAGE_SIZE);
+const archivedLimit = ref(ARCHIVE_STEP);
+
+// Ages only need minute precision, so tick once a minute instead of every frame.
+const clock = useNow({ scheduler: (tick) => useIntervalFn(tick, 60_000) });
+const now = computed(() => clock.value.getTime());
 
 watch(
   () => [route.query.queue, route.query.status],
   ([queue, status]) => {
-    filterQueue.value =
-      queue === "wiki_scan" ||
-      queue === "wiki_extract" ||
-      queue === "wiki_check" ||
-      queue === "wiki_discovery"
-        ? queue
-        : "all";
-    filterStatus.value = "all";
-    archiveFilter.value = status === "all" || status === "archived" ? status : "active";
+    filterQueue.value = isQueueStage(queue) ? queue : "all";
+    activeTab.value =
+      status === "archived" || status === "all"
+        ? "archived"
+        : status === "failed"
+          ? "attention"
+          : "active";
   },
   { immediate: true },
 );
 
-function selectArchiveFilter(selection: "active" | "archived" | "all"): void {
-  archiveFilter.value = selection;
+function selectTab(tab: Tab): void {
+  activeTab.value = tab;
+  selectedCause.value = null;
+  outcomeFilter.value = "all";
 }
 
-const filteredItems = computed(() => {
-  return allQueueItems.value.filter((item) => {
-    if (filterType.value !== "all" && item.media_type !== filterType.value) {
-      return false;
-    }
-    if (
-      debouncedFilterSearch.value &&
-      !String(item.tmdb_id).includes(debouncedFilterSearch.value)
-    ) {
-      return false;
-    }
-    return true;
-  });
-});
-
-const toast = ref<ToastState>({
-  show: false,
-  message: "",
-  type: "info",
-});
-
-const showToast = (message: string, type: "success" | "error" | "info" = "info") => {
-  toast.value = { show: true, message, type };
-  setTimeout(() => {
-    toast.value.show = false;
-  }, 3000);
-};
-
-function formatArchiveMetadata(value: unknown): string {
-  const serialized = JSON.stringify(value ?? [], null, 2);
-  return typeof serialized === "string" ? serialized : "[]";
+function toggleStage(stage: QueueStage): void {
+  filterQueue.value = filterQueue.value === stage ? "all" : stage;
 }
 
-const getStatusTone = (status: string): AppChipTone => {
-  switch (status) {
-    case "completed":
-      return "success";
-    case "processing":
-      return "info";
-    case "pending":
-      return "warning";
-    case "failed":
-    case "error":
-      return "danger";
-    default:
-      return "neutral";
-  }
-};
-
-const getTypeTone = (type: string): AppChipTone => {
-  switch (type) {
-    case "movie":
-      return "info";
-    case "tv":
-      return "info";
-    case "season":
-      return "info";
-    case "episode":
-      return "info";
-    case "video_game":
-    case "game":
-      return "info";
-    case "audiobook":
-      return "info";
-    case "podcast":
-      return "info";
-    case "advertisement":
-      return "info";
-    case "toy":
-      return "info";
-    default:
-      return "neutral";
-  }
-};
-
-const getAppMediaUrl = (
-  item: Pick<QueueItem, "tmdb_id" | "media_type" | "season_number" | "episode_number">,
-): string => {
-  const tmdbId = item.tmdb_id;
-  const mediaType = item.media_type;
-  const season = item.season_number;
-  const episode = item.episode_number;
-
-  switch (mediaType) {
-    case "movie":
-      return `/movie/${tmdbId}`;
-    case "tv":
-      if (season !== null && season !== undefined && episode !== null && episode !== undefined) {
-        return `/show/${tmdbId}/season/${season}/episode/${episode}`;
-      }
-      if (season !== null && season !== undefined) {
-        return `/show/${tmdbId}/season/${season}`;
-      }
-      return `/show/${tmdbId}`;
-    case "season":
-      if (season !== null && season !== undefined) {
-        return `/show/${tmdbId}/season/${season}`;
-      }
-      return `/show/${tmdbId}`;
-    case "episode":
-      if (season !== null && season !== undefined && episode !== null && episode !== undefined) {
-        return `/show/${tmdbId}/season/${season}/episode/${episode}`;
-      }
-      return `/show/${tmdbId}`;
-    case "video_game":
-    case "game":
-      return `/game/${tmdbId}`;
-    case "audiobook":
-      return `/audiobook/${tmdbId}`;
-    case "podcast":
-      return `/podcast/${tmdbId}`;
-    case "advertisement":
-      return `/advertisement/${tmdbId}`;
-    case "toy":
-      return `/toy/${tmdbId}`;
-    default:
-      return `/movie/${tmdbId}`;
-  }
-};
-
-const getUserEmail = (userId: string | null | undefined) => {
-  if (!userId) return "Anonymous";
-  return usersMap.value[userId] || `User (${userId.substring(0, 8)})`;
-};
-
-const extractUrl = (text: string | null | undefined): string | null => {
-  if (!text) return null;
-  const match = text.match(/https?:\/\/[^\s)\]]+/i);
-  return match ? match[0] : null;
-};
-
-// Pure JS relative time formatter
-const formatTime = (timeStr: string) => {
-  try {
-    const past = new Date(timeStr).getTime();
-    const now = Date.now();
-    const diffSecs = Math.floor((now - past) / 1000);
-
-    if (diffSecs < 60) return "Just now";
-    const diffMins = Math.floor(diffSecs / 60);
-    if (diffMins < 60) return `${diffMins}m ago`;
-    const diffHours = Math.floor(diffMins / 60);
-    if (diffHours < 24) return `${diffHours}h ago`;
-    const diffDays = Math.floor(diffHours / 24);
-    return `${diffDays}d ago`;
-  } catch {
-    return timeStr;
-  }
-};
-
-const {
-  data: queueData,
-  status: queueStatus,
-  error: fetchError,
-  refresh: refreshItems,
-} = useAsyncData(
-  "admin-queue-items",
-  (_nuxtApp, { signal }) => {
-    const status =
-      filterStatus.value !== "all"
-        ? filterStatus.value
-        : archiveFilter.value !== "all"
-          ? archiveFilter.value
-          : undefined;
-
-    return $fetch<AdminQueueResponse>("/api/admin/queue", {
+// Every list below is read once and filtered in memory: the admin API caps a page, and the lists
+// that matter (what waits, what failed lately) are small.
+async function fetchItems(
+  status: string,
+  limit: number,
+  signal: AbortSignal,
+): Promise<AdminQueueResponse> {
+  const items: QueueItem[] = [];
+  while (items.length < limit) {
+    const page = await $fetch<AdminQueueResponse>("/api/admin/queue", {
       query: {
         projection: "items",
-        queue: filterQueue.value !== "all" ? filterQueue.value : undefined,
         status,
-        limit: 100,
-        offset: 0,
+        limit: Math.min(API_PAGE, limit - items.length),
+        offset: items.length,
       },
       signal,
     });
-  },
-  {
-    server: false,
-    watch: [archiveFilter, filterQueue, filterStatus],
-    getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
-  },
-);
-const isLoading = computed(() => queueStatus.value === "idle" || queueStatus.value === "pending");
-const allQueueItems = computed(() => queueData.value?.items ?? []);
+    items.push(...page.items);
+    if (page.items.length < API_PAGE) break;
+  }
+  return { items };
+}
 
-const { data: statsData, refresh: refreshStats } = useFetch<{ stats: unknown }>(
-  "/api/admin/queue",
+const {
+  data: activeData,
+  status: activeStatus,
+  error: activeError,
+  refresh: refreshActive,
+} = useAsyncData(
+  "admin-queue-active",
+  (_nuxtApp, { signal }) => fetchItems("active", ACTIVE_WINDOW, signal),
+  { server: false, getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp) },
+);
+
+const {
+  data: failedData,
+  status: failedStatus,
+  error: failedError,
+  refresh: refreshFailed,
+} = useAsyncData(
+  "admin-queue-failed",
+  (_nuxtApp, { signal }) => fetchItems("failed", FAILURE_WINDOW, signal),
+  { server: false, getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp) },
+);
+
+const {
+  data: archivedData,
+  status: archivedStatus,
+  error: archivedError,
+  execute: loadArchived,
+  refresh: refreshArchived,
+} = useAsyncData(
+  "admin-queue-archived",
+  (_nuxtApp, { signal }) => fetchItems("archived", archivedLimit.value, signal),
+  { server: false, immediate: false },
+);
+
+watch(
+  activeTab,
+  (tab) => {
+    if (tab === "archived" && archivedStatus.value === "idle") void loadArchived();
+  },
+  { immediate: true },
+);
+
+const activeItems = computed(() => activeData.value?.items ?? []);
+const failedItems = computed(() => failedData.value?.items ?? []);
+const archivedItems = computed(() => archivedData.value?.items ?? []);
+
+const isLoading = computed(() => {
+  const status =
+    activeTab.value === "active"
+      ? activeStatus.value
+      : activeTab.value === "attention"
+        ? failedStatus.value
+        : archivedStatus.value;
+  return status === "idle" || (status === "pending" && tabItems.value.length === 0);
+});
+
+const tabItems = computed(() => {
+  switch (activeTab.value) {
+    case "active":
+      return activeItems.value;
+    case "attention":
+      return failedItems.value;
+    default:
+      return archivedItems.value;
+  }
+});
+
+const { data: statsData, refresh: refreshStats } = useFetch<{
+  stats: unknown;
+  missingConfig?: unknown;
+}>("/api/admin/queue", {
+  key: "admin-queue-stats",
+  query: { projection: "stats" },
+  server: false,
+  getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
+});
+const stats = computed(() => (isRecord(statsData.value?.stats) ? statsData.value.stats : null));
+// Stages the worker refuses to run because a server secret is missing (see queue-config.ts).
+const pausedStages = computed(() =>
+  ACTIVE_STAGES.flatMap((stage) => {
+    const raw = readProperty(statsData.value?.missingConfig, stage);
+    const missing = Array.isArray(raw)
+      ? raw.filter((name): name is string => typeof name === "string")
+      : [];
+    return missing.length > 0 ? [{ stage, missing }] : [];
+  }),
+);
+const totals = computed(() => (isRecord(stats.value?.totals) ? stats.value.totals : null));
+const stageSnapshots = computed(() =>
+  ACTIVE_STAGES.map((stage) => stageSnapshot(stats.value, stage)),
+);
+
+function totalOf(field: string): number | null {
+  const value = totals.value?.[field];
+  return typeof value === "number" ? value : null;
+}
+const activeCount = computed(() => totalOf("total_active"));
+const archivedCount = computed(() => {
+  const completed = totalOf("completed");
+  const failed = totalOf("error");
+  return completed !== null && failed !== null ? completed + failed : null;
+});
+
+const tabs = computed<Array<{ id: Tab; label: string; count: number | null }>>(() => [
+  { id: "active", label: t("admin.queue.active"), count: activeCount.value },
   {
-    key: "admin-queue-stats",
-    query: { projection: "stats" },
-    server: false,
-    getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
+    id: "attention",
+    label: t("admin.queue.attention"),
+    count: failedData.value ? failedItems.value.length : null,
+  },
+  { id: "archived", label: t("admin.queue.archived"), count: archivedCount.value },
+]);
+
+const health = computed(() => activeHealth(activeItems.value, now.value));
+const failureGroups = computed<FailureGroup[]>(() => groupFailures(failedItems.value));
+
+const oldestWaitingText = computed(() => {
+  const age = formatAge(health.value.oldestPendingMs ?? 0);
+  const text = t(`admin.queue.age.${age.unit}`, { count: age.value });
+  // Only ACTIVE_WINDOW requests are read, so a longer queue may hide an older one.
+  return (activeCount.value ?? 0) > activeItems.value.length ? `≥ ${text}` : text;
+});
+
+const headline = computed(() => {
+  if (health.value.stalePending > 0) {
+    return {
+      tone: "warning",
+      icon: AlertTriangleIcon,
+      text: t(
+        "admin.queue.headlineStale",
+        { count: health.value.stalePending },
+        health.value.stalePending,
+      ),
+    };
+  }
+  if (activeItems.value.length === 0 && failedItems.value.length === 0) {
+    return { tone: "success", icon: CheckCircle2Icon, text: t("admin.queue.headlineIdle") };
+  }
+  return {
+    tone: "neutral",
+    icon: WorkflowIcon,
+    text: t("admin.queue.headlineMoving", { count: activeCount.value ?? activeItems.value.length }),
+  };
+});
+
+const mediaTypes = computed(() =>
+  [...new Set(tabItems.value.map((item) => item.media_type))].sort(),
+);
+
+const outcomeChips = computed(() => {
+  const counts = new Map<string, number>();
+  let review = 0;
+  for (const item of archivedItems.value) {
+    if (!item.archive_reason) continue;
+    counts.set(item.archive_reason, (counts.get(item.archive_reason) ?? 0) + 1);
+    if (describeArchiveOutcome(item.archive_reason)?.needsDecision) review += 1;
+  }
+  const chips = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([reason, count]) => ({
+      id: reason,
+      count,
+      label: describeArchiveOutcome(reason) ? t(`admin.queue.outcome.${reason}.label`) : reason,
+    }));
+  return review > 0
+    ? [{ id: "review", count: review, label: t("admin.queue.needsHumanLook") }, ...chips]
+    : chips;
+});
+
+// The active list defaults to the order the workers take requests in (oldest first); the history
+// reads best newest first.
+const sortOrder = ref<SortOrder>("oldest");
+watch(
+  activeTab,
+  (tab) => {
+    sortOrder.value = tab === "active" ? "oldest" : "newest";
+  },
+  { immediate: true },
+);
+
+function toggleSort(): void {
+  sortOrder.value = sortOrder.value === "oldest" ? "newest" : "oldest";
+}
+
+const filteredItems = computed(() => {
+  const search = debouncedFilterSearch.value.trim();
+  const matching = tabItems.value.filter((item) => {
+    if (filterQueue.value !== "all" && item.queue_name !== filterQueue.value) return false;
+    if (filterType.value !== "all" && item.media_type !== filterType.value) return false;
+    if (search && !String(item.tmdb_id).includes(search)) return false;
+    if (
+      activeTab.value === "attention" &&
+      selectedCause.value !== null &&
+      (!item.error_message || errorCauseKey(item.error_message) !== selectedCause.value)
+    ) {
+      return false;
+    }
+    if (activeTab.value === "archived" && outcomeFilter.value !== "all") {
+      if (outcomeFilter.value === "review") {
+        return describeArchiveOutcome(item.archive_reason)?.needsDecision === true;
+      }
+      return item.archive_reason === outcomeFilter.value;
+    }
+    return true;
+  });
+  return sortQueueItems(matching, sortOrder.value, activeTab.value === "active");
+});
+
+const visibleItems = computed(() => filteredItems.value.slice(0, visibleCount.value));
+
+watch(
+  [activeTab, filterQueue, filterType, debouncedFilterSearch, selectedCause, outcomeFilter],
+  () => {
+    visibleCount.value = PAGE_SIZE;
   },
 );
-const totals = computed(() => {
-  const stats = statsData.value?.stats;
-  return isRecord(stats) && isRecord(stats.totals) ? stats.totals : null;
-});
-const activeCount = computed(() =>
-  typeof totals.value?.total_active === "number" ? totals.value.total_active : null,
+
+const hasActiveFilter = computed(
+  () =>
+    filterQueue.value !== "all" ||
+    filterType.value !== "all" ||
+    filterSearch.value !== "" ||
+    selectedCause.value !== null ||
+    outcomeFilter.value !== "all",
 );
-const archivedCount = computed(() => {
-  const { completed, error } = totals.value ?? {};
-  return typeof completed === "number" && typeof error === "number" ? completed + error : null;
+
+function resetFilters(): void {
+  filterQueue.value = "all";
+  filterType.value = "all";
+  filterSearch.value = "";
+  selectedCause.value = null;
+  outcomeFilter.value = "all";
+}
+
+const emptyTitle = computed(() => {
+  if (hasActiveFilter.value) return t("admin.queue.noMatchingItems");
+  if (activeTab.value === "attention") return t("admin.queue.attentionEmpty");
+  return t("admin.queue.noMediaRequests");
 });
+const emptyHelp = computed(() => {
+  if (hasActiveFilter.value) return t("admin.queue.noMatchingHelp");
+  if (activeTab.value === "attention") return t("admin.queue.attentionEmptyHelp");
+  return t("admin.queue.queueEmpty");
+});
+
+const olderArchivedCount = computed(() =>
+  Math.max(0, (archivedCount.value ?? 0) - archivedItems.value.length),
+);
+
+async function loadOlderArchived(): Promise<void> {
+  isLoadingOlder.value = true;
+  try {
+    archivedLimit.value += ARCHIVE_STEP;
+    await refreshArchived();
+    visibleCount.value += PAGE_SIZE;
+  } finally {
+    isLoadingOlder.value = false;
+  }
+}
+
+function failureRateClass(rate: number): string {
+  if (rate >= 0.2) return "theme-status-danger-text";
+  if (rate >= 0.05) return "theme-status-warning-text";
+  return "theme-text-muted";
+}
+
+function compact(value: number): string {
+  return new Intl.NumberFormat(undefined, { notation: "compact" }).format(value);
+}
 
 const { data: requesterData } = useFetch<ListUsersResponse>("/api/list_users", {
   query: { projection: "admin-list" },
@@ -908,17 +823,29 @@ const usersMap = computed(() =>
   Object.fromEntries((requesterData.value?.users ?? []).map(({ id, email }) => [id, email])),
 );
 
+function requesterLabel(userId: string | null): string {
+  if (!userId) return t("admin.queue.automatic");
+  return usersMap.value[userId] || `User (${userId.substring(0, 8)})`;
+}
+
+function itemKey(item: QueueItem): string {
+  return `${item.queue_name}:${item.id}`;
+}
+
 function refreshQueue() {
   void refreshStats();
-  return refreshItems();
+  void refreshFailed();
+  if (archivedStatus.value !== "idle") void refreshArchived();
+  return refreshActive();
 }
 
 watch(
-  fetchError,
-  (err) => {
-    if (err) {
-      error.value = err.message || "Failed to load queue data.";
-      console.error("Error fetching queue items:", err);
+  [activeError, failedError, archivedError],
+  ([active, failed, archived]) => {
+    const failure = active ?? failed ?? archived;
+    if (failure) {
+      error.value = failure.message || "Failed to load queue data.";
+      console.error("Error fetching queue items:", failure);
     } else {
       error.value = "";
     }
@@ -926,45 +853,13 @@ watch(
   { immediate: true },
 );
 
-const startProcessing = async () => {
-  isProcessing.value = true;
-  showToast(t("admin.queue.processingStarted"), "info");
-  try {
-    const res = await $fetch<{
-      ok: boolean;
-      processed: number;
-      reason?: string;
-      message?: string;
-      results?: Array<{
-        id: number;
-        ok: boolean;
-        error?: string;
-        changes?: number;
-        creditsAdded?: number;
-      }>;
-    }>("/api/process-media-queue", {
-      method: "POST",
-      body: {
-        queue: filterQueue.value !== "all" ? filterQueue.value : undefined,
-      },
-    });
+const toast = ref<ToastState>({ show: false, message: "", type: "info" });
 
-    if (res.results && res.results.length > 0 && !res.results[0]?.ok) {
-      showToast(res.results[0]?.error || t("admin.queue.failedToProcess"), "error");
-    } else if (res.processed > 0) {
-      const result = res.results?.[0];
-      const detail = result ? ` (+${result.creditsAdded ?? 0} credits)` : "";
-      showToast(`${t("admin.queue.processingCompleted")}${detail}`, "success");
-    } else {
-      showToast(res.message || "No pending items to process", "info");
-    }
-  } catch (err: unknown) {
-    console.error("Error processing queue:", err);
-    showToast(readErrorMessage(err) || t("admin.queue.failedToProcess"), "error");
-  } finally {
-    isProcessing.value = false;
-    await refreshQueue();
-  }
+const showToast = (message: string, type: "success" | "error" | "info" = "info") => {
+  toast.value = { show: true, message, type };
+  setTimeout(() => {
+    toast.value.show = false;
+  }, 3000);
 };
 
 const clearQueue = async () => {
@@ -990,14 +885,34 @@ const clearQueue = async () => {
   }
 };
 
-const deleteItem = async (id: number, queueName: string) => {
+const prioritizeItem = async (item: QueueItem) => {
+  if (!isPrioritizable(item)) return;
+
+  busyKey.value = itemKey(item);
+  try {
+    await $fetch("/api/admin/queue/prioritize", {
+      method: "POST",
+      body: { id: item.id, queueName: item.queue_name },
+    });
+    showToast(t("admin.queue.prioritized"), "success");
+    await refreshQueue();
+  } catch (err: unknown) {
+    console.error("Error prioritizing item:", err);
+    showToast(readErrorMessage(err) || t("admin.queue.failedToPrioritize"), "error");
+    await refreshQueue();
+  } finally {
+    busyKey.value = null;
+  }
+};
+
+const deleteItem = async (item: QueueItem) => {
   if (!confirm(t("admin.queue.confirmDelete"))) return;
 
-  deletingId.value = id;
+  busyKey.value = itemKey(item);
   try {
     await $fetch("/api/admin/queue/item", {
       method: "DELETE",
-      body: { id, queueName },
+      body: { id: item.id, queueName: item.queue_name },
     });
     showToast(t("admin.queue.itemDeleted"), "success");
     await refreshQueue();
@@ -1005,58 +920,86 @@ const deleteItem = async (id: number, queueName: string) => {
     console.error("Error deleting item:", err);
     showToast(readErrorMessage(err) || t("admin.queue.failedToDelete"), "error");
   } finally {
-    deletingId.value = null;
+    busyKey.value = null;
   }
 };
+
+/** Puts a finished request back in its queue and drops the archived record. */
+async function reEnqueue(item: QueueItem): Promise<{ alreadyQueued: boolean; message?: string }> {
+  const enqueueResult = await $fetch<{
+    alreadyQueued?: boolean;
+    message?: string;
+  }>("/api/media-queue", {
+    method: "POST",
+    body: {
+      action: "enqueue",
+      mediaId: item.tmdb_id,
+      tmdbId: item.tmdb_id,
+      mediaType: item.media_type,
+      seasonNumber: item.season_number ?? undefined,
+      episodeNumber: item.episode_number ?? undefined,
+      wikipedia_language: item.wikipedia_language ?? item.language ?? undefined,
+      dubbing_language: item.dubbing_language ?? undefined,
+    },
+  });
+
+  if (enqueueResult.alreadyQueued) {
+    return { alreadyQueued: true, message: enqueueResult.message };
+  }
+  try {
+    await $fetch("/api/admin/queue/item", {
+      method: "DELETE",
+      body: { id: item.id, queueName: item.queue_name },
+    });
+  } catch (deleteError: unknown) {
+    console.warn("Failed to delete old archived item:", deleteError);
+  }
+  return { alreadyQueued: false };
+}
 
 const reEnqueueItem = async (item: QueueItem) => {
   if (!confirm(t("admin.queue.confirmReEnqueue"))) return;
 
-  reEnqueuingId.value = item.id;
+  busyKey.value = itemKey(item);
   try {
-    const queueName = item.queue_name;
-
-    const enqueueResult = await $fetch<{
-      alreadyQueued?: boolean;
-      message?: string;
-    }>("/api/media-queue", {
-      method: "POST",
-      body: {
-        action: "enqueue",
-        mediaId: item.tmdb_id,
-        tmdbId: item.tmdb_id,
-        mediaType: item.media_type,
-        seasonNumber: item.season_number ?? undefined,
-        episodeNumber: item.episode_number ?? undefined,
-        wikipedia_language: item.wikipedia_language ?? item.language ?? undefined,
-        dubbing_language: item.dubbing_language ?? undefined,
-      },
-    });
-
-    if (enqueueResult.alreadyQueued) {
-      if (enqueueResult.message) showToast(enqueueResult.message, "info");
+    const result = await reEnqueue(item);
+    if (result.alreadyQueued) {
+      if (result.message) showToast(result.message, "info");
     } else {
-      try {
-        await $fetch("/api/admin/queue/item", {
-          method: "DELETE",
-          body: {
-            id: item.id,
-            queueName,
-          },
-        });
-      } catch (deleteError: unknown) {
-        console.warn("Failed to delete old archived item:", deleteError);
-      }
-
       showToast(t("admin.queue.reEnqueued"), "success");
     }
-
     await refreshQueue();
   } catch (err: unknown) {
     console.error("Error re-enqueuing item:", err);
     showToast(readErrorMessage(err) || t("admin.queue.failedToReEnqueue"), "error");
   } finally {
-    reEnqueuingId.value = null;
+    busyKey.value = null;
   }
 };
+
+/** Retries every failure sharing a cause, once, after the admin has fixed what caused it. */
+async function retryGroup(group: FailureGroup): Promise<void> {
+  if (!confirm(t("admin.queue.confirmRetryGroup", { count: group.count }))) return;
+
+  let succeeded = 0;
+  let failed = 0;
+  retryProgress.value = { done: 0, total: group.items.length };
+  for (const item of group.items) {
+    try {
+      await reEnqueue(item);
+      succeeded += 1;
+    } catch (err: unknown) {
+      console.error("Error re-enqueuing item:", err);
+      failed += 1;
+    }
+    retryProgress.value = { done: succeeded + failed, total: group.items.length };
+  }
+  retryProgress.value = null;
+  showToast(
+    t("admin.queue.retriedSummary", { ok: succeeded, failed }),
+    failed > 0 ? "error" : "success",
+  );
+  selectedCause.value = null;
+  await refreshQueue();
+}
 </script>

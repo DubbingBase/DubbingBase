@@ -626,11 +626,6 @@
   },
   "game": {
     "details": "Detalles del juego",
-    "prepareCredits": "Extraer créditos de doblaje",
-    "prepareDialogTitle": "Extraer créditos de doblaje del juego",
-    "prepareDialogDescription": "Elige la edición de Wikipedia que se consultará y el proyecto regional de doblaje que recibirá los créditos.",
-    "wikipediaSourceLanguage": "Idioma de origen de Wikipedia",
-    "wikipediaSourceHint": "Introduce un código de edición como en o fr.",
     "developer": "Desarrollador",
     "publisher": "Editor",
     "characters": "Personajes",
@@ -676,12 +671,12 @@
     "whoIsThis": "¿Quién es este?",
     "unknownEntity": "Entidad desconocida",
     "submitting": "Enviando…",
-    "pointsToSilver": "Faltan {points} pts para plata",
     "submitAndEarnPoints": "Enviar y ganar puntos",
     "yourProgress": "Tu progreso como colaborador",
     "signInForProgress": "Inicia sesión para ver tu puntuación y tu rango",
     "silverContributor": "Colaborador de plata",
     "points": "{points} pts",
+    "pointsToSilver": "Faltan {points} pts para plata",
     "scoreUnavailable": "No se pudo cargar tu puntuación.",
     "communityActivity": "Contribuciones recientes de la comunidad",
     "activityUnavailable": "No se pudieron cargar las contribuciones recientes.",
@@ -789,7 +784,6 @@
       "title": "Cola de medios",
       "description": "Gestionar solicitudes de procesamiento de medios pendientes",
       "clearQueue": "Vaciar cola",
-      "startProcessing": "Iniciar procesamiento",
       "refreshQueue": "Actualizar",
       "loadingQueue": "Cargando cola…",
       "noMediaRequests": "No hay solicitudes de medios",
@@ -803,9 +797,6 @@
       "candidateSections": "Secciones candidatas",
       "seasonNumber": "Temporada {number}",
       "episodeNumber": "Episodio {number}",
-      "processingStarted": "Procesamiento iniciado",
-      "processingCompleted": "Procesamiento completado",
-      "failedToProcess": "Error al procesar",
       "clearingQueue": "Vaciando cola…",
       "cleared": "Cola vaciada",
       "failedToClear": "Error al vaciar la cola",
@@ -854,7 +845,108 @@
       "wikiScan": "Exploración de Wikipedia",
       "wikidataDiscovery": "Descubrimiento Wikidata",
       "wikipedia": "Wikipedia",
-      "openWikidata": "Abrir Wikidata"
+      "openWikidata": "Abrir Wikidata",
+      "pipelineHelp": "Cada solicitud se analiza en Wikipedia y después se extraen sus créditos. Empieza por lo que requiere una decisión.",
+      "attention": "Requiere atención",
+      "headlineStale": "{count} solicitud espera desde hace más de 24 h | {count} solicitudes esperan desde hace más de 24 h",
+      "headlineIdle": "Nada espera y nada ha fallado recientemente.",
+      "headlineMoving": "La cola avanza: {count} solicitud en curso o en espera. | La cola avanza: {count} solicitudes en curso o en espera.",
+      "oldestWaiting": "Solicitud en espera más antigua: {age}",
+      "runningNow": "Ninguna solicitud en curso | {count} solicitud en curso | {count} solicitudes en curso",
+      "manualWaiting": "{count} solicitud manual en espera | {count} solicitudes manuales en espera",
+      "recentFailures": "{count} fallo reciente por {causes} causa — revisar | {count} fallos recientes por {causes} causas — revisar",
+      "stagesTitle": "Colas",
+      "filterByStage": "Mostrar solo esta cola",
+      "failureRate": "{rate} % fallidas",
+      "waiting": "En espera",
+      "running": "En curso",
+      "done": "Terminadas",
+      "resetFilters": "Restablecer filtros",
+      "failuresTitle": "Fallos recientes por causa",
+      "failuresHelp": "Los últimos {count} fallos, agrupados. Corrige primero la causa y reintenta todo el grupo de una vez.",
+      "affects": "Afecta a",
+      "showGroup": "Mostrar",
+      "showAllCauses": "Mostrar todo",
+      "retryGroup": "Reintentar {count}",
+      "retrying": "Reintentando {done} / {total}…",
+      "confirmRetryGroup": "¿Volver a encolar {count} solicitudes? Sus fallos archivados se sustituyen por solicitudes nuevas.",
+      "retriedSummary": "{ok} vueltas a encolar, {failed} no se pudieron",
+      "outcomes": "Resultado",
+      "loadOlder": "Cargar solicitudes anteriores",
+      "attentionEmpty": "Ningún fallo reciente",
+      "attentionEmptyHelp": "Nada requiere una decisión ahora mismo.",
+      "noMatchingHelp": "Prueba a quitar un filtro.",
+      "automatic": "Automático",
+      "needsHumanLook": "Revisar",
+      "attempt": "Intento {count}",
+      "waitingFor": "En espera desde hace {age}",
+      "runningSince": "En curso, iniciado hace {age}",
+      "retryScheduled": "Falló {count} vez/veces. Se reintenta automáticamente; se archiva como fallida tras {max} intentos.",
+      "retryingStatus": "Reintentando",
+      "pausedTitle": "El procesamiento está en pausa",
+      "pausedBody": "{stage} no puede ejecutarse: {keys} no está configurada en el servidor. Las solicitudes siguen en cola sin tocarse (no se consume ningún intento) y se procesarán en cuanto se defina.",
+      "languageLine": "Wikipedia {wikipedia} → doblaje {dubbing}",
+      "languageWikipediaOnly": "Wikipedia {wikipedia}",
+      "age": {
+        "now": "ahora mismo",
+        "minutes": "{count} min",
+        "hours": "{count} h",
+        "days": "{count} d"
+      },
+      "stage": {
+        "wiki_discovery": {
+          "name": "Descubrimiento (antigua)",
+          "help": "Cola histórica, fusionada en el análisis."
+        },
+        "wiki_scan": {
+          "name": "Análisis",
+          "help": "Encuentra la página de Wikipedia mediante Wikidata y lee sus secciones en busca de créditos de doblaje."
+        },
+        "wiki_check": {
+          "name": "Revisión de secciones (antigua)",
+          "help": "Cola histórica, fusionada en el análisis."
+        },
+        "wiki_extract": {
+          "name": "Extracción",
+          "help": "Extrae los créditos con el modelo de lenguaje."
+        }
+      },
+      "outcome": {
+        "extraction_enqueued": {
+          "label": "Enviado a extracción",
+          "meaning": "Se encontraron pruebas de doblaje; los créditos se están extrayendo."
+        },
+        "no_candidate_sections": {
+          "label": "Sin sección de doblaje",
+          "meaning": "La página no tiene ninguna sección que pueda listar créditos de doblaje. Nada que importar."
+        },
+        "no_dubbing_evidence": {
+          "label": "Sin pruebas de doblaje",
+          "meaning": "Se leyeron las secciones pero ninguna lista doblaje. Abre la página si esperas alguno."
+        },
+        "no_regional_evidence": {
+          "label": "Región desconocida",
+          "meaning": "Hay créditos de doblaje pero nada indica a qué versión regional (Francia, Quebec…) pertenecen."
+        },
+        "ambiguous_region": {
+          "label": "Región ambigua",
+          "meaning": "Se encontraron varios doblajes regionales que no se pueden distinguir."
+        },
+        "target_conflict": {
+          "label": "Región distinta",
+          "meaning": "La región de doblaje detectada difiere de la solicitada."
+        },
+        "adult_content_excluded": {
+          "label": "Excluido (adulto)",
+          "meaning": "Los títulos para adultos no se importan."
+        }
+      },
+      "prioritize": "Pasar al principio de la cola",
+      "prioritized": "Pasada al principio: se tratará a continuación",
+      "failedToPrioritize": "No se pudo priorizar: puede que la solicitud ya esté en curso",
+      "sortToggle": "Cambiar el orden de la lista",
+      "sortOldest": "Más antiguas primero (orden de proceso)",
+      "sortNewest": "Más recientes primero"
     },
     "auditLogs": {
       "title": "Registros de auditoría",
