@@ -42,6 +42,7 @@
           :projects="dubbingProjects"
           :active-id="activeDubId ?? 0"
           :language-label="getDisplayLanguage"
+          @select="rememberDubLanguage"
           :count="projectVoiceActorCount"
           :original="
             canShowOriginalVersion
@@ -435,7 +436,6 @@ import { refDebounced } from "@vueuse/core";
 import { ArrowLeftIcon, ClapperboardIcon, UserIcon, MicIcon, StarIcon } from "lucide-vue-next";
 import {
   hasOriginalVersion,
-  isOriginalVersionQuery,
   matchCastWorks,
   MEDIA_CAST_PAGE_SIZE,
   originalVersionCast,
@@ -445,6 +445,7 @@ import {
   type DisplayCastActor,
   type MediaProjectView,
 } from "../../utils/media-cast";
+import { useRegionalDubSelection } from "~/composables/useRegionalDubSelection";
 import { useMediaImage } from "~/composables/useMediaImage";
 import { useSupabasePreconnect } from "~/composables/useSupabasePreconnect";
 import {
@@ -582,7 +583,8 @@ const aggregateCredits = computed<MediaDetailCredits>(
 const canShowOriginalVersion = computed(() =>
   hasOriginalVersion(serie.value?.original_language, aggregateCredits.value.cast),
 );
-const originalVersionRequested = computed(() => isOriginalVersionQuery(route.query.dub));
+const { activeDubProject, routeDubProject, originalVersionRequested, rememberDubLanguage } =
+  useRegionalDubSelection(dubbingProjects, locale);
 const isOriginalVersion = computed(
   () => canShowOriginalVersion.value && originalVersionRequested.value,
 );
@@ -595,19 +597,7 @@ const posterUrl = computed(() =>
   resolveMediaImage(serie.value?.poster_path, { tmdbSize: "original" }),
 );
 
-const activeDubId = computed(() => {
-  if (originalVersionRequested.value) return null;
-  if (route.query.dub) {
-    const requestedId = Number(route.query.dub);
-    if (
-      Number.isSafeInteger(requestedId) &&
-      dubbingProjects.value.some((project) => project.id === requestedId)
-    ) {
-      return requestedId;
-    }
-  }
-  return dubbingProjects.value[0]?.id || null;
-});
+const activeDubId = computed(() => activeDubProject.value?.id ?? null);
 
 const activeProjectView = computed<MediaProjectView<MediaDetailDubbingProject> | undefined>(() => {
   if (originalVersionRequested.value) {
@@ -618,14 +608,9 @@ const activeProjectView = computed<MediaProjectView<MediaDetailDubbingProject> |
       language: serie.value.original_language,
     };
   }
-  const project =
-    dubbingProjects.value.find((candidate) => candidate.id === activeDubId.value) ||
-    dubbingProjects.value[0];
+  const project = activeDubProject.value;
   return project ? { kind: "dubbing", key: project.id, project } : undefined;
 });
-const activeDubProject = computed(() =>
-  activeProjectView.value?.kind === "dubbing" ? activeProjectView.value.project : undefined,
-);
 const activeIsOriginal = computed(() => activeProjectView.value?.kind === "original");
 
 const getDisplayLanguage = useDubbingLanguageLabel();
@@ -849,8 +834,8 @@ useHead({
       ? ` (${new Date(serie.value.first_air_date).getFullYear()})`
       : "";
     let base = serie.value ? `${serie.value.name}${year}` : t("seo.showTitleFallback");
-    if (activeDubProject.value) {
-      base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
+    if (routeDubProject.value) {
+      base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(routeDubProject.value.language) })}`;
     }
     return truncateMetaText(base, 55);
   }),
@@ -864,10 +849,10 @@ useHead({
               let desc =
                 serie.value?.overview ||
                 (title ? t("seo.showDescription", { title }) : t("seo.showDescriptionFallback"));
-              if (activeDubProject.value && title) {
+              if (routeDubProject.value && title) {
                 desc =
                   t("seo.showDescriptionDubbing", {
-                    lang: getDisplayLanguage(activeDubProject.value.language),
+                    lang: getDisplayLanguage(routeDubProject.value.language),
                     title,
                   }) +
                   " " +
@@ -891,8 +876,8 @@ useHead({
                 ? ` (${new Date(serie.value.first_air_date).getFullYear()})`
                 : "";
               let base = serie.value ? `${serie.value.name}${year}` : t("seo.showTitleFallback");
-              if (activeDubProject.value) {
-                base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
+              if (routeDubProject.value) {
+                base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(routeDubProject.value.language) })}`;
               }
               return truncateMetaText(base, 55);
             }),
@@ -904,10 +889,10 @@ useHead({
               let desc =
                 serie.value?.overview ||
                 (title ? t("seo.showDescription", { title }) : t("seo.showDescriptionFallback"));
-              if (activeDubProject.value && title) {
+              if (routeDubProject.value && title) {
                 desc =
                   t("seo.showDescriptionDubbing", {
-                    lang: getDisplayLanguage(activeDubProject.value.language),
+                    lang: getDisplayLanguage(routeDubProject.value.language),
                     title,
                   }) +
                   " " +
@@ -927,8 +912,8 @@ useHead({
                 ? ` (${new Date(serie.value.first_air_date).getFullYear()})`
                 : "";
               let base = serie.value ? `${serie.value.name}${year}` : t("seo.showTitleFallback");
-              if (activeDubProject.value) {
-                base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(activeDubProject.value.language) })}`;
+              if (routeDubProject.value) {
+                base += ` - ${t("details.dubbing", { lang: getDisplayLanguage(routeDubProject.value.language) })}`;
               }
               return truncateMetaText(base, 55);
             }),
@@ -940,10 +925,10 @@ useHead({
               let desc =
                 serie.value?.overview ||
                 (title ? t("seo.showDescription", { title }) : t("seo.showDescriptionFallback"));
-              if (activeDubProject.value && title) {
+              if (routeDubProject.value && title) {
                 desc =
                   t("seo.showDescriptionDubbing", {
-                    lang: getDisplayLanguage(activeDubProject.value.language),
+                    lang: getDisplayLanguage(routeDubProject.value.language),
                     title,
                   }) +
                   " " +

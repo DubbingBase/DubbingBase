@@ -9,6 +9,7 @@
       :key="project.id"
       :to="tabTarget(project.id)"
       :class="tabClass(activeId === project.id)"
+      @click="selectProject($event, project.language)"
     >
       {{ languageLabel(project.language) }}
       <span v-if="count" :class="countClass(activeId === project.id)">{{ count(project) }}</span>
@@ -30,6 +31,14 @@ const props = defineProps<{
   /** Link to another route (e.g. the episode page) instead of the current one. */
   path?: string;
 }>();
+
+const emit = defineEmits<{ select: [language: string | null | undefined] }>();
+
+function selectProject(event: MouseEvent, language: string | null | undefined) {
+  if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+    return;
+  emit("select", language);
+}
 
 function tabTarget(dub: number | "original") {
   return props.path ? { path: props.path, query: { dub } } : { query: { dub } };
