@@ -16,37 +16,37 @@ describe("HTTP cache headers", () => {
       "public, max-age=60, stale-while-revalidate=3600, s-maxage=600",
     );
     expect(getCloudflareCacheControl("discovery")).toBe(
-      "public, max-age=600, stale-while-revalidate=3600",
+      "public, max-age=600, stale-while-revalidate=3600, stale-if-error=604800",
     );
     expect(getPublicCacheControl("detail-json")).toBe(
       "public, max-age=0, must-revalidate, s-maxage=3600",
     );
     expect(getCloudflareCacheControl("detail-json")).toBe(
-      "public, max-age=3600, stale-while-revalidate=86400",
+      "public, max-age=3600, stale-while-revalidate=86400, stale-if-error=604800",
     );
     expect(getPublicCacheControl("page")).toBe(
       "public, max-age=0, must-revalidate, s-maxage=604800",
     );
     expect(getCloudflareCacheControl("page")).toBe(
-      "public, max-age=604800, stale-while-revalidate=86400",
+      "public, max-age=604800, stale-while-revalidate=86400, stale-if-error=604800",
     );
     expect(getPublicCacheControl("character-images")).toBe(
       "public, max-age=86400, stale-while-revalidate=604800, s-maxage=604800",
     );
     expect(getCloudflareCacheControl("character-images")).toBe(
-      "public, max-age=604800, stale-while-revalidate=2592000",
+      "public, max-age=604800, stale-while-revalidate=2592000, stale-if-error=604800",
     );
     expect(getPublicCacheControl("character-images-negative")).toBe(
       "public, max-age=3600, stale-while-revalidate=3600, s-maxage=86400",
     );
     expect(getCloudflareCacheControl("character-images-negative")).toBe(
-      "public, max-age=86400, stale-while-revalidate=3600",
+      "public, max-age=86400, stale-while-revalidate=3600, stale-if-error=604800",
     );
     expect(getPublicCacheControl("sitemap")).toBe(
       "public, max-age=3600, stale-while-revalidate=86400, s-maxage=86400",
     );
     expect(getCloudflareCacheControl("sitemap")).toBe(
-      "public, max-age=86400, stale-while-revalidate=86400",
+      "public, max-age=86400, stale-while-revalidate=86400, stale-if-error=604800",
     );
   });
 

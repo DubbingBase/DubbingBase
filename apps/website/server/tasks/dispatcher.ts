@@ -1,5 +1,6 @@
 import { beginDiscordDigest, flushDiscordDigest } from "../utils/notifications/discord";
 import { useSupabaseAdmin } from "../utils/db/client";
+import { supabaseCircuitOpen } from "../utils/db/resilient-fetch";
 import { drainMediaQueues, type QueueLaneResult } from "../utils/media-queue-drain";
 import { internalRequestHeaders, resolveInternalSecret } from "../utils/internal-secret";
 import {
@@ -27,6 +28,9 @@ export default defineTask({
   },
   async run(event) {
     if (scheduledTasksDisabled()) return SCHEDULED_TASKS_DISABLED_RESULT;
+    // While Supabase is unreachable every queue call would fail or add load to a struggling
+    // project, so wait for the next tick instead of dispatching every queue.
+    if (supabaseCircuitOpen()) return { result: "skipped", reason: "supabase_unavailable" };
     // Shorter than the one-minute cron period, so a crashed worker's tick is retaken the next minute.
     if (!claimScheduledTask("dispatcher", 50_000)) return SCHEDULED_TASK_CLAIMED_ELSEWHERE_RESULT;
 

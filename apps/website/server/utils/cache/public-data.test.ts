@@ -42,7 +42,8 @@ describe("TTL cache for public database projections", () => {
     vi.advanceTimersByTime(1000);
     await expect(read(7)).resolves.toEqual({ id: 7, credits: 4 });
     expect(load.mock.calls).toEqual([[7], [8], [7]]);
-    expect(stored.size).toBe(2);
+    // Each reusable key also keeps a longer-lived stale copy.
+    expect(stored.size).toBe(4);
   });
 
   it("continues calling the source when SQLite is unavailable", async () => {
@@ -70,5 +71,37 @@ describe("TTL cache for public database projections", () => {
     await expect(read()).resolves.toBe("ok");
     await expect(read()).resolves.toBe("ok");
     expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("serves the last stored value when the source fails after the hour has expired", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const load = vi.fn(async (id: number) => ({ id, credits: 3 }));
+    const read = cachePublicData("outage", load);
+    await read(7);
+
+    vi.advanceTimersByTime(3_601_000);
+    load.mockRejectedValue(new Error("Supabase unreachable"));
+    await expect(read(7)).resolves.toEqual({ id: 7, credits: 3 });
+    // The fallback does not restart the hour, so the next request retries the source.
+    load.mockResolvedValue({ id: 7, credits: 5 });
+    await expect(read(7)).resolves.toEqual({ id: 7, credits: 5 });
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("still rejects when the source fails and nothing was stored", async () => {
+    const read = cachePublicData("cold", async () => {
+      throw new Error("Supabase unreachable");
+    });
+    await expect(read()).rejects.toThrow("Supabase unreachable");
+  });
+
+  it("drops the stale copy after three days", async () => {
+    const load = vi.fn(async () => ["ok"]);
+    const read = cachePublicData("expired", load);
+    await read();
+    vi.advanceTimersByTime(3 * 24 * 3600 * 1000 + 1000);
+    load.mockRejectedValue(new Error("down"));
+    await expect(read()).rejects.toThrow("down");
   });
 });

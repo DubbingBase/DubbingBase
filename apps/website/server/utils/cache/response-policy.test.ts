@@ -210,7 +210,7 @@ describe("applyCachePolicy", () => {
     const before = await request(path, render);
     expect(before.headers.get("cache-control")).toBe("public, max-age=300");
     expect(before.headers.get("cloudflare-cdn-cache-control")).toBe(
-      "public, max-age=3600, stale-while-revalidate=2592000",
+      "public, max-age=3600, stale-while-revalidate=2592000, stale-if-error=604800",
     );
     await expect(before.text()).resolves.toBe("No dubbing credit");
 
@@ -218,7 +218,7 @@ describe("applyCachePolicy", () => {
     const after = await request(path, render);
     expect(after.headers.get("cache-control")).toBe("public, max-age=300");
     expect(after.headers.get("cloudflare-cdn-cache-control")).toBe(
-      "public, max-age=86400, stale-while-revalidate=2592000",
+      "public, max-age=86400, stale-while-revalidate=2592000, stale-if-error=604800",
     );
     await expect(after.text()).resolves.toBe("Published dubbing credit");
   });
