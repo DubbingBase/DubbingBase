@@ -1,6 +1,13 @@
 import { resolveMediaImage } from "@app/shared-logic";
 export const MEDIA_CAST_PAGE_SIZE = 48;
 
+export function mediaDubLanguagePriority(language: string | null | undefined, locale: string) {
+  const normalizedLanguage = language?.toLowerCase();
+  // On French pages, prefer the France dub before other French-language versions.
+  if (locale === "fr" && normalizedLanguage === "fr-fr") return 2;
+  return normalizedLanguage?.startsWith(locale) ? 1 : 0;
+}
+
 export interface CastActorReference {
   id: number;
   name?: string;
