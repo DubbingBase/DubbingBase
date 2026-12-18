@@ -329,6 +329,10 @@ useHead({
 const isLoading = ref(true);
 const loadError = ref<string | null>(null);
 
+const { trustedEditor } = useClientUser();
+let savedCast = new Map<string, string>();
+let savedCrew = new Map<number, number>();
+
 const form = useEditorFormState({
   snapshot: () => ({
     contentId: contentId.value,
@@ -547,16 +551,21 @@ const saveProject = async () => {
   form.beginSave();
   try {
     let projectId = isEditMode.value ? Number(projectIdParam) : null;
-    const crew = crewState.toSaveRows();
+    const crew = crewState.toSaveRows().filter(
+      (row) => !trustedEditor.value || savedCrew.get(row.job_id) !== row.person_id,
+    );
+    const editedCast = castRows.value.filter(
+      (row) => !trustedEditor.value || savedCast.get(row.key) !== JSON.stringify(row),
+    );
 
     const isMovie = config.contentType === "movie";
     const rolePlan = isMovie
-      ? planMovieRoles(castRows.value, tmdbCastIds.value, movieRoles.value, movieDraftIdFor)
+      ? planMovieRoles(editedCast, tmdbCastIds.value, movieRoles.value, movieDraftIdFor)
       : null;
 
     const showPlan =
       config.contentType === "tv"
-        ? planShowRoles(castRows.value, tmdbRolesByPerson.value, showRoles.value, showDraftIdFor)
+        ? planShowRoles(editedCast, tmdbRolesByPerson.value, showRoles.value, showDraftIdFor)
         : null;
 
     // A new role also carries the TVDB character TVDB lists for its row, when the lookup found one that no
@@ -570,7 +579,7 @@ const saveProject = async () => {
       plan: { roles: Map<string, string>; drafts: Record<string, Role> } | null,
     ) => {
       if (!plan) return null;
-      for (const row of castRows.value) {
+      for (const row of editedCast) {
         const draftId = plan.roles.get(row.key);
         const draft = draftId === undefined ? undefined : plan.drafts[draftId];
         if (!draft || draft.tvdb_character_id !== undefined) continue;
@@ -585,7 +594,7 @@ const saveProject = async () => {
     withTvdbIds(rolePlan);
     withTvdbIds(showPlan);
 
-    const cast: DubbingProjectCastSaveRow[] = castRows.value.flatMap((row) => {
+    const cast: DubbingProjectCastSaveRow[] = editedCast.flatMap((row) => {
       if (!row.voice_actor_id && !row.character_name) return [];
       if (
         row.id !== undefined &&
@@ -853,6 +862,8 @@ watch(
       }
 
       isLoading.value = false;
+      savedCast = new Map(castRows.value.map((row) => [row.key, JSON.stringify(row)]));
+      savedCrew = new Map(crewState.toSaveRows().map((row) => [row.job_id, row.person_id]));
       form.markClean();
     }
   },
