@@ -344,21 +344,21 @@ const pieChartOptions = computed<ChartOptions<"pie">>(() => ({
 
 const {
   data: dashboardData,
-  pending,
+  status: statsStatus,
   error: fetchError,
   refresh: fetchDashboardData,
-} = await useAsyncData(
+} = useAsyncData(
   "admin-dashboard",
-  async () => {
+  async (_nuxtApp, { signal }) => {
     return await $fetch<{
       userCount: number;
       voiceActorCount: number;
       userGrowth: { date: string; count: number }[];
       voiceActorGrowth: { date: string; count: number }[];
       topVoiceActors: Record<string, unknown>[];
-    }>("/api/dashboard-stats");
+    }>("/api/dashboard-stats", { signal, timeout: 10_000, retry: 0 });
   },
-  { getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp) },
+  { server: false, lazy: true },
 );
 
 watch(
@@ -406,9 +406,9 @@ watch(
 );
 
 watch(
-  pending,
+  statsStatus,
   (val) => {
-    loading.value = val;
+    loading.value = val === "pending" || val === "idle";
   },
   { immediate: true },
 );

@@ -53,7 +53,10 @@
           d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
         />
       </svg>
-      <span>{{ error }}</span>
+      <span role="alert">{{ error }}</span>
+      <button type="button" class="underline" @click="fetchUsers()">
+        {{ $t("common.retry") }}
+      </button>
     </div>
 
     <!-- Users Table Card -->
@@ -70,7 +73,7 @@
       </div>
 
       <!-- Empty state -->
-      <div v-else-if="filteredUsers.length === 0" class="text-center py-16 space-y-2">
+      <div v-else-if="!error && users.length === 0" class="text-center py-16 space-y-2">
         <p class="theme-text-muted font-medium">
           {{ $t("admin.users.noUsersFound") }}
         </p>
@@ -80,7 +83,7 @@
       </div>
 
       <!-- Table -->
-      <div v-else class="overflow-x-auto">
+      <div v-else-if="!error" class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
             <tr
@@ -96,7 +99,7 @@
           </thead>
           <tbody class="divide-y theme-divide">
             <tr
-              v-for="user in visibleUsers"
+              v-for="user in users"
               :key="user.id"
               class="theme-hover-surface-muted transition-colors"
             >
@@ -156,8 +159,27 @@
           </tbody>
         </table>
       </div>
-      <div v-if="!loading && remainingUsers > 0" class="pb-6">
-        <ShowMoreButton :remaining-count="remainingUsers" @click="showMoreUsers" />
+      <div
+        v-if="!linkedUserId && (page > 1 || hasMore)"
+        class="flex items-center justify-center gap-4 p-4"
+      >
+        <button
+          type="button"
+          class="theme-text disabled:opacity-40"
+          :disabled="loading || page === 1"
+          @click="page--"
+        >
+          {{ $t("admin.spreadsheet.previous") }}
+        </button>
+        <span>{{ page }}</span>
+        <button
+          type="button"
+          class="theme-text disabled:opacity-40"
+          :disabled="loading || !!error || !hasMore || page === 10_000"
+          @click="page++"
+        >
+          {{ $t("admin.spreadsheet.next") }}
+        </button>
       </div>
     </div>
 
@@ -279,38 +301,61 @@ const showToast = (message: string, type: "success" | "error" | "info" = "info")
   }, 3000);
 };
 
-const {
-  data: initialUsers,
-  pending,
-  error: fetchError,
-  refresh: fetchUsers,
-} = await useAsyncData(
-  "admin-users",
-  async () => {
-    const data = await $fetch<{ users: User[] }>("/api/list_users", {
-      query: { projection: "admin-list", user: linkedUserId.value },
-    });
-    return data?.users || [];
+const debouncedSearchQuery = refDebounced(searchQuery, 200);
+const page = ref(1);
+watch(
+  debouncedSearchQuery,
+  () => {
+    page.value = 1;
   },
-  { watch: [linkedUserId], getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp) },
+  { flush: "sync" },
+);
+watch(
+  linkedUserId,
+  () => {
+    page.value = 1;
+  },
+  { flush: "sync" },
 );
 
+const {
+  data: initialUsers,
+  status: usersStatus,
+  error: fetchError,
+  refresh: fetchUsers,
+} = useAsyncData(
+  "admin-users",
+  (_nuxtApp, { signal }) =>
+    $fetch<{ users: User[]; hasMore?: boolean }>("/api/list_users", {
+      query: linkedUserId.value
+        ? { projection: "admin-users-page", user: linkedUserId.value }
+        : {
+            projection: "admin-users-page",
+            page: page.value,
+            search: debouncedSearchQuery.value.trim().slice(0, 254),
+          },
+      signal,
+      timeout: 10_000,
+      retry: 0,
+    }),
+  { server: false, lazy: true, watch: [linkedUserId, page, debouncedSearchQuery] },
+);
+const hasMore = computed(() => initialUsers.value?.hasMore === true);
 watch(
   initialUsers,
-  (newUsers) => {
-    users.value = newUsers ?? [];
-    userRole.value = {};
-    for (const u of users.value) {
-      userRole.value[u.id] = u.app_metadata?.role || "user";
-    }
+  (result) => {
+    users.value = result?.users ?? [];
+    userRole.value = Object.fromEntries(
+      users.value.map((u) => [u.id, u.app_metadata?.role || "user"]),
+    );
   },
   { immediate: true },
 );
 
 watch(
-  pending,
-  (val) => {
-    loading.value = val;
+  usersStatus,
+  (status) => {
+    loading.value = status === "idle" || status === "pending";
   },
   { immediate: true },
 );
@@ -322,25 +367,6 @@ watch(
   },
   { immediate: true },
 );
-
-const debouncedSearchQuery = refDebounced(searchQuery, 150);
-const visibleUsersCount = ref(24);
-watch(debouncedSearchQuery, () => {
-  visibleUsersCount.value = 24;
-});
-const filteredUsers = computed(() => {
-  if (linkedUserId.value || !debouncedSearchQuery.value.trim()) return users.value;
-  const q = debouncedSearchQuery.value.toLowerCase().trim();
-  return users.value.filter((u) => u.email?.toLowerCase().includes(q));
-});
-
-const visibleUsers = computed(() => filteredUsers.value.slice(0, visibleUsersCount.value));
-const remainingUsers = computed(() =>
-  Math.max(0, filteredUsers.value.length - visibleUsers.value.length),
-);
-function showMoreUsers() {
-  visibleUsersCount.value += 24;
-}
 
 const updateRole = async (userObj: User) => {
   const role = userRole.value[userObj.id];
@@ -397,7 +423,8 @@ const deleteUser = async () => {
     showToast(`Utilisateur ${userToDelete.value.email} supprimé avec succès`, "success");
     showConfirm.value = false;
     userToDelete.value = null;
-    await fetchUsers();
+    if (!linkedUserId.value && page.value > 1 && users.value.length === 1) page.value--;
+    else await fetchUsers();
   } catch (err: unknown) {
     console.error("Error deleting user:", err);
     showToast(readErrorMessage(err) || "Failed to delete user", "error");
