@@ -8,9 +8,7 @@ import {
 } from "../utils/notifications/discord";
 import {
   checkMediaDubbingSections,
-  checkGameDubbingSections,
   extractMediaDubbingCredits,
-  extractGameDubbingCredits,
   type CheckSectionsResult,
   type ExtractCreditsResult,
 } from "../utils/services/media-preparation";
@@ -21,10 +19,11 @@ import {
 } from "../utils/retryable-request";
 import { useSupabaseAdmin } from "../utils/db/client";
 import { requireAdmin } from "../utils/auth";
-import { useWikipediaCache, useIgdbClient, useCache } from "../utils";
+import { useWikipediaCache, useCache } from "../utils";
 import { extractAvailableLanguages } from "../utils/cache/wikipedia";
 import { detectDubbingRegionFromWikitext } from "../utils/dubbing-region-detection";
 import { areAllLlmQuotasExhausted } from "../utils/llm";
+import { missingConfigByQueue } from "../utils/queue-config";
 import { getErrorMessage } from "../utils/error-message";
 import {
   queueRequesterRpcArgs,
@@ -41,6 +40,11 @@ import { resolveInternalSecret } from "../utils/internal-secret";
 // Keep provider fan-out small enough to finish inside one cron cycle.
 const FAST_QUEUE_BATCH_SIZE = 3;
 const FAST_QUEUE_VISIBILITY_TIMEOUT_SECONDS = 180;
+// Reads (= attempts) after which a request that keeps failing is archived as failed.
+const MAX_RETRY_ATTEMPTS = 10;
+// One admin notice per queue and hour while a required secret is missing, not one per cron tick.
+const MISSING_CONFIG_NOTICE_INTERVAL_MS = 60 * 60 * 1000;
+const lastMissingConfigNoticeAt = new Map<string, number>();
 
 type QueueMessage = Database["public"]["Functions"]["pop_media_queue_batch"]["Returns"][number];
 type QueuePopResult = {
@@ -49,7 +53,7 @@ type QueuePopResult = {
 };
 type QueuePayload = {
   tmdb_id: number;
-  media_type: "movie" | "tv" | "season" | "episode" | "video_game";
+  media_type: "movie" | "tv" | "season" | "episode";
   season_number?: number;
   episode_number?: number;
   /** Deprecated alias for the Wikipedia source edition only. */
@@ -110,8 +114,7 @@ function parseQueuePayload(value: Json): QueuePayload | null {
     (mediaType !== "movie" &&
       mediaType !== "tv" &&
       mediaType !== "season" &&
-      mediaType !== "episode" &&
-      mediaType !== "video_game")
+      mediaType !== "episode")
   ) {
     return null;
   }
@@ -226,9 +229,45 @@ async function handleQueueRequest(event: H3Event) {
 
     // Step 1: Pop a message based on queue selection / priority order
     // ponytail: check all quotas before dequeuing extract — if all models exhausted, keep element queued
-    const skipExtract = areAllLlmQuotasExhausted();
+    // A missing secret fails every request alike: leave the queue untouched (no read, no attempt
+    // consumed) so everything is processed once the secret is set.
+    const missingConfig = missingConfigByQueue();
+    const blockedByConfig = specificQueue ? missingConfig[specificQueue] : [];
+    if (specificQueue && blockedByConfig.length > 0) {
+      const now = Date.now();
+      const lastNotice = lastMissingConfigNoticeAt.get(specificQueue) ?? 0;
+      console.error(
+        `[QUEUE] ${specificQueue} paused: missing configuration ${blockedByConfig.join(", ")}`,
+      );
+      if (now - lastNotice >= MISSING_CONFIG_NOTICE_INTERVAL_MS) {
+        lastMissingConfigNoticeAt.set(specificQueue, now);
+        await sendDiscordAdminNotification(
+          "Queue Paused: Missing Configuration",
+          `Queue: ${specificQueue}\nMissing: ${blockedByConfig.join(", ")}\nAction: processing is paused and requests stay queued untouched until the secret is configured.`,
+          {
+            event,
+            url: "/admin/queue",
+            summary: `${specificQueue} paused · missing ${blockedByConfig.join(", ")}`,
+            queue: specificQueue,
+            color: 0xed4245,
+          },
+        );
+      }
+      return {
+        ok: false,
+        processed: 0,
+        results: [],
+        queue: specificQueue,
+        reason: "missing_config",
+        missing: blockedByConfig,
+        message: `${specificQueue} is paused: missing ${blockedByConfig.join(", ")} (requests remain queued)`,
+      };
+    }
+    const skipExtract = areAllLlmQuotasExhausted() || missingConfig.wiki_extract.length > 0;
     if (skipExtract) {
-      console.warn("[QUEUE] All LLM quotas exhausted (cached), skipping wiki_extract pop");
+      console.warn(
+        "[QUEUE] wiki_extract skipped: all LLM quotas exhausted (cached) or Gemini key missing",
+      );
     }
     let targetQueue: "wiki_extract" | "wiki_scan" = specificQueue ?? "wiki_extract";
     let queueRes: QueuePopResult;
@@ -272,7 +311,11 @@ async function handleQueueRequest(event: H3Event) {
       }
 
       // Priority 2: wiki_scan resolves metadata, then checks the current language page.
-      if (!queueRes.error && (!queueRes.data || queueRes.data.length === 0)) {
+      if (
+        missingConfig.wiki_scan.length === 0 &&
+        !queueRes.error &&
+        (!queueRes.data || queueRes.data.length === 0)
+      ) {
         popRpcName = "pop_media_queue_batch";
         queueRes = await supabaseAdmin.rpc("pop_media_queue_batch", {
           p_queue_name: "wiki_scan",
@@ -372,9 +415,7 @@ async function handleQueueRequest(event: H3Event) {
       const adminQueuePath = `/admin/queue?queue=${targetQueue}&status=all`;
       const notificationUrl = mediaPath ?? adminQueuePath;
       const mediaScope = [
-        { movie: "Film", tv: "Show", season: "Show", episode: "Show", video_game: "Game" }[
-          payload.media_type
-        ],
+        { movie: "Film", tv: "Show", season: "Show", episode: "Show" }[payload.media_type],
         ...(payload.season_number === undefined ? [] : [`S${payload.season_number}`]),
         ...(payload.episode_number === undefined ? [] : [`E${payload.episode_number}`]),
       ].join(" ");
@@ -397,6 +438,38 @@ async function handleQueueRequest(event: H3Event) {
         delaySeconds = 60,
         context?: { operation?: string; details?: string },
       ) => {
+        // A failure that never goes away (bad key, unreachable service, page that always breaks)
+        // must not retry forever: past the cap the request is archived with its error so it shows
+        // up under "Needs attention" instead of looping silently.
+        if (readCt >= MAX_RETRY_ATTEMPTS) {
+          const giveUpMessage = `Gave up after ${readCt} attempts: ${errorMsg}`;
+          const { data: archived, error: archiveError } = await supabaseAdmin.rpc(
+            "archive_media_queue_message_with_error",
+            { p_queue_name: targetQueue, p_msg_id: msgId, p_error: giveUpMessage },
+          );
+          if (!archiveError && archived === true) {
+            results.push({ id: msgId, ok: false, error: giveUpMessage });
+            await sendDiscordAdminNotification(
+              "Queue Item Failed",
+              `Media: **${mediaTitle}** (${payload.media_type}, TMDB ${payload.tmdb_id})\nQueue: ${targetQueue}\nOperation: ${context?.operation ?? "process queue item"}\nError: ${giveUpMessage}\nAction: archived as failed after ${readCt} attempts.`,
+              {
+                event,
+                subject: mediaTitle,
+                url: notificationUrl,
+                tag: scanTag,
+                summary: `Gave up after ${readCt} attempts: ${shortText(errorMsg, 110)}`,
+                fields: errorFields(context?.operation ?? "process queue item", errorMsg),
+                queue: queueStage,
+                color: 0xed4245,
+              },
+            );
+            return { ok: false, processed: 1, results, queue: targetQueue };
+          }
+          console.error(
+            `[QUEUE] Could not archive ${msgId} after ${readCt} attempts; retrying instead:`,
+            archiveError?.message ?? "archive was not confirmed",
+          );
+        }
         const { error } = await supabaseAdmin.rpc("delay_media_queue_message", {
           p_queue_name: targetQueue,
           p_msg_id: msgId,
@@ -465,71 +538,56 @@ async function handleQueueRequest(event: H3Event) {
           let posterPath = payload.poster_path;
 
           if (!wikiId) {
-            if (payload.media_type === "video_game") {
-              const igdbClient = useIgdbClient(cache);
-              const game = await igdbClient.getGame(payload.tmdb_id);
-              if (!game) throw new Error(`IGDB game ${payload.tmdb_id} not found`);
-              mediaTitle = game.name;
-              posterPath = game.cover?.image_id;
+            const tmdbType =
+              payload.media_type === "season" || payload.media_type === "episode"
+                ? "tv"
+                : payload.media_type;
 
-              const wikipediaCache = useWikipediaCache(cache);
-              const searchData = await wikipediaCache.searchWikidataEntities(game.name, "en");
-              const firstResult = searchData.search[0];
-              if (firstResult) {
-                wikiId = firstResult.id;
-              }
-            } else {
-              const tmdbType =
-                payload.media_type === "season" || payload.media_type === "episode"
-                  ? "tv"
-                  : payload.media_type;
+            const config = useRuntimeConfig(event);
+            const response = await fetchMediaRequest(
+              `https://api.themoviedb.org/3/${tmdbType}/${payload.tmdb_id}?append_to_response=external_ids`,
+              {
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${config.tmdbApiKey}`,
+                  Accept: "application/json",
+                },
+                signal: AbortSignal.timeout(5000),
+              },
+            );
 
-              const config = useRuntimeConfig(event);
-              const response = await fetchMediaRequest(
-                `https://api.themoviedb.org/3/${tmdbType}/${payload.tmdb_id}?append_to_response=external_ids`,
+            if (!response.ok) throw createMediaResponseError("TMDB", response);
+
+            const movie: unknown = await response.json();
+            mediaTitle =
+              getStringProperty(movie, "title") ||
+              getStringProperty(movie, "name") ||
+              "Unknown title";
+            wikiId = getStringProperty(readProperty(movie, "external_ids"), "wikidata_id");
+            posterPath = getStringProperty(movie, "poster_path");
+
+            if (readProperty(movie, "adult") === true) {
+              pendingArchiveIds.push(msgId);
+
+              await sendDiscordAdminNotification(
+                "Queue Discovery Skipped (18+ Adult Content)",
+                `**${mediaTitle}** (${payload.media_type} ${payload.tmdb_id}) is marked as adult content and was excluded.`,
                 {
-                  headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${config.tmdbApiKey}`,
-                    Accept: "application/json",
-                  },
-                  signal: AbortSignal.timeout(5000),
+                  event,
+                  subject: mediaTitle,
+                  url: notificationUrl,
+                  tag: scanTag,
+                  summary: "18+ content excluded",
+                  queue: queueStage,
+                  routine: true,
                 },
               );
 
-              if (!response.ok) throw createMediaResponseError("TMDB", response);
-
-              const movie: unknown = await response.json();
-              mediaTitle =
-                getStringProperty(movie, "title") ||
-                getStringProperty(movie, "name") ||
-                "Unknown title";
-              wikiId = getStringProperty(readProperty(movie, "external_ids"), "wikidata_id");
-              posterPath = getStringProperty(movie, "poster_path");
-
-              if (readProperty(movie, "adult") === true) {
-                pendingArchiveIds.push(msgId);
-
-                await sendDiscordAdminNotification(
-                  "Queue Discovery Skipped (18+ Adult Content)",
-                  `**${mediaTitle}** (${payload.media_type} ${payload.tmdb_id}) is marked as adult content and was excluded.`,
-                  {
-                    event,
-                    subject: mediaTitle,
-                    url: notificationUrl,
-                    tag: scanTag,
-                    summary: "18+ content excluded",
-                    queue: queueStage,
-                    routine: true,
-                  },
-                );
-
-                return {
-                  ok: true,
-                  processed: 1,
-                  results: [{ id: msgId, ok: true, changes: 0, note: "18+ skipped" }],
-                };
-              }
+              return {
+                ok: true,
+                processed: 1,
+                results: [{ id: msgId, ok: true, changes: 0, note: "18+ skipped" }],
+              };
             }
           }
 
@@ -758,40 +816,23 @@ async function handleQueueRequest(event: H3Event) {
 
           // Bypass only volatile Wikipedia section metadata so the queued check
           // validates against the page as it exists on this cron tick.
-          if (payload.media_type === "video_game") {
-            checkResult = await checkGameDubbingSections({
-              igdbId: payload.tmdb_id,
-              wikipediaLanguage,
-              ...(payload.wiki_id && payload.title && payload.page_title
-                ? {
-                    resolvedMetadata: {
-                      title: payload.title,
-                      wikiId: payload.wiki_id,
-                      pageTitle: payload.page_title,
-                    },
-                  }
-                : {}),
-              cache,
-            });
-          } else {
-            checkResult = await checkMediaDubbingSections({
-              tmdbId: payload.tmdb_id,
-              type: payload.media_type,
-              wikipediaLanguage,
-              seasonNumber: payload.season_number,
-              episodeNumber: payload.episode_number,
-              ...(payload.wiki_id && payload.title && payload.page_title
-                ? {
-                    resolvedMetadata: {
-                      title: payload.title,
-                      wikiId: payload.wiki_id,
-                      pageTitle: payload.page_title,
-                    },
-                  }
-                : {}),
-              cache,
-            });
-          }
+          checkResult = await checkMediaDubbingSections({
+            tmdbId: payload.tmdb_id,
+            type: payload.media_type,
+            wikipediaLanguage,
+            seasonNumber: payload.season_number,
+            episodeNumber: payload.episode_number,
+            ...(payload.wiki_id && payload.title && payload.page_title
+              ? {
+                  resolvedMetadata: {
+                    title: payload.title,
+                    wikiId: payload.wiki_id,
+                    pageTitle: payload.page_title,
+                  },
+                }
+              : {}),
+            cache,
+          });
 
           if (checkResult.title) {
             mediaTitle = checkResult.title;
@@ -1425,44 +1466,25 @@ async function handleQueueRequest(event: H3Event) {
           let extractResult: ExtractCreditsResult;
           // Bypass only volatile Wikipedia sections and wikitext so edits made
           // after the check stage cannot leave stale extraction input cached.
-          if (payload.media_type === "video_game") {
-            extractResult = await extractGameDubbingCredits({
-              igdbId: payload.tmdb_id,
-              wikipediaLanguage,
-              dubbingLanguage: valid.value.dubbingLanguage,
-              pageId,
-              sectionIndexes,
-              scanMetadata: {
-                title: payload.title,
-                wikiId: payload.wiki_id,
-                pageTitle: payload.page_title,
-                revisionId: payload.revision_id,
-                sectionHeadings: payload.section_headings,
-                posterPath: payload.poster_path,
-              },
-              cache,
-            });
-          } else {
-            extractResult = await extractMediaDubbingCredits({
-              tmdbId: payload.tmdb_id,
-              type: payload.media_type,
-              wikipediaLanguage,
-              dubbingLanguage: valid.value.dubbingLanguage,
-              pageId,
-              sectionIndexes,
-              seasonNumber: payload.season_number,
-              episodeNumber: payload.episode_number,
-              scanMetadata: {
-                title: payload.title,
-                wikiId: payload.wiki_id,
-                pageTitle: payload.page_title,
-                revisionId: payload.revision_id,
-                sectionHeadings: payload.section_headings,
-                posterPath: payload.poster_path,
-              },
-              cache,
-            });
-          }
+          extractResult = await extractMediaDubbingCredits({
+            tmdbId: payload.tmdb_id,
+            type: payload.media_type,
+            wikipediaLanguage,
+            dubbingLanguage: valid.value.dubbingLanguage,
+            pageId,
+            sectionIndexes,
+            seasonNumber: payload.season_number,
+            episodeNumber: payload.episode_number,
+            scanMetadata: {
+              title: payload.title,
+              wikiId: payload.wiki_id,
+              pageTitle: payload.page_title,
+              revisionId: payload.revision_id,
+              sectionHeadings: payload.section_headings,
+              posterPath: payload.poster_path,
+            },
+            cache,
+          });
 
           if (extractResult.title) {
             mediaTitle = extractResult.title;

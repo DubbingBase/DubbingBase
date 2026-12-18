@@ -7,6 +7,9 @@ const routeMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../auth", () => ({ requireAdmin: routeMocks.requireAdmin }));
+vi.mock("../queue-config", () => ({
+  missingConfigByQueue: () => ({ wiki_scan: ["NUXT_TMDB_API_KEY"], wiki_extract: [] }),
+}));
 vi.mock("../db/client", () => ({
   useSupabaseAdmin: () => ({ rpc: routeMocks.rpc }),
 }));
@@ -127,7 +130,11 @@ describe("GET /api/admin/queue", () => {
     const response = await getQueue("?projection=items&status=active");
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ items: [], stats: null });
+    await expect(response.json()).resolves.toEqual({
+      items: [],
+      stats: null,
+      missingConfig: { wiki_scan: ["NUXT_TMDB_API_KEY"], wiki_extract: [] },
+    });
     expect(routeMocks.rpc).toHaveBeenCalledExactlyOnceWith(
       "get_media_queue_items",
       expect.objectContaining({ p_status: "active" }),
@@ -141,7 +148,11 @@ describe("GET /api/admin/queue", () => {
     const response = await getQueue("?projection=stats");
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ items: [], stats });
+    await expect(response.json()).resolves.toEqual({
+      items: [],
+      stats,
+      missingConfig: { wiki_scan: ["NUXT_TMDB_API_KEY"], wiki_extract: [] },
+    });
     expect(routeMocks.rpc).toHaveBeenCalledExactlyOnceWith("get_media_queue_stats");
   });
 

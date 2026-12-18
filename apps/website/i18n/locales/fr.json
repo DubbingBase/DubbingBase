@@ -625,11 +625,6 @@
   },
   "game": {
     "details": "Détails du jeu",
-    "prepareCredits": "Extraire les crédits de doublage",
-    "prepareDialogTitle": "Extraire les crédits de doublage du jeu",
-    "prepareDialogDescription": "Choisissez l’édition Wikipédia à consulter et le projet régional de doublage auquel attribuer les crédits.",
-    "wikipediaSourceLanguage": "Langue source Wikipédia",
-    "wikipediaSourceHint": "Saisissez un code d’édition comme en ou fr.",
     "developer": "Développeur",
     "publisher": "Éditeur",
     "characters": "Personnages",
@@ -675,12 +670,12 @@
     "whoIsThis": "Qui est-ce ?",
     "unknownEntity": "Entité inconnue",
     "submitting": "Envoi en cours…",
-    "pointsToSilver": "Encore {points} pts avant Argent",
     "submitAndEarnPoints": "Envoyer et gagner des points",
     "yourProgress": "Votre progression",
     "signInForProgress": "Connectez-vous pour voir votre score et votre rang",
     "silverContributor": "Contributeur Argent",
     "points": "{points} pts",
+    "pointsToSilver": "Encore {points} pts avant Argent",
     "scoreUnavailable": "Impossible de charger votre score.",
     "communityActivity": "Contributions récentes de la communauté",
     "activityUnavailable": "Impossible de charger les contributions récentes.",
@@ -788,7 +783,6 @@
       "title": "File d’attente des médias",
       "description": "Gérez les demandes de médias en attente de traitement",
       "clearQueue": "Vider la file",
-      "startProcessing": "Lancer le traitement",
       "refreshQueue": "Actualiser",
       "loadingQueue": "Chargement de la file d’attente…",
       "noMediaRequests": "Aucune demande de média",
@@ -802,9 +796,6 @@
       "candidateSections": "Sections candidates",
       "seasonNumber": "Saison {number}",
       "episodeNumber": "Épisode {number}",
-      "processingStarted": "Traitement démarré",
-      "processingCompleted": "Traitement terminé",
-      "failedToProcess": "Échec du traitement",
       "clearingQueue": "Suppression de la file d’attente…",
       "cleared": "File d’attente vidée",
       "failedToClear": "Échec de la suppression",
@@ -853,7 +844,108 @@
       "wikiScan": "Analyse Wikipédia",
       "wikidataDiscovery": "Découverte Wikidata",
       "wikipedia": "Wikipédia",
-      "openWikidata": "Ouvrir Wikidata"
+      "openWikidata": "Ouvrir Wikidata",
+      "pipelineHelp": "Chaque demande est analysée sur Wikipédia, puis ses crédits sont extraits. Commencez par ce qui demande une décision.",
+      "attention": "À traiter",
+      "headlineStale": "{count} demande attend depuis plus de 24 h | {count} demandes attendent depuis plus de 24 h",
+      "headlineIdle": "Rien n'attend et rien n'a échoué récemment.",
+      "headlineMoving": "La file avance : {count} demande en cours ou en attente. | La file avance : {count} demandes en cours ou en attente.",
+      "oldestWaiting": "Plus ancienne demande en attente : {age}",
+      "runningNow": "Aucune demande en cours | {count} demande en cours | {count} demandes en cours",
+      "manualWaiting": "{count} demande manuelle en attente | {count} demandes manuelles en attente",
+      "recentFailures": "{count} échec récent pour {causes} cause — à examiner | {count} échecs récents pour {causes} causes — à examiner",
+      "stagesTitle": "Files",
+      "filterByStage": "Afficher uniquement cette file",
+      "failureRate": "{rate} % d'échecs",
+      "waiting": "En attente",
+      "running": "En cours",
+      "done": "Terminées",
+      "resetFilters": "Réinitialiser les filtres",
+      "failuresTitle": "Échecs récents par cause",
+      "failuresHelp": "Les {count} derniers échecs, regroupés. Corrigez d'abord la cause, puis relancez tout le groupe d'un coup.",
+      "affects": "Concerne",
+      "showGroup": "Afficher",
+      "showAllCauses": "Tout afficher",
+      "retryGroup": "Relancer {count}",
+      "retrying": "Relance {done} / {total}…",
+      "confirmRetryGroup": "Remettre {count} demandes en file ? Leurs échecs archivés sont remplacés par de nouvelles demandes.",
+      "retriedSummary": "{ok} remises en file, {failed} impossibles",
+      "outcomes": "Résultat",
+      "loadOlder": "Charger les demandes plus anciennes",
+      "attentionEmpty": "Aucun échec récent",
+      "attentionEmptyHelp": "Rien ne demande de décision pour l'instant.",
+      "noMatchingHelp": "Essayez de retirer un filtre.",
+      "automatic": "Automatique",
+      "needsHumanLook": "À vérifier",
+      "attempt": "Tentative {count}",
+      "waitingFor": "En attente depuis {age}",
+      "runningSince": "En cours, démarré il y a {age}",
+      "retryScheduled": "Échec {count} fois. Nouvel essai automatique ; archivée en échec après {max} tentatives.",
+      "retryingStatus": "Nouvel essai",
+      "pausedTitle": "Le traitement est en pause",
+      "pausedBody": "{stage} ne peut pas tourner : {keys} n’est pas configurée sur le serveur. Les demandes restent en file sans être touchées (aucune tentative consommée) et seront traitées dès que la clé sera définie.",
+      "languageLine": "Wikipédia {wikipedia} → doublage {dubbing}",
+      "languageWikipediaOnly": "Wikipédia {wikipedia}",
+      "age": {
+        "now": "à l'instant",
+        "minutes": "{count} min",
+        "hours": "{count} h",
+        "days": "{count} j"
+      },
+      "stage": {
+        "wiki_discovery": {
+          "name": "Découverte (ancienne)",
+          "help": "File historique, fusionnée dans l'analyse."
+        },
+        "wiki_scan": {
+          "name": "Analyse",
+          "help": "Trouve la page Wikipédia via Wikidata, puis lit ses sections pour chercher des crédits de doublage."
+        },
+        "wiki_check": {
+          "name": "Vérif. des sections (ancienne)",
+          "help": "File historique, fusionnée dans l'analyse."
+        },
+        "wiki_extract": {
+          "name": "Extraction",
+          "help": "Extrait les crédits avec le modèle de langage."
+        }
+      },
+      "outcome": {
+        "extraction_enqueued": {
+          "label": "Envoyé à l'extraction",
+          "meaning": "Des preuves de doublage ont été trouvées ; les crédits sont en cours d'extraction."
+        },
+        "no_candidate_sections": {
+          "label": "Aucune section doublage",
+          "meaning": "La page n'a aucune section susceptible de lister des crédits de doublage. Rien à importer."
+        },
+        "no_dubbing_evidence": {
+          "label": "Aucune preuve de doublage",
+          "meaning": "Les sections ont été lues mais aucune ne liste de doublage. Ouvrez la page si vous en attendez."
+        },
+        "no_regional_evidence": {
+          "label": "Région inconnue",
+          "meaning": "Des crédits de doublage existent mais rien n'indique de quelle version régionale (France, Québec…) ils relèvent."
+        },
+        "ambiguous_region": {
+          "label": "Région ambiguë",
+          "meaning": "Plusieurs doublages régionaux ont été trouvés et ne peuvent pas être distingués."
+        },
+        "target_conflict": {
+          "label": "Région différente",
+          "meaning": "La région de doublage détectée diffère de celle demandée."
+        },
+        "adult_content_excluded": {
+          "label": "Exclu (adulte)",
+          "meaning": "Les titres pour adultes ne sont pas importés."
+        }
+      },
+      "prioritize": "Passer en tête de file",
+      "prioritized": "Passée en tête : elle sera traitée ensuite",
+      "failedToPrioritize": "Priorisation impossible : la demande est peut-être déjà en cours",
+      "sortToggle": "Changer l'ordre de la liste",
+      "sortOldest": "Plus anciennes d'abord (ordre de traitement)",
+      "sortNewest": "Plus récentes d'abord"
     },
     "auditLogs": {
       "title": "Journaux d’audit",

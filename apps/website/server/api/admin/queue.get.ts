@@ -1,5 +1,6 @@
 import { defineAdminHandler } from "../../utils/auth-handlers";
 import { useSupabaseAdmin } from "../../utils/db/client";
+import { missingConfigByQueue } from "../../utils/queue-config";
 const QUEUE_NAMES = ["wiki_scan", "wiki_discovery", "wiki_check", "wiki_extract"] as const;
 const QUEUE_STATUSES = [
   "active",
@@ -84,5 +85,6 @@ export default defineAdminHandler(async (event) => {
     (item) => !queueName || item.queue_name === queueName,
   );
 
-  return { items, stats: statsResult?.data ?? null };
+  // Secrets the workers need: while one is missing the queue is paused, not failing.
+  return { items, stats: statsResult?.data ?? null, missingConfig: missingConfigByQueue() };
 });

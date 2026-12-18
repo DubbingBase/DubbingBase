@@ -7,12 +7,6 @@ import {
 
 type Validated<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-export interface PrepareGameInput {
-  igdbId: number;
-  wikipediaLanguage: string;
-  dubbingLanguage: DubbingLanguage;
-}
-
 export interface PrepareMediaInput {
   tmdbId: number;
   type: "movie" | "tv" | "season" | "episode";
@@ -38,38 +32,6 @@ function sourceLanguageFrom(value: unknown): string | null {
   const wikipediaLanguage =
     readProperty(value, "wikipedia_language") ?? readProperty(value, "language");
   return isWikipediaLanguage(wikipediaLanguage) ? wikipediaLanguage : null;
-}
-
-export function validatePrepareGamePayload(payload: unknown): Validated<PrepareGameInput> {
-  const igdbId = positiveInteger(readProperty(payload, "igdbId"));
-  if (igdbId === null) return { ok: false, reason: "igdbId must be a number" };
-  const wikipediaLanguage = sourceLanguageFrom(payload);
-  if (!wikipediaLanguage) {
-    return {
-      ok: false,
-      reason: "A valid Wikipedia source language is required",
-    };
-  }
-  const dubbingLanguage = readProperty(payload, "dubbing_language");
-  if (!isDubbingLanguage(dubbingLanguage)) {
-    return {
-      ok: false,
-      reason: "A regional dubbing language is required (for example fr-FR)",
-    };
-  }
-  return {
-    ok: true,
-    value: { igdbId, wikipediaLanguage, dubbingLanguage },
-  };
-}
-
-export async function prepareGameFromPayload<T>(
-  payload: unknown,
-  prepare: (input: PrepareGameInput) => Promise<T>,
-): Promise<Validated<T>> {
-  const valid = validatePrepareGamePayload(payload);
-  if (!valid.ok) return valid;
-  return { ok: true, value: await prepare(valid.value) };
 }
 
 export function validatePrepareMediaPayload(payload: unknown): Validated<PrepareMediaInput> {

@@ -41,17 +41,6 @@
         />
 
         <ClientOnly>
-          <DetailsActionButton
-            v-if="isAdmin"
-            hover="primary"
-            :disabled="isPreparing"
-            @click="showPrepareDialog = true"
-          >
-            <Loader2Icon v-if="isPreparing" class="w-4 h-4 animate-spin" />
-            <Gamepad2Icon v-else class="w-4 h-4" />
-            <span class="hidden sm:inline">{{ $t("game.prepareCredits") }}</span>
-          </DetailsActionButton>
-
           <DetailsEditLink
             v-if="isAdmin && game?.id"
             :to="
@@ -64,8 +53,6 @@
             :label="$t('common.edit')"
           />
         </ClientOnly>
-
-        <ForceEnqueueButton v-if="game?.id" media-type="video_game" :media-id="game.id" />
 
         <DetailsReportButton @click="isReportModalOpen = true" />
       </template>
@@ -324,73 +311,6 @@
     </div>
 
     <ReportModal v-model:open="isReportModalOpen" :target-url="currentUrl" />
-
-    <div
-      v-if="showPrepareDialog && isAdmin"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-      role="presentation"
-      @click.self="showPrepareDialog = false"
-    >
-      <form
-        class="w-full max-w-lg space-y-5 rounded-2xl border theme-border theme-surface-overlay p-6 shadow-2xl"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="prepare-game-dialog-title"
-        @submit.prevent="triggerPrepareGame"
-      >
-        <div class="space-y-2">
-          <h2 id="prepare-game-dialog-title" class="text-lg font-bold theme-text">
-            {{ $t("game.prepareDialogTitle") }}
-          </h2>
-          <p class="text-sm theme-text-muted">
-            {{ $t("game.prepareDialogDescription") }}
-          </p>
-        </div>
-        <label for="prepare-game-wikipedia-language" class="block space-y-2">
-          <span class="text-sm font-semibold theme-text">
-            {{ $t("game.wikipediaSourceLanguage") }}
-          </span>
-          <input
-            id="prepare-game-wikipedia-language"
-            v-model="prepareWikipediaLanguage"
-            type="text"
-            required
-            pattern="[a-z][a-z0-9-]*"
-            autocomplete="off"
-            class="w-full rounded-xl border theme-border theme-input px-4 py-2.5 text-sm theme-text"
-          />
-          <span class="block text-xs theme-text-muted">
-            {{ $t("game.wikipediaSourceHint") }}
-          </span>
-        </label>
-        <label for="prepare-game-dubbing-language" class="block space-y-2">
-          <span class="text-sm font-semibold theme-text">
-            {{ $t("admin.regionalDubbingLanguage") }}
-          </span>
-          <AdminLanguageSelect
-            id="prepare-game-dubbing-language"
-            v-model="prepareDubbingLanguage"
-            required
-          />
-        </label>
-        <div class="flex justify-end gap-3">
-          <button
-            type="button"
-            class="rounded-xl border theme-border px-4 py-2 text-sm theme-text"
-            @click="showPrepareDialog = false"
-          >
-            {{ $t("common.cancel") }}
-          </button>
-          <button
-            type="submit"
-            :disabled="isPreparing || !canPrepareGame"
-            class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            {{ $t("game.prepareCredits") }}
-          </button>
-        </div>
-      </form>
-    </div>
   </div>
 </template>
 
@@ -403,7 +323,6 @@ import { useCastCrewTabs } from "~/composables/useCastCrewTabs";
 import MediaDetailsLayout from "../../components/layout/MediaDetailsLayout.vue";
 import DetailsDubTabs from "../../components/layout/details/DetailsDubTabs.vue";
 import DetailsStudioLink from "../../components/layout/details/DetailsStudioLink.vue";
-import DetailsActionButton from "../../components/layout/details/DetailsActionButton.vue";
 import DetailsEditLink from "../../components/layout/details/DetailsEditLink.vue";
 import DetailsReportButton from "../../components/layout/details/DetailsReportButton.vue";
 import DetailsMetaChip from "../../components/layout/details/DetailsMetaChip.vue";
@@ -421,7 +340,6 @@ import {
   formatGameDetailCastCards,
   resolveDetailCollectionProject,
 } from "@app/shared-logic";
-import { buildPrepareGameRequest } from "./prepare-game-request";
 import { MEDIA_CAST_PAGE_SIZE } from "../../utils/media-cast";
 
 interface GameDubbingWork {
@@ -448,8 +366,6 @@ import {
   CodeXmlIcon,
   UserIcon,
   MicIcon,
-  Gamepad2Icon,
-  Loader2Icon,
   MegaphoneIcon,
   StarIcon,
 } from "lucide-vue-next";
@@ -479,25 +395,12 @@ const currentUrl = computed(() => new URL(route.fullPath, siteUrl).href);
 
 const { isAdmin } = useClientUser();
 
-const isPreparing = ref(false);
-const showPrepareDialog = ref(false);
-const prepareWikipediaLanguage = ref("");
-const prepareDubbingLanguage = ref("");
-const canPrepareGame = computed(
-  () =>
-    buildPrepareGameRequest(
-      Number(gameId),
-      prepareWikipediaLanguage.value,
-      prepareDubbingLanguage.value,
-    ) !== null,
-);
-
 const { locale, t } = useI18n();
 const localePath = useLocalePath();
 const pageUrl = computed(() => absoluteUrl(siteUrl, localePath(`/game/${gameId}`)));
 
 const cacheKey = `game-${gameId}-${locale.value}`;
-const { data, pending, refresh, error } = await useAsyncData(
+const { data, pending, error } = await useAsyncData(
   cacheKey,
   () => fetchGameData(gameId, locale.value, "media-page"),
   {
@@ -628,35 +531,6 @@ const castItems = computed(() =>
       : undefined,
   })),
 );
-
-async function triggerPrepareGame() {
-  const body = buildPrepareGameRequest(
-    Number(gameId),
-    prepareWikipediaLanguage.value,
-    prepareDubbingLanguage.value,
-  );
-  if (!isAdmin.value || !body) return;
-  isPreparing.value = true;
-  try {
-    const result = await $fetch("/api/prepare_game", {
-      method: "POST",
-      body,
-    });
-    if (result.ok) {
-      console.info(
-        `[prepare_game] LLM: ${result.llmModel ?? "unknown"} | ${result.note ?? `${result.creditsAdded} credits added`}`,
-      );
-      showPrepareDialog.value = false;
-    } else {
-      console.error("prepare_game failed:", result.error);
-    }
-    await refresh();
-  } catch (err) {
-    console.error("prepare_game failed:", err);
-  } finally {
-    isPreparing.value = false;
-  }
-}
 
 useOgImage(
   () => ({ type: "game", id: Number(gameId) }),

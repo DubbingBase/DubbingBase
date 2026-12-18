@@ -49,10 +49,23 @@ async function post(body: unknown): Promise<Response> {
 }
 
 describe("POST /api/media-queue", () => {
-  it("uses the authenticated user as requested_by instead of a body-supplied identity", async () => {
+  it("refuses a media type that has no Wikipedia scan, such as a video game", async () => {
     const response = await post({
       action: "enqueue",
       mediaType: "video_game",
+      mediaId: 42,
+      wikipedia_language: "en",
+      dubbing_language: "en-US",
+    });
+
+    expect(response.status).toBe(400);
+    expect(routeMocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("uses the authenticated user as requested_by instead of a body-supplied identity", async () => {
+    const response = await post({
+      action: "enqueue",
+      mediaType: "movie",
       mediaId: 42,
       wikipedia_language: "en",
       dubbing_language: "en-US",
@@ -61,7 +74,7 @@ describe("POST /api/media-queue", () => {
 
     expect(response.status).toBe(200);
     expect(routeMocks.rpc).toHaveBeenCalledWith("enqueue_media_fetch", {
-      p_media_type: "video_game",
+      p_media_type: "movie",
       p_tmdb_id: 42,
       p_season_number: undefined,
       p_episode_number: undefined,
@@ -80,7 +93,7 @@ describe("POST /api/media-queue", () => {
 
     const response = await post({
       action: "enqueue",
-      mediaType: "video_game",
+      mediaType: "movie",
       mediaId: 42,
       wikipedia_language: "en",
     });
@@ -92,7 +105,7 @@ describe("POST /api/media-queue", () => {
   it("rejects Simple Wikipedia as a source before writing to the queue", async () => {
     const response = await post({
       action: "enqueue",
-      mediaType: "video_game",
+      mediaType: "movie",
       mediaId: 42,
       wikipedia_language: "simple",
       dubbing_language: "en-US",

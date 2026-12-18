@@ -22,10 +22,10 @@ function getGeminiModelChain(): string[] {
   return ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 }
 
-function getGoogleApiKey(): string {
+function resolveGoogleApiKey(): string {
   const config = useRuntimeConfig();
   const globalEnv = getGlobalEnv();
-  const apiKey =
+  return (
     asString(config.googleAiKey) ||
     globalEnv?.NUXT_GOOGLE_AI_KEY ||
     globalEnv?.GOOGLE_AI_KEY ||
@@ -33,7 +33,17 @@ function getGoogleApiKey(): string {
     process.env.NUXT_GOOGLE_AI_KEY ||
     process.env.GOOGLE_AI_KEY ||
     process.env.GEMINI_API_KEY ||
-    "";
+    ""
+  );
+}
+
+/** Whether a Gemini key is configured, without throwing like the generation calls do. */
+export function hasGoogleApiKey(): boolean {
+  return resolveGoogleApiKey() !== "";
+}
+
+function getGoogleApiKey(): string {
+  const apiKey = resolveGoogleApiKey();
   if (!apiKey) throw new Error("Google AI / Gemini API key is not configured (NUXT_GOOGLE_AI_KEY)");
   return apiKey;
 }
