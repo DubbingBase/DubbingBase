@@ -1,5 +1,6 @@
 /** Presentation row for the cast workspace; independent of any media type's storage shape. */
 export interface CastWorkspaceRow {
+  persisted?: boolean;
   key: string;
   characterName: string;
   characterImage: string | null;

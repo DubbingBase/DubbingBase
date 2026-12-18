@@ -66,7 +66,7 @@
         />
 
         <DetailsEditLink
-          v-show="isAdmin && !isOriginalVersion"
+          v-show="(isAdmin || (canEditProjects && activeDubId)) && !isOriginalVersion"
           :to="
             localePath(
               activeDubId
@@ -445,6 +445,7 @@ const siteUrl = useSiteConfig().url;
 const currentUrl = computed(() => new URL(route.fullPath, siteUrl).href);
 
 const user = useSupabaseUser();
+const { canEditProjects } = useClientUser();
 const isAdmin = computed(() => {
   return user.value?.app_metadata?.role === "admin";
 });

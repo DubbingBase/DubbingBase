@@ -31,6 +31,7 @@
           }}</span>
         </AppFilterChip>
         <AppFilterChip
+          v-if="!trustedEditor"
           :to="localePath(`${projectsBasePath}/projects/new`)"
           :selected="projectIdParam === 'new'"
           dashed
@@ -150,6 +151,7 @@ const emit = defineEmits<{ submit: [] }>();
 const section = defineModel<EditorSection>("section", { default: "cast" });
 
 const language = defineModel<string>("language", { default: "" });
+const { trustedEditor } = useClientUser();
 const isCreating = computed(() => !props.projectIdParam || props.projectIdParam === "new");
 
 const { t } = useI18n();
@@ -163,6 +165,10 @@ const sections = computed<SectionItem[]>(() => {
     { id: "crew", label: t("projectEditor.sectionCrew"), count: null },
     { id: "settings", label: t("projectEditor.sectionSettings"), count: null },
   ];
-  return all.filter((item) => !props.hiddenSections?.includes(item.id));
+  return all.filter(
+    (item) =>
+      !props.hiddenSections?.includes(item.id) &&
+      (!trustedEditor.value || item.id === "crew" || item.id === "cast"),
+  );
 });
 </script>

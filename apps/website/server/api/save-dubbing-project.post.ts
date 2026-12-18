@@ -1,5 +1,5 @@
 import type { H3Event as H3EventType } from "h3";
-import { defineAdminHandler } from "../utils/auth-handlers";
+import { defineUserHandler } from "../utils/auth-handlers";
 import { useSupabaseAdmin } from "../utils/db/client";
 import { invalidateKnownContentIds } from "../utils/db/known-content-ids";
 import { useIgdbClient, useOpenLibraryClient, usePodcastClient, useTmdbClient } from "../utils";
@@ -17,6 +17,8 @@ import {
 import { eqMediaRef, isRecord } from "@app/shared-logic";
 import { findTmdbCastEntry } from "../utils/api-v1/movie-characters";
 import { findTmdbCreditRole } from "../utils/api-v1/show-characters";
+
+import { canEditCatalog } from "../../src/utils/catalog-editor-access";
 
 function projectSaveError(statusCode: number, message: string) {
   return createError({ statusCode, statusMessage: message, message });
@@ -542,11 +544,42 @@ async function validateExternalReferences(body: ProjectSaveBody, event: H3EventT
   }
 }
 
-export default defineAdminHandler(async (event, user) => {
+export default defineUserHandler(async (event, user) => {
+  if (!canEditCatalog(user.app_metadata))
+    throw projectSaveError(403, "Catalog editor access required");
   const body = parseBody(await readBody(event));
+  const admin = user.app_metadata?.role === "admin";
+  if (!admin && (body.project_id === null || body.cast.some((row) => row.remove))) {
+    throw projectSaveError(
+      403,
+      "Trusted editors can only add or correct credits on existing projects",
+    );
+  }
   await validateExternalReferences(body, event);
 
   const supabase = event.context.supabaseAdmin || useSupabaseAdmin(event);
+  // The trusted path never calls character-creation RPCs. Keep source-validated draft
+  // names on the credit itself; already-catalogued character references are preserved.
+  if (!admin) {
+    for (const row of body.cast) {
+      for (const [field, drafts] of [
+        ["movie_character_id", body.new_movie_characters],
+        ["show_character_id", body.new_show_characters],
+        ["game_character_id", body.new_game_characters],
+      ] as const) {
+        const id = row[field];
+        const draft = id && drafts?.[id];
+        if (!draft) continue;
+        if (row.expected?.[field])
+          throw projectSaveError(
+            403,
+            "Cannot replace a linked character with an unregistered role",
+          );
+        row.character_name = typeof draft === "string" ? draft : draft.name;
+        delete row[field];
+      }
+    }
+  }
   const args = {
     p_actor_id: user.id,
     p_request_id: body.request_id,
@@ -556,22 +589,23 @@ export default defineAdminHandler(async (event, user) => {
     p_crew: body.crew,
     p_cast: body.cast,
   };
-  const { data, error } = body.new_game_characters
-    ? await supabase.rpc("save_dubbing_project_editor_with_characters", {
-        ...args,
-        p_new_game_characters: body.new_game_characters,
-      })
-    : body.new_movie_characters
-      ? await supabase.rpc("save_dubbing_project_editor_with_movie_characters", {
+  const { data, error } =
+    admin && body.new_game_characters
+      ? await supabase.rpc("save_dubbing_project_editor_with_characters", {
           ...args,
-          p_new_movie_characters: body.new_movie_characters,
+          p_new_game_characters: body.new_game_characters,
         })
-      : body.new_show_characters
-        ? await supabase.rpc("save_dubbing_project_editor_with_show_characters", {
+      : admin && body.new_movie_characters
+        ? await supabase.rpc("save_dubbing_project_editor_with_movie_characters", {
             ...args,
-            p_new_show_characters: body.new_show_characters,
+            p_new_movie_characters: body.new_movie_characters,
           })
-        : await supabase.rpc("save_dubbing_project_editor", args);
+        : admin && body.new_show_characters
+          ? await supabase.rpc("save_dubbing_project_editor_with_show_characters", {
+              ...args,
+              p_new_show_characters: body.new_show_characters,
+            })
+          : await supabase.rpc("save_dubbing_project_editor", args);
 
   if (error) {
     if (error.code === "42501") {

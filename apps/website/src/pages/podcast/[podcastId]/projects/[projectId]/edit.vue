@@ -3,5 +3,5 @@
 <script setup lang="ts">
 import PodcastProjectEditor from "~/components/admin/editors/PodcastProjectEditor.vue";
 
-definePageMeta({ middleware: "admin" });
+definePageMeta({ middleware: "catalog-editor" });
 </script>

@@ -48,7 +48,7 @@
 
         <ClientOnly>
           <DetailsEditLink
-            v-if="isAdmin"
+            v-if="isAdmin || (canEditProjects && activeDubId)"
             :to="
               localePath(
                 podcast?.id
@@ -162,7 +162,7 @@ const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
-const { isAdmin } = useClientUser();
+const { isAdmin, canEditProjects } = useClientUser();
 
 const podcastId = computed(() => {
   const idParam = route.params.id;

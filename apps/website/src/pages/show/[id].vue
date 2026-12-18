@@ -62,7 +62,7 @@
         />
 
         <DetailsEditLink
-          v-if="isAdmin && serie?.id && !isOriginalVersion"
+          v-if="(isAdmin || (canEditProjects && activeDubId)) && serie?.id && !isOriginalVersion"
           :to="
             localePath(
               activeDubId
@@ -481,7 +481,7 @@ const showId = computed(
 const siteUrl = useSiteConfig().url;
 const currentUrl = computed(() => new URL(route.fullPath, siteUrl).href);
 
-const { isAdmin } = useClientUser();
+const { isAdmin, canEditProjects } = useClientUser();
 
 const { locale, t } = useI18n();
 const localePath = useLocalePath();

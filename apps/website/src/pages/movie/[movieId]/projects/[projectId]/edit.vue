@@ -3,5 +3,5 @@
 <script setup lang="ts">
 import MovieProjectEditor from "~/components/admin/editors/MovieProjectEditor.vue";
 
-definePageMeta({ middleware: "admin" });
+definePageMeta({ middleware: "catalog-editor" });
 </script>

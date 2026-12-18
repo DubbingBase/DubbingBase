@@ -1,13 +1,13 @@
 <template>
   <AdminFormCard :title="title" :description="description">
     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-      <AdminFormField :label="studioLabel">
+      <AdminFormField v-if="!trustedEditor" :label="studioLabel">
         <AdminAsyncAutocomplete
           v-model="studioId"
           :options="studioOptions"
           :search-fn="lookups.searchStudios"
           :placeholder="$t('projectEditor.searchStudio')"
-          :allow-create="true"
+          :allow-create="!trustedEditor"
           :display-fn="lookups.studioLabel"
           @create="(query: string) => emit('createStudio', query, (id: number) => (studioId = id))"
         />
@@ -19,7 +19,7 @@
           :options="voiceActorOptions"
           :search-fn="lookups.searchVoiceActors"
           :placeholder="$t('projectEditor.searchVoiceActor')"
-          :allow-create="true"
+          :allow-create="!trustedEditor"
           :display-fn="lookups.voiceActorLabel"
           @update:model-value="
             (value: string | number | null) =>
@@ -36,6 +36,7 @@
 </template>
 
 <script setup lang="ts">
+const { trustedEditor } = useClientUser();
 import type { AdminLookupOption, AdminLookups } from "~/composables/useAdminLookups";
 
 export interface CrewFieldDefinition {

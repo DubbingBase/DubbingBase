@@ -20,6 +20,7 @@ export const useSimpleCastWorkspace = (
   const castView = computed<CastWorkspaceRow[]>(() =>
     castList.value.map((row) => ({
       key: row.key,
+      persisted: row.id !== undefined,
       characterName: row.character_name,
       characterImage: null,
       originalActorName: "",

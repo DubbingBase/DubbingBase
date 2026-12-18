@@ -26,7 +26,7 @@
       <div class="space-y-4">
         <!-- One order per game, shared by every language; saved on its own, not with the project. -->
         <AdminGameCastOrderCard
-          v-if="igdbGameId"
+          v-if="igdbGameId && !trustedEditor"
           :game-id="igdbGameId"
           :characters="castOrderCatalog"
           :project-character-ids="projectCharacterIds"
@@ -704,9 +704,11 @@ const projectCharacterIds = computed(() => [
   ),
 ]);
 
+const { trustedEditor } = useClientUser();
 const castView = computed<CastWorkspaceRow[]>(() =>
   castRows.value.map((row) => ({
     key: row.key,
+    persisted: row.id !== undefined,
     characterName: row.character_name || getCharacterName(row.character_ref),
     characterImage: characterImageById(row.character_ref),
     originalActorName: "",
