@@ -1,6 +1,8 @@
 import { createClient, type User } from "@supabase/supabase-js";
 import { createError, getHeader, type H3Event } from "h3";
 import { hasSupabaseAuthCookie } from "./auth-session";
+import { resilientSupabaseFetch } from "./db/resilient-fetch";
+import { asString } from "./narrow";
 
 /**
  * Resolves the signed-in user lazily, only for handlers that ask for it, so
@@ -18,14 +20,17 @@ export async function resolveUser(event: H3Event): Promise<User | null> {
 
   if (
     !token &&
-    !hasSupabaseAuthCookie(getHeader(event, "cookie"), config.public.supabase.cookiePrefix)
+    !hasSupabaseAuthCookie(
+      getHeader(event, "cookie"),
+      asString(config.public.supabase.cookiePrefix),
+    )
   ) {
     return null;
   }
 
   if (token) {
     const supabase = createClient(config.supabaseUrl, config.public.supabaseKey, {
-      global: { headers: { Authorization: `Bearer ${token}` } },
+      global: { headers: { Authorization: `Bearer ${token}` }, fetch: resilientSupabaseFetch },
     });
 
     try {

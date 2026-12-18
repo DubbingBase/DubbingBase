@@ -2,6 +2,7 @@ import { asString } from "../narrow";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { H3Event } from "h3";
 import type { Database } from "@app/shared-logic";
+import { resilientSupabaseFetch } from "./resilient-fetch";
 
 let adminClient: SupabaseClient<Database> | null = null;
 
@@ -27,7 +28,7 @@ export function useSupabaseAdmin(event?: H3Event): SupabaseClient<Database> {
         "Supabase URL is not configured. Set NUXT_SUPABASE_URL or supabaseUrl in runtimeConfig.",
       );
     }
-    adminClient = createClient<Database>(url, key);
+    adminClient = createClient<Database>(url, key, { global: { fetch: resilientSupabaseFetch } });
   }
   return adminClient;
 }

@@ -1,5 +1,8 @@
 import { removeResponseHeader, setHeader, type H3Event } from "h3";
 
+/** Cloudflare may answer from a stale copy for this long when the origin returns a 5xx. */
+const EDGE_STALE_IF_ERROR = 604800;
+
 export const NO_STORE_CACHE_CONTROL = "no-store, no-cache, must-revalidate";
 
 const CACHE_PROFILES = {
@@ -64,7 +67,7 @@ export function getPublicCacheControl(profile: CacheProfile): string {
 
 export function getCloudflareCacheControl(profile: CacheProfile): string {
   const { edgeMaxAge, edgeStaleWhileRevalidate } = CACHE_PROFILES[profile];
-  return `public, max-age=${edgeMaxAge}, stale-while-revalidate=${edgeStaleWhileRevalidate}`;
+  return `public, max-age=${edgeMaxAge}, stale-while-revalidate=${edgeStaleWhileRevalidate}, stale-if-error=${EDGE_STALE_IF_ERROR}`;
 }
 
 export function setNoCacheHeaders(event: H3Event): void {
