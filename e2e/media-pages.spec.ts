@@ -44,6 +44,24 @@ function getAttribute(tag: string, name: string): string {
   return tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1] || "";
 }
 
+const QUEBEC_PROJECT_ID = 22066;
+
+function largerQuebecDub<
+  Project extends {
+    id: number;
+    language: string;
+    studio_data: { name: string };
+    works: { id: number }[];
+  },
+>(france: Project): Project {
+  const quebec = structuredClone(france);
+  quebec.id = QUEBEC_PROJECT_ID;
+  quebec.language = "fr-CA";
+  quebec.studio_data.name = "Studio test Québec";
+  quebec.works.push({ ...quebec.works[0], id: 220660 });
+  return quebec;
+}
+
 test.describe("Media Detail Pages", () => {
   test.beforeEach(async ({ page }) => {
     test.setTimeout(60000);
@@ -93,22 +111,6 @@ test.describe("Media Detail Pages", () => {
   }) => {
     const movie = structuredClone(MOCK_MOVIE);
     const show = structuredClone(MOCK_SHOW);
-    const quebecProjectId = 22066;
-    function largerQuebecDub<
-      Project extends {
-        id: number;
-        language: string;
-        studio_data: { name: string };
-        works: { id: number }[];
-      },
-    >(france: Project): Project {
-      const quebec = structuredClone(france);
-      quebec.id = quebecProjectId;
-      quebec.language = "fr-CA";
-      quebec.studio_data.name = "Studio test Québec";
-      quebec.works.push({ ...quebec.works[0], id: 220660 });
-      return quebec;
-    }
     movie.dubbingProjects.push(largerQuebecDub(movie.dubbingProjects[0]));
     show.dubbingProjects.push(largerQuebecDub(show.dubbingProjects[0]));
 
@@ -121,9 +123,68 @@ test.describe("Media Detail Pages", () => {
       await expect(page.getByText("Dubbing Brothers", { exact: true })).toBeVisible();
       await expect(page.getByText("Studio test Québec", { exact: true })).toHaveCount(0);
 
-      await navigateClientSide(page, `${path}?dub=${quebecProjectId}`);
+      await navigateClientSide(page, `${path}?dub=${QUEBEC_PROJECT_ID}`);
       await expect(page.getByText("Studio test Québec", { exact: true })).toBeVisible();
     }
+  });
+
+  test("suggests the browser's regional dub without rewriting the URL or head, and remembers clicks", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "languages", { value: ["fr-CA", "fr"] });
+    });
+
+    const movie = structuredClone(MOCK_MOVIE);
+    const quebecMovieDub = largerQuebecDub(movie.dubbingProjects[0]);
+    movie.dubbingProjects.push(quebecMovieDub);
+    const show = structuredClone(MOCK_SHOW);
+    show.dubbingProjects.push(largerQuebecDub(show.dubbingProjects[0]));
+
+    await page.goto("/show/1396", { waitUntil: "domcontentloaded" });
+    await waitForVueHydration(page);
+    await setupMockApi(page, { movie, show });
+
+    const filmPath = "/fr/movie/85";
+    const showPath = "/fr/show/1396";
+    const france = page.getByText("Dubbing Brothers", { exact: true });
+    const quebec = page.getByText("Studio test Québec", { exact: true });
+    const savedRegion = () => page.evaluate(() => localStorage.getItem("dubbingbase-french-dub"));
+    const description = page.locator('meta[name="description"]');
+    const franceTab = page.locator(`a[href="${filmPath}?dub=8501"]`);
+
+    await navigateClientSide(page, `${filmPath}?dub=8501`);
+    await expect(france).toBeVisible();
+    expect(await savedRegion()).toBeNull();
+    const publicTitle = await page.title();
+    const publicDescription = (await description.getAttribute("content")) ?? "";
+
+    await navigateClientSide(page, filmPath);
+    await expect(quebec).toBeVisible();
+    await expect(page).toHaveURL(/\/fr\/movie\/85$/);
+    await expect(page).toHaveTitle(publicTitle);
+    await expect(description).toHaveAttribute("content", publicDescription);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      "https://dubbingbase.com/fr/movie/85",
+    );
+    expect(await savedRegion()).toBeNull();
+
+    await franceTab.click();
+    await expect(france).toBeVisible();
+    expect(await savedRegion()).toBe("fr-fr");
+    await navigateClientSide(page, `${showPath}?dub=${QUEBEC_PROJECT_ID}`);
+    await expect(quebec).toBeVisible();
+    expect(await savedRegion()).toBe("fr-fr");
+
+    await navigateClientSide(page, showPath);
+    await expect(france).toBeVisible();
+    await expect(page).toHaveURL(/\/fr\/show\/1396$/);
+
+    await setupMockApi(page, { movie: { ...movie, dubbingProjects: [quebecMovieDub] }, show });
+    await navigateClientSide(page, "/fr/movie/671");
+    await expect(quebec).toBeVisible();
+    expect(await savedRegion()).toBe("fr-fr");
   });
 
   test("shows original cast separately from a real same-language dub", async ({
