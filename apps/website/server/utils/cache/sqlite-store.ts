@@ -57,6 +57,7 @@ export class SqliteCache {
       CREATE TABLE IF NOT EXISTS search_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS search_cache_expiry ON search_cache (expires_at, key);
       CREATE TABLE IF NOT EXISTS task_lease (name TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS owned_lease (name TEXT PRIMARY KEY, holder TEXT NOT NULL, expires_at INTEGER NOT NULL);
     `);
   }
 
@@ -74,6 +75,28 @@ export class SqliteCache {
       )
       .run(name, now + ttlMs, now);
     return Number(result.changes) === 1;
+  }
+
+  /**
+   * Claims or renews `name` for `holder`. Unlike `acquireLease`, the current holder can extend its
+   * own lease, which a long-running loop needs to keep a lease alive. Another holder wins only
+   * once the lease has expired or was released.
+   */
+  claimOwnedLease(name: string, holder: string, ttlMs: number): boolean {
+    const now = Date.now();
+    const result = this.db
+      .prepare(
+        "INSERT INTO owned_lease (name, holder, expires_at) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET holder = excluded.holder, expires_at = excluded.expires_at WHERE owned_lease.holder = excluded.holder OR owned_lease.expires_at <= ?",
+      )
+      .run(name, holder, now + ttlMs, now);
+    return Number(result.changes) === 1;
+  }
+
+  /** Lets the next claimant take over at once instead of waiting for the lease to expire. */
+  releaseOwnedLease(name: string, holder: string): void {
+    this.db
+      .prepare("UPDATE owned_lease SET expires_at = 0 WHERE name = ? AND holder = ?")
+      .run(name, holder);
   }
 
   readonly kv: CacheKv = {

@@ -33,9 +33,10 @@ Each worker is a full copy of the app, so budget memory per worker (about 1.5 GB
 load on the current VPS, which has 7.6 GB and no swap). Watch `free -h` after enabling it and lower
 the value if available memory drops under 1 GB.
 
-Every worker starts its own cron timers. `dispatcher` and `enqueue-trending-media` therefore take a
+Every worker starts its own cron timers and its own queue worker. `enqueue-trending-media` takes a
 lease in the shared SQLite file first (`SqliteCache.acquireLease`), so one worker runs each tick,
-and so does the cache sweep. In-flight request sharing and the in-memory preview cache are
+and so does the cache sweep. The queue worker takes a renewable lease (see "Scheduled tasks and the
+queue worker"). In-flight request sharing and the in-memory preview cache are
 per worker, so a request can reach a provider up to once per worker. The SQLite connection waits up
 to 5 seconds for a competing write instead of failing with `SQLITE_BUSY`.
 
@@ -206,23 +207,35 @@ runners must be able to reach its SSH port.
    eligible public pages.
 7. Point an uptime check at `https://dubbingbase.com/api/health`.
 
-## Scheduled tasks
+## Scheduled tasks and the queue worker
 
-The VPS runs Nitro scheduled tasks in the `node-server` process, with no external scheduler:
+The VPS runs the background work in the `node-cluster` server processes, with no external scheduler:
 
-| Cron        | Task                     | What it does                                              |
-| :---------- | :----------------------- | :-------------------------------------------------------- |
-| `* * * * *` | `dispatcher`             | Drains the ready media queues for up to about 40 seconds. |
-| `0 6 * * *` | `enqueue-trending-media` | Enqueues the daily trending movies and TV shows (UTC).    |
+| What                     | When              | What it does                                                                                                                                    |
+| :----------------------- | :---------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Media queue worker       | Always (a loop)   | Handles the ready media queues one message at a time, `wiki_extract` before `wiki_scan`, with a pause between messages. Idle checks every 15 s. |
+| `enqueue-trending-media` | `0 6 * * *` (UTC) | Enqueues the daily trending movies and TV shows.                                                                                                |
 
-The server clock decides when they fire, so keep it in UTC or synced (`timedatectl`). A task that is
-still running when its next tick fires is shared, not started twice. A restart during a deploy drops
-at most one tick; queue messages that were in flight come back after their visibility timeout.
+The worker is a Nitro plugin (`server/plugins/media-queue-worker.ts`). Every cluster worker starts
+it, and a SQLite lease (`owned_lease`, renewed every 10 s, 45 s TTL) lets exactly one run the loop;
+the others stand by and take over within the TTL if the holder dies. A graceful stop releases the
+lease at once. It starts 20 s after the process so a fresh server serves its first requests first.
+Adding a message through `/api/media-queue` wakes the worker if it runs in the same process;
+otherwise it is found by the next idle check.
 
-Run exactly one deployment with the crons enabled. Any other deployment that shares the Supabase
-project (staging, a second instance) must set `DISABLE_SCHEDULED_TASKS=true`.
+The worker never adds load faster than the database answers: it waits 300 ms after each message,
+backs off from 5 s to 60 s when the readiness check fails or takes longer than 2 s, and does nothing
+while the Supabase circuit breaker is open. A queue that fails or reports ready but pops nothing
+(for example an exhausted LLM quota) is left alone for 30 s. Messages in flight at a crash come
+back after their visibility timeout. Notifications go out as one Discord digest per busy period.
 
-To pause the crons, set `DISABLE_SCHEDULED_TASKS=true` in `/etc/dubbingbase.env` and run
+The server clock decides when the cron fires, so keep it in UTC or synced (`timedatectl`). A restart
+during a deploy drops at most one cron tick.
+
+Run exactly one deployment with the worker and cron enabled. Any other deployment that shares the
+Supabase project (staging, a second instance) must set `DISABLE_SCHEDULED_TASKS=true`.
+
+To pause both, set `DISABLE_SCHEDULED_TASKS=true` in `/etc/dubbingbase.env` and run
 `sudo systemctl restart dubbingbase`. Remove the line and restart to resume.
 
 ## Checks after the first deploy
@@ -230,7 +243,7 @@ To pause the crons, set `DISABLE_SCHEDULED_TASKS=true` in `/etc/dubbingbase.env`
 - `/api/health` returns `{"status":"ok","version":...}`.
 - The service log shows `[Cache] Using SQLite cache at ...`.
 - Gemini answers from this server through Node, not only through curl. Run `node -e` with the service's `NODE_OPTIONS` and a `generateContent` request using the key from `/etc/dubbingbase.env`: a `400 User location is not supported` means the server is going out over an IPv6 address Google does not place in a supported region (the IPv4-first setting above prevents it).
-- Within a minute of the start, `journalctl -u dubbingbase` shows `[Dispatcher]` lines when the queue has work (empty ticks log at debug level only), and no `scheduled_tasks_disabled` results.
+- About 20 seconds after the start, `journalctl -u dubbingbase` shows `[MediaQueueWorker]` lines when the queues have work (an idle worker logs nothing), and no `scheduled_tasks_disabled` results.
 - `/about` and `/_i18n/<hash>/en/messages.json` carry the cache headers from `public/_headers`.
 - `/_ipx/...` answers 404.
 - `/og/home.png` returns a 1200×630 PNG, a second request is answered from the cache with the same
