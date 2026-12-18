@@ -167,6 +167,7 @@
           type="button"
           class="theme-text disabled:opacity-40"
           :disabled="loading || page === 1"
+          data-testid="user-page-prev"
           @click="page--"
         >
           {{ $t("admin.spreadsheet.previous") }}
@@ -176,6 +177,7 @@
           type="button"
           class="theme-text disabled:opacity-40"
           :disabled="loading || !!error || !hasMore || page === 10_000"
+          data-testid="user-page-next"
           @click="page++"
         >
           {{ $t("admin.spreadsheet.next") }}
