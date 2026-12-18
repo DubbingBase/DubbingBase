@@ -53,7 +53,7 @@
           </DetailsActionButton>
 
           <DetailsEditLink
-            v-if="isAdmin && game?.id"
+            v-if="(isAdmin || (canEditProjects && activeDubId)) && game?.id"
             :to="
               localePath(
                 activeDubId
@@ -477,7 +477,7 @@ const gameId = (Array.isArray(route.params.id) ? route.params.id[0] : route.para
 const siteUrl = useSiteConfig().url;
 const currentUrl = computed(() => new URL(route.fullPath, siteUrl).href);
 
-const { isAdmin } = useClientUser();
+const { isAdmin, canEditProjects } = useClientUser();
 
 const isPreparing = ref(false);
 const showPrepareDialog = ref(false);

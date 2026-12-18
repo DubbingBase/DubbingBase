@@ -5,7 +5,8 @@
       :options="options"
       :search-fn="lookups.searchVoiceActors"
       :placeholder="$t('projectEditor.searchVoiceActor')"
-      :allow-create="true"
+      :prevent-clear="trustedEditor"
+      :allow-create="!trustedEditor"
       :display-fn="lookups.voiceActorLabel"
       @create="(query: string) => emit('create', query)"
     >
@@ -28,6 +29,7 @@
 </template>
 
 <script setup lang="ts">
+const { trustedEditor } = useClientUser();
 import type { AdminLookupOption, AdminLookups } from "~/composables/useAdminLookups";
 
 /** Voice-actor picker with portraits, shared by every cast editor. */

@@ -9,7 +9,8 @@ const { loadProject, saveProject } = vi.hoisted(() => ({
   saveProject: vi.fn<(body: unknown) => Promise<unknown>>(),
 }));
 
-vi.mock("~/middleware/admin", () => ({ default: () => undefined }));
+const session = vi.hoisted(() => ({ value: { app_metadata: { role: "admin", trusted: false } } }));
+mockNuxtImport("useSupabaseUser", () => () => session);
 
 mockNuxtImport("useSupabaseClient", () => () => ({
   from: () => {
@@ -61,6 +62,7 @@ async function createDraft(wrapper: Awaited<ReturnType<typeof mountEditor>>) {
 describe("Game project draft characters", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    session.value = { app_metadata: { role: "admin", trusted: false } };
     loadProject.mockResolvedValue({
       data: {
         id: 51,
@@ -77,6 +79,17 @@ describe("Game project draft characters", () => {
       },
       error: null,
     });
+  });
+
+  it("opens the normal editor for a trusted contributor with cast and crew only", async () => {
+    session.value = { app_metadata: { role: "user", trusted: true } };
+    const wrapper = await mountEditor();
+    expect(wrapper.find('[data-testid="section-cast"]').exists()).toBe(true);
+    await wrapper.get('[data-testid="section-crew"]').trigger("click");
+    expect(wrapper.find('[data-testid="section-settings"]').exists()).toBe(false);
+    expect(wrapper.find('a[href$="/projects/new"]').exists()).toBe(false);
+    expect(wrapper.get("#game-project-form").exists()).toBe(true);
+    wrapper.unmount();
   });
 
   it("makes a draft available across cast rows and removes it on discard", async () => {

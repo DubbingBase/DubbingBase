@@ -55,7 +55,7 @@
 
         <ClientOnly>
           <DetailsEditLink
-            v-if="isAdmin && audiobook?.id"
+            v-if="(isAdmin || (canEditProjects && activeDubId)) && audiobook?.id"
             :to="
               localePath(
                 activeDubId
@@ -225,7 +225,7 @@ const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
-const { isAdmin } = useClientUser();
+const { isAdmin, canEditProjects } = useClientUser();
 
 const audiobookId = computed(() => {
   const idParam = route.params.id;

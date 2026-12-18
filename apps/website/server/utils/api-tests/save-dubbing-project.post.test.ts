@@ -2,7 +2,7 @@ import { createApp, createError, defineEventHandler, readBody, toWebHandler } fr
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const routeMocks = vi.hoisted(() => ({
-  requireAdmin: vi.fn(),
+  requireUser: vi.fn(),
   useSupabaseAdmin: vi.fn(),
   fetchTmdb: vi.fn(),
   fetchTmdbCredits: vi.fn(),
@@ -10,7 +10,7 @@ const routeMocks = vi.hoisted(() => ({
   getIgdbGameCharacters: vi.fn(),
 }));
 
-vi.mock("../auth", () => ({ requireAdmin: routeMocks.requireAdmin }));
+vi.mock("../auth", () => ({ requireUser: routeMocks.requireUser }));
 vi.mock("../db/client", () => ({
   useSupabaseAdmin: routeMocks.useSupabaseAdmin,
 }));
@@ -38,7 +38,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  routeMocks.requireAdmin.mockReturnValue({
+  routeMocks.requireUser.mockReturnValue({
     id: "admin-1",
     app_metadata: { role: "admin" },
   });
@@ -150,15 +150,14 @@ function gameDraftBody() {
 }
 
 describe("POST /api/save-dubbing-project", () => {
-  it("requires an administrator before external lookups or privileged writes", async () => {
-    routeMocks.requireAdmin.mockImplementation(() => {
-      throw createError({ statusCode: 403, message: "Admin required" });
-    });
+  it.each([
+    { app_metadata: {}, user_metadata: { trusted: true } },
+    { app_metadata: { trusted: true, blocked: true } },
+    { app_metadata: { trusted: "true" } },
+  ])("rejects a non-editor before external lookups or privileged writes", async (user) => {
+    routeMocks.requireUser.mockReturnValue({ id: "ordinary", ...user });
     const { rpc } = createSupabaseMock({ data: null, error: null });
-
-    const response = await post(validBody());
-
-    expect(response.status).toBe(403);
+    expect((await post(validBody())).status).toBe(403);
     expect(routeMocks.fetchTmdb).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
@@ -571,6 +570,40 @@ describe("POST /api/save-dubbing-project", () => {
           { id: 13, roles: [{ credit_id: "5256c8c219c2956ff604858b", character: "Leela" }] },
         ],
       });
+    });
+
+    it("attributes a trusted correction to the same credit, even without a character record", async () => {
+      routeMocks.requireUser.mockReturnValue({ id: "editor", app_metadata: { trusted: true } });
+      const { rpc } = createSupabaseMock(saved);
+      const draft = showDraftBody();
+      expect((await post(draft)).status).toBe(403);
+      expect(rpc).not.toHaveBeenCalled();
+      const existing = validBody().cast[0]!;
+      const body = {
+        ...draft,
+        project_id: 51,
+        expected_updated_at: validBody().expected_updated_at,
+        cast: [
+          {
+            ...existing,
+            ...draft.cast[0],
+            expected: { ...existing.expected, show_character_id: null },
+          },
+        ],
+      };
+      expect((await post(body)).status).toBe(200);
+      expect(rpc).toHaveBeenCalledExactlyOnceWith(
+        "save_dubbing_project_editor",
+        expect.objectContaining({
+          p_actor_id: "editor",
+          p_cast: [expect.objectContaining({ id: existing.id, character_name: "Fry" })],
+        }),
+      );
+      expect(rpc.mock.calls[0]).not.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ p_new_show_characters: expect.anything() }),
+        ]),
+      );
     });
 
     it("registers new roles with the save in one atomic RPC", async () => {

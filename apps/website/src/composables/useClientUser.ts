@@ -1,3 +1,4 @@
+import { canEditCatalog } from "../utils/catalog-editor-access";
 import { computed, onMounted, ref } from "vue";
 
 /**
@@ -20,5 +21,7 @@ export function useClientUser() {
   const user = computed(() => (mounted.value ? supabaseUser.value : null));
   const isAdmin = computed(() => user.value?.app_metadata?.role === "admin");
 
-  return { user, isAdmin };
+  const canEditProjects = computed(() => canEditCatalog(user.value?.app_metadata));
+  const trustedEditor = computed(() => canEditProjects.value && !isAdmin.value);
+  return { user, isAdmin, canEditProjects, trustedEditor };
 }

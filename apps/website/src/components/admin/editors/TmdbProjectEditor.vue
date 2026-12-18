@@ -389,6 +389,7 @@ const castView = computed<CastWorkspaceRow[]>(() =>
     const characterName = characterNameFor(row);
     return {
       key: row.key,
+      persisted: row.id !== undefined,
       characterName,
       originalActorName: actor?.name ?? "",
       characterImage: characterImageFor(characterRequestFor(row))?.src ?? null,

@@ -169,7 +169,10 @@
             data-testid="cast-detail"
           >
             <slot name="detail" :row-key="row.key" />
-            <div class="flex justify-end border-t theme-border pt-3">
+            <div
+              v-if="!trustedEditor || !row.persisted"
+              class="flex justify-end border-t theme-border pt-3"
+            >
               <button
                 type="button"
                 class="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[var(--app-color-danger-text)] hover:bg-[var(--app-color-danger-bg)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-color-focus)]"
@@ -257,6 +260,7 @@ const emit = defineEmits<{
   "update:selectedKey": [key: string | null];
 }>();
 
+const { trustedEditor } = useClientUser();
 const rowDomId = (key: string) => `cast-row-${key}`;
 
 // One row is open at a time. Closing it only hides the editor: edits live in the parent form state.

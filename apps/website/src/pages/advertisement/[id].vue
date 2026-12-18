@@ -53,7 +53,7 @@
 
         <ClientOnly>
           <DetailsEditLink
-            v-if="isAdmin"
+            v-if="isAdmin || (canEditProjects && activeDubProject)"
             :to="
               localePath(
                 activeDubProject
@@ -189,7 +189,7 @@ const router = useRouter();
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
 const siteUrl = useSiteConfig().url;
-const { isAdmin } = useClientUser();
+const { isAdmin, canEditProjects } = useClientUser();
 
 const adId = computed(() => {
   const idParam = route.params.id;
