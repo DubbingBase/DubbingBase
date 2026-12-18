@@ -27,7 +27,7 @@
         />
         <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
           <button
-            v-if="modelValue && !disabled && clearable !== false"
+            v-if="modelValue && !disabled && !preventClear"
             type="button"
             class="p-1 theme-text-muted theme-hover-text transition-colors"
             :aria-label="$t('projectEditor.clearSelection')"
@@ -129,7 +129,7 @@ const props = defineProps<{
   ariaLabel?: string;
   disabled?: boolean;
   allowCreate?: boolean;
-  clearable?: boolean;
+  preventClear?: boolean;
   displayFn: (val: OptionId) => string;
   /**
    * When provided, this instance owns its request, loading, result and error state.
