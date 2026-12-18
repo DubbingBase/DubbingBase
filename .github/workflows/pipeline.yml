@@ -40,6 +40,7 @@ permissions:
   pull-requests: write
 
 env:
+  NODE_VERSION: "26.15.1" # Keep in sync with mise.toml.
   PNPM_CONFIG_MINIMUM_RELEASE_AGE: 0
   PNPM_CONFIG_MINIMUM_RELEASE_AGE_STRICT: false
 
@@ -105,7 +106,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
           cache: "pnpm"
 
       - name: Setup mise
@@ -202,7 +203,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
           cache: "pnpm"
 
       - name: Install dependencies
@@ -246,7 +247,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
           cache: "pnpm"
 
       - name: Install dependencies
@@ -272,7 +273,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
           cache: "pnpm"
 
       - name: Install dependencies
@@ -300,7 +301,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
           cache: "pnpm"
 
       - name: Install website dependencies
@@ -427,7 +428,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
           cache: "pnpm"
 
       - name: Install dependencies
@@ -455,7 +456,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
           cache: "pnpm"
 
       - name: Install dependencies
@@ -472,6 +473,32 @@ jobs:
           NUXT_SUPABASE_SECRET_KEY: mock-secret-key
           SITE_URL: https://dubbingbase.com
         run: pnpm --filter=@app/website build
+
+      - name: Smoke-test the built VPS server
+        env:
+          NITRO_HOST: 127.0.0.1
+          NITRO_PORT: 4173
+          NITRO_CLUSTER_WORKERS: 1
+          DISABLE_SCHEDULED_TASKS: "true"
+          NUXT_PUBLIC_SUPABASE_URL: https://mock.supabase.co
+          NUXT_PUBLIC_SUPABASE_KEY: mock-publishable-key
+          NUXT_SUPABASE_URL: https://mock.supabase.co
+          NUXT_SUPABASE_SECRET_KEY: mock-secret-key
+        run: |
+          set -euo pipefail
+          export CACHE_SQLITE_PATH="$RUNNER_TEMP/smoke.sqlite"
+          setsid node apps/website/.output/server/index.mjs >"$RUNNER_TEMP/nitro.log" 2>&1 &
+          pid=$!
+          trap 'kill -- -"$pid" 2>/dev/null || true' EXIT
+          for _ in {1..30}; do
+            kill -0 "$pid" 2>/dev/null || break
+            if curl -fsS --max-time 2 http://127.0.0.1:4173/api/health 2>/dev/null | jq -e '.status == "ok"' >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/nitro.log"
+          exit 1
 
       - name: Upload VPS website build
         if: github.ref == 'refs/heads/main' && needs.detect.outputs.website == 'true'
@@ -602,7 +629,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
           cache: "pnpm"
 
       - name: Setup Deno
