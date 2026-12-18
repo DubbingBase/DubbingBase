@@ -440,6 +440,7 @@ import {
   MEDIA_CAST_PAGE_SIZE,
   originalVersionCast,
   countCreditedDubWorks,
+  mediaDubLanguagePriority,
   summarizeCastCompletion,
   type DisplayCastActor,
   type MediaProjectView,
@@ -553,8 +554,8 @@ const projectVoiceActorMetrics = computed(() => {
 
   const currentLocale = locale.value.toLowerCase();
   visibleProjects.sort((a, b) => {
-    const aIsPref = a.language?.toLowerCase().startsWith(currentLocale) ? 1 : 0;
-    const bIsPref = b.language?.toLowerCase().startsWith(currentLocale) ? 1 : 0;
+    const aIsPref = mediaDubLanguagePriority(a.language, currentLocale);
+    const bIsPref = mediaDubLanguagePriority(b.language, currentLocale);
 
     if (aIsPref !== bIsPref) {
       return bIsPref - aIsPref;

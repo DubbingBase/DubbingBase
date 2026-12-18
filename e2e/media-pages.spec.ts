@@ -88,6 +88,44 @@ test.describe("Media Detail Pages", () => {
     api.expectNoErrors();
   });
 
+  test("defaults French film and series pages to the France dub, preserving explicit Québec selection", async ({
+    page,
+  }) => {
+    const movie = structuredClone(MOCK_MOVIE);
+    const show = structuredClone(MOCK_SHOW);
+    const quebecProjectId = 22066;
+    function largerQuebecDub<
+      Project extends {
+        id: number;
+        language: string;
+        studio_data: { name: string };
+        works: { id: number }[];
+      },
+    >(france: Project): Project {
+      const quebec = structuredClone(france);
+      quebec.id = quebecProjectId;
+      quebec.language = "fr-CA";
+      quebec.studio_data.name = "Studio test Québec";
+      quebec.works.push({ ...quebec.works[0], id: 220660 });
+      return quebec;
+    }
+    movie.dubbingProjects.push(largerQuebecDub(movie.dubbingProjects[0]));
+    show.dubbingProjects.push(largerQuebecDub(show.dubbingProjects[0]));
+
+    await page.goto("/show/1396", { waitUntil: "domcontentloaded" });
+    await waitForVueHydration(page);
+    await setupMockApi(page, { movie, show });
+
+    for (const path of ["/fr/movie/85", "/fr/show/1396"]) {
+      await navigateClientSide(page, path);
+      await expect(page.getByText("Dubbing Brothers", { exact: true })).toBeVisible();
+      await expect(page.getByText("Studio test Québec", { exact: true })).toHaveCount(0);
+
+      await navigateClientSide(page, `${path}?dub=${quebecProjectId}`);
+      await expect(page.getByText("Studio test Québec", { exact: true })).toBeVisible();
+    }
+  });
+
   test("shows original cast separately from a real same-language dub", async ({
     page,
   }, testInfo) => {
