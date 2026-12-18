@@ -344,4 +344,3 @@ GRANT EXECUTE ON FUNCTION public.skip_gamification_task_retry_safe(TEXT, UUID, U
 
 COMMENT ON FUNCTION public.skip_gamification_task_retry_safe(TEXT, UUID, UUID, TEXT[]) IS
   'Consumes an owner-bound active claim without releasing its entity lease, then returns a different claim; replaying the Skip request recovers the next active claim.';
-
