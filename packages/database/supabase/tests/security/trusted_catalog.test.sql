@@ -39,13 +39,13 @@ GRANT SELECT ON catalog_fixture TO postgres;
 RESET ROLE;
 UPDATE public.dubbing_projects SET status = NULL WHERE id IN (SELECT project_id FROM catalog_fixture);
 SET LOCAL ROLE service_role;
-SELECT lives_ok($SELECT result.* FROM catalog_fixture fixture
+SELECT lives_ok($trusted_patch$SELECT result.* FROM catalog_fixture fixture
   JOIN public.dubbing_projects project ON project.id = fixture.project_id,
   LATERAL public.save_dubbing_project_editor(
     'a0935000-0000-4000-8000-000000000002', gen_random_uuid(),project.id,project.updated_at,
     '{"content_id":993523101,"content_type":"tv","language":"fr-FR","studio_id":null,"status":"validated"}',
     '[{"job_id":2,"person_id":993523001}]','[]'
-  ) result$, 'trusted can add a crew assignment to a project with an unset status');
+  ) result$trusted_patch$, 'trusted can add a crew assignment to a project with an unset status');
 SELECT ok(EXISTS (
   SELECT 1 FROM public.dubbing_projects p JOIN catalog_fixture f ON f.project_id = p.id
   WHERE p.status IS NULL
