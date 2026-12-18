@@ -143,7 +143,7 @@ runners must be able to reach its SSH port.
    `/srv/dubbingbase/releases` and an authorized key, and `/var/lib/dubbingbase` writable by the
    service user (SQLite cache). Install `rsync`. Limit the deploy user's `sudo` to
    `systemctl restart dubbingbase` in `/etc/sudoers.d/`.
-2. Install Node 24 (the same major version as CI; `node:sqlite` is needed).
+2. Install the patched Node 26 LTS version pinned in `mise.toml` (26.15.1 for this rollout); the service needs `node:sqlite`. See the rollout checklist below.
 3. Write `/etc/dubbingbase.env`, owned by root, mode `0600`, outside the release directory:
 
    ```
@@ -235,3 +235,10 @@ To pause the crons, set `DISABLE_SCHEDULED_TASKS=true` in `/etc/dubbingbase.env`
 - `/_ipx/...` answers 404.
 - `/og/home.png` returns a 1200×630 PNG, a second request is answered from the cache with the same
   `ETag`, and the service log shows no `[OG]` errors.
+
+## Rolling the VPS from Node 24 to Node 26
+
+- First pass the PR's Node 26 build and local HTTP smoke check. CI builds the artifact, **not** the systemd Node binary. Merging this change does not install Node on the VPS.
+- Before a Node 26 artifact goes live, record the current release target (`readlink -f /srv/dubbingbase/current`), service executable (`systemctl show dubbingbase -p ExecStart`) and known-good Node 24 package/snapshot. Schedule the runtime update separately with the VPS operator. Node 24 is not affected by [the Node 26 advisory](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
+- Check `/usr/bin/node --version` and `/usr/bin/node -e 'require("node:sqlite")'` on the prepared host. Use the CI-tested patch or a subsequently tested patched 26.x, never a 26.x below 26.15.1. A shell version manager does not change the service's executable.
+- After the normal CI deployment/restart, check the loopback health endpoint above and the service journal. If the upgrade fails, restore **both** the recorded Node 24 runtime and the matching previous release using the approved maintenance/release process; restart and verify the same health endpoint. Do not roll back to an older 26.x below the security floor.
