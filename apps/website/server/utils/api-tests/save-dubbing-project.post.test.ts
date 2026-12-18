@@ -59,7 +59,7 @@ function createSupabaseMock(result: {
     audit_log_id: string;
     replayed: boolean;
   }> | null;
-  error: { code: string } | null;
+  error: { code: string; message?: string } | null;
 }) {
   const rpc = vi.fn(async () => result);
   const localCharacterQuery = {
@@ -150,6 +150,26 @@ function gameDraftBody() {
 }
 
 describe("POST /api/save-dubbing-project", () => {
+  it.each([
+    ["Removing a crew assignment requires an administrator", "crew_removal"],
+    ["Private database error details", "other"],
+  ])("logs a fixed reason for a denied trusted save (%s)", async (message, reason) => {
+    routeMocks.requireUser.mockReturnValue({ id: "editor", app_metadata: { trusted: true } });
+    createSupabaseMock({ data: null, error: { code: "42501", message } });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const response = await post({ ...validBody(), project_id: 51 });
+      expect(response.status).toBe(403);
+      expect(warn).toHaveBeenCalledWith("Controlled project save denied", {
+        reason,
+        editor: "trusted",
+      });
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(message);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it.each([
     { app_metadata: {}, user_metadata: { trusted: true } },
     { app_metadata: { trusted: true, blocked: true } },

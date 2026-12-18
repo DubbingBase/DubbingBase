@@ -609,6 +609,26 @@ export default defineUserHandler(async (event, user) => {
 
   if (error) {
     if (error.code === "42501") {
+      // Only log fixed labels, never raw Postgres text, submitted fields, or actor IDs.
+      const reason = (() => {
+        switch (error.message) {
+          case "Only an administrator can save dubbing projects":
+            return "legacy_actor_guard";
+          case "This account cannot save this dubbing project":
+            return "actor_guard";
+          case "Editing project settings requires an administrator":
+            return "project_settings";
+          case "Removing a crew assignment requires an administrator":
+            return "crew_removal";
+          case "Removing a credit or its voice requires an administrator":
+            return "cast_removal";
+          case "Dubbing project writes must use a controlled operation":
+            return "controlled_write_guard";
+          default:
+            return "other";
+        }
+      })();
+      console.warn("Controlled project save denied", { reason, editor: admin ? "admin" : "trusted" });
       throw projectSaveError(403, "Project save is not authorized");
     }
     if (["55000", "23505", "40001", "PT409", "40P01"].includes(error.code)) {
