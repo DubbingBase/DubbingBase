@@ -45,8 +45,10 @@ enabled = true
 schema_paths = []
 
 [db.seed]
-# Optional local seed. Production data is restored by `mise run pull-production`, not through this path.
-enabled = true
+# Production data is restored by `mise run pull-production`, not through this path. The ignored
+# local seed.sql drifts from the migrations (a stale one breaks every fresh `supabase start`), so it
+# is never loaded automatically. Load it by hand with psql if you really need it.
+enabled = false
 # Specifies an ordered list of seed files to load during db reset.
 # Supports glob patterns relative to supabase directory: "./seeds/*.sql"
 sql_paths = ["./seed.sql"]

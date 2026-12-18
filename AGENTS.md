@@ -107,7 +107,7 @@ Configure once from the repository root with `doppler setup`, selecting project 
 - **Querying Local Database**:
   - Supabase assigns ports per worktree. From the repository root, query the current stack with `db_url=$(node scripts/local-supabase.mjs db-url) && psql "$db_url" -c "<query>"`.
 - **Seed Data**:
-  - `seed.sql` is a production-derived local copy of mutable business data. Migrations own schema and constrain `dubbing_projects.language` to the supported regional dubbing-language set; shared TypeScript validates membership in the same set at application boundaries.
+  - `seed.sql` is an ignored, production-derived local copy of mutable business data. It is not loaded automatically (`[db.seed]` is disabled) because it drifts from the migrations; use `mise run pull-production` instead. Migrations own schema and constrain `dubbing_projects.language` to the supported regional dubbing-language set; shared TypeScript validates membership in the same set at application boundaries.
 
 ### Production-backed local refresh
 
