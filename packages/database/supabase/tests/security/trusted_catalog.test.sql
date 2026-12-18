@@ -35,8 +35,9 @@ SELECT ok(EXISTS (
     AND a.new_value->'crew' @> '[{"job_id":1,"person_id":993523002}]'
     AND a.new_value->'cast' @> '[{"character_name":"Pilote","voice_actor_id":993523002}]'
 ), 'successful correction is attributed and includes the new crew and cast');
+GRANT SELECT ON catalog_fixture TO postgres;
 RESET ROLE;
-UPDATE public.dubbing_projects SET status = NULL WHERE content_id = 993523101 AND content_type = 'tv';
+UPDATE public.dubbing_projects SET status = NULL WHERE id IN (SELECT project_id FROM catalog_fixture);
 SET LOCAL ROLE service_role;
 SELECT lives_ok($SELECT result.* FROM catalog_fixture fixture
   JOIN public.dubbing_projects project ON project.id = fixture.project_id,
