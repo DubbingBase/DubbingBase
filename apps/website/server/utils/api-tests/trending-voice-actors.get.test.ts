@@ -125,4 +125,16 @@ describe("trending voice actors response projection", () => {
       months_param: 2,
     });
   });
+
+  it("marks only the shared homepage rail as publicly cacheable", async () => {
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+
+    const homeRail = await request("/?projection=home");
+    const customWindow = await request("/?projection=home&months=2");
+    const fullProjection = await request("/");
+
+    expect(homeRail.headers.get("cache-control")).toContain("max-age=60");
+    expect(customWindow.headers.get("cache-control")).toBeNull();
+    expect(fullProjection.headers.get("cache-control")).toBeNull();
+  });
 });
