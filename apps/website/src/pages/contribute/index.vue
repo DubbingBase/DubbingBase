@@ -35,7 +35,7 @@
                   :to="localePath('/profile')"
                   class="block truncate font-semibold theme-text hover:underline theme-focus"
                 >
-                  {{ displayName || $t("common.profile") }}
+                  {{ displayName || $t("nav.profile") }}
                 </NuxtLink>
                 <p
                   v-if="score !== null && scoreStatus !== 'error'"
