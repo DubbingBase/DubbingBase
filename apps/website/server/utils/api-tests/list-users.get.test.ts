@@ -5,10 +5,13 @@ const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   getUserById: vi.fn(),
   listUsers: vi.fn(),
+  rpc: vi.fn(),
 }));
 
 vi.mock("../auth", () => ({ requireAdmin: mocks.requireAdmin }));
-vi.mock("../db/client", () => ({ useSupabaseAdmin: () => ({ auth: { admin: mocks } }) }));
+vi.mock("../db/client", () => ({
+  useSupabaseAdmin: () => ({ auth: { admin: mocks }, rpc: mocks.rpc }),
+}));
 
 let get: (request: Request) => Promise<Response>;
 const userId = "8947df06-8d81-47a2-8591-0e484fd6ede9";
@@ -82,5 +85,31 @@ describe("contributor account lookup", () => {
 
     expect(response.status).toBe(400);
     expect(mocks.getUserById).not.toHaveBeenCalled();
+  });
+});
+
+describe("paginated user directory", () => {
+  it("requests only the selected page and global search from the service RPC", async () => {
+    const data = { users: [], hasMore: true };
+    const abortSignal = vi.fn().mockResolvedValue({ data, error: null });
+    mocks.rpc.mockReturnValue({ abortSignal });
+    const response = await get(
+      new Request("http://localhost/?projection=admin-users-page&page=2&search=example.test"),
+    );
+    expect(await response.json()).toEqual(data);
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("admin_users_page", {
+      p_page: 2,
+      p_page_size: 24,
+      p_search: "example.test",
+    });
+    expect(mocks.listUsers).not.toHaveBeenCalled();
+    expect(abortSignal).toHaveBeenCalledOnce();
+  });
+
+  it("rejects out-of-range pages before accessing database", async () => {
+    expect(
+      (await get(new Request("http://localhost/?projection=admin-users-page&page=10001"))).status,
+    ).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

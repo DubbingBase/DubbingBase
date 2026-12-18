@@ -1273,6 +1273,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_link_user_voice_actor_controlled: {
         Args: {
           p_actor_id: string;
@@ -1286,6 +1287,10 @@ export type Database = {
           link_id: string;
           replayed: boolean;
         }[];
+      };
+      admin_users_page: {
+        Args: { p_page: number; p_page_size: number; p_search: string };
+        Returns: Json;
       };
       api_create_character_for_game_character: {
         Args: {
