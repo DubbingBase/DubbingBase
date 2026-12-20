@@ -75,3 +75,29 @@ ALTER TABLE public.api_tokens ADD CONSTRAINT api_tokens_trusted_project_check CH
     AND expires_at <= created_at + interval '720 hours'
   )
 );
+
+-- Hold the owner row against concurrent role changes through the resolver call.
+CREATE FUNCTION public.api_create_trusted_dubbing_project(
+  p_actor_id uuid, p_request_id uuid, p_content_id bigint, p_content_type text, p_language text
+)
+RETURNS TABLE(project_id bigint, language text, audit_log_id uuid, replayed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $wrapper$
+DECLARE metadata jsonb;
+BEGIN
+  SELECT users.raw_app_meta_data INTO metadata FROM auth.users AS users
+  WHERE users.id = p_actor_id
+  FOR SHARE;
+  IF NOT FOUND OR metadata ->> 'role' = 'admin'
+     OR metadata -> 'trusted' IS DISTINCT FROM 'true'::jsonb THEN
+    RAISE EXCEPTION 'This credential requires a trusted non-admin editor' USING ERRCODE = '42501';
+  END IF;
+  RETURN QUERY SELECT * FROM public.api_create_dubbing_project(
+    p_actor_id, p_request_id, p_content_id, p_content_type, p_language
+  );
+END
+$wrapper$;
+ALTER FUNCTION public.api_create_trusted_dubbing_project(uuid, uuid, bigint, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.api_create_trusted_dubbing_project(uuid, uuid, bigint, text, text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.api_create_trusted_dubbing_project(uuid, uuid, bigint, text, text) TO service_role;
