@@ -25,7 +25,25 @@ BEGIN
     END IF;
   ELSE
     v_media_id := private.resolve_media(p_content_type, p_content_id);
-  END IF;$new$)
+  END IF;$new$),
+    ($old$  INSERT INTO public.dubbing_projects(media_id, language)$old$,
+     $new$  IF v_actor_role IS DISTINCT FROM 'admin' AND p_voice_actor_id IS NULL THEN
+    -- Per actor, not per key: multiple credentials cannot multiply this allowance.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended('regional-project-quota:' || p_actor_id::text, 0)
+    );
+    IF (SELECT count(*) FROM public.audit_logs AS audit
+        WHERE audit.user_id = p_actor_id
+          AND audit.entity_type = 'dubbing_project'
+          AND audit.action = 'create'
+          AND audit.created_at >= now() - interval '1 hour'
+          AND audit.metadata ->> 'source' = 'find_or_create_dubbing_project'
+          AND audit.metadata -> 'voice_actor_id' = 'null'::jsonb) >= 25 THEN
+      RAISE EXCEPTION 'Regional project creation allowance exceeded' USING ERRCODE = 'PT429';
+    END IF;
+  END IF;
+
+  INSERT INTO public.dubbing_projects(media_id, language)$new$)
   ) AS changes(old_text, new_text) LOOP
     IF cardinality(string_to_array(def, change.old_text)) <> 2 THEN
       RAISE EXCEPTION 'Unexpected regional project resolver definition: %', change.old_text;
