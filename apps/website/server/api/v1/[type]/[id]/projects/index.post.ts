@@ -41,7 +41,7 @@ export const route = defineApiRoute({
       await requireMedia(event, key);
 
     const { data, error } = await (event.context.supabaseAdmin || useSupabaseAdmin(event)).rpc(
-      "api_create_dubbing_project",
+      auth.trustedIssued ? "api_create_trusted_dubbing_project" : "api_create_dubbing_project",
       {
         p_actor_id: auth.userId,
         p_request_id: idempotencyKey,
