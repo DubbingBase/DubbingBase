@@ -1,4 +1,4 @@
-import { isApiScope, scopesForOwner, type ApiScope } from "../../../shared/api-scopes";
+import { isApiScope, isTrustedEditorialScope, scopesForOwner, type ApiScope } from "../../../shared/api-scopes";
 import { useSupabaseAdmin } from "../db/client";
 import { getHeader, type H3Event } from "h3";
 
@@ -77,7 +77,7 @@ export async function authenticateApiToken(
       expiry <= issued ||
       expiry - issued > 30 * 86_400_000 ||
       data.scopes.length !== 1 ||
-      data.scopes[0] !== "projects:create"
+      !isTrustedEditorialScope(data.scopes[0])
     ) return null;
   } else if (!ownerIsAdmin) {
     // Includes legacy and new administrator-issued credentials.

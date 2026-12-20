@@ -1325,6 +1325,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      api_contribute_casting: {
+        Args: { p_actor: string; p_token: string; p_project: number; p_request: string; p_body: Json; p_preview: boolean };
+        Returns: Json;
+      };
       api_create_dubbing_project: {
         Args: {
           p_actor_id: string;

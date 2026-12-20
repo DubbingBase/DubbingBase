@@ -30,7 +30,7 @@ export default defineUserHandler(async (event, admin) => {
   }
   const { name, scopes, expires_in_days } = parsed.output;
   if (
-    scopesForOwner(scopes, isAdmin).length !== scopes.length
+    (!isAdmin && scopes.length !== 1) || scopesForOwner(scopes, isAdmin).length !== scopes.length
   ) {
     throw createError({
       statusCode: 403,

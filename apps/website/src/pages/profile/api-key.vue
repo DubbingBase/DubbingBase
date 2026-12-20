@@ -65,7 +65,7 @@
         <fieldset class="space-y-1">
           <legend class="text-sm theme-text-muted">{{ $t("settings.tokenPermissions") }}</legend>
           <label v-for="scope in scopes" :key="scope" class="flex items-center gap-2 theme-text">
-            <input v-model="selectedScopes" type="checkbox" :value="scope" />
+            <input v-model="selectedScopes" type="checkbox" :value="scope" :disabled="!isAdmin && selectedScopes.length > 0 && !selectedScopes.includes(scope)" />
             <code>{{ scope }}</code>
           </label>
         </fieldset>
@@ -145,13 +145,13 @@
 </template>
 
 <script setup lang="ts">
-import type { ApiScope } from "#shared/api-scopes";
+import { isTrustedEditorialScope, type ApiScope } from "#shared/api-scopes";
 import type { ApiTokenRecord } from "../../composables/useApiTokens";
 
 const { t } = useI18n();
 const { isAdmin, canEditProjects } = useClientUser();
 const { scopes: availableScopes, listTokens, createToken, revokeToken } = useApiTokens();
-const scopes = computed(() => isAdmin.value ? availableScopes : availableScopes.filter((scope) => scope === "projects:create"));
+const scopes = computed(() => isAdmin.value ? availableScopes : availableScopes.filter(isTrustedEditorialScope));
 
 const tokens = ref<ApiTokenRecord[]>([]);
 const name = ref("");

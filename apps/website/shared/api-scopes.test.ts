@@ -8,7 +8,7 @@ describe("admin-only API scopes", () => {
   });
 
   it("limits a non-admin owner to the dedicated project scope", () => {
-    expect(scopesForOwner(API_SCOPES, false)).toEqual(["projects:create"]);
+    expect(scopesForOwner(API_SCOPES, false)).toEqual(["projects:create", "casting:contribute"]);
     expect(scopesForOwner(["credits:read", "credits:delete"], false)).toEqual([]);
   });
 
