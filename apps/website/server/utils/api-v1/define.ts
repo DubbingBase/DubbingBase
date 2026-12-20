@@ -50,6 +50,8 @@ export interface ApiRouteDefinition<
   tags: readonly string[];
   /** One scope, or several that the token must all hold. */
   scope: ApiScope | readonly ApiScope[];
+  /** Compatibility only: the scope formerly used by this route. */
+  legacyScope?: ApiScope;
   params: TParams;
   query: TQuery;
   /** JSON request body schema; omit for routes without one. */
@@ -122,6 +124,7 @@ function issueMessages(issues: readonly v.BaseIssue<unknown>[]): string {
 async function authorize(
   event: H3Event,
   required: ApiScope | readonly ApiScope[],
+  legacyScope?: ApiScope,
 ): Promise<ApiPrincipal> {
   const token = readBearerToken(event);
   const principal = token ? await authenticateApiToken(event, token) : null;
@@ -130,6 +133,7 @@ async function authorize(
       "WWW-Authenticate": 'Bearer realm="DubbingBase API"',
     });
   }
+  if (legacyScope && principal.scopes.includes(legacyScope)) return principal;
   const missing = (typeof required === "string" ? [required] : required).filter(
     (scope) => !principal.scopes.includes(scope),
   );
@@ -154,7 +158,7 @@ export function defineApiRoute<
     setHeader(event, "X-Request-Id", crypto.randomUUID());
     setHeader(event, "Link", API_DISCOVERY_LINK);
     try {
-      const auth = await authorize(event, definition.scope);
+      const auth = await authorize(event, definition.scope, definition.legacyScope);
       const params = v.safeParse(definition.params, getRouterParams(event, { decode: true }));
       const query = v.safeParse(definition.query, getQuery(event));
       const rawBody: unknown = definition.body ? await readBody(event) : undefined;

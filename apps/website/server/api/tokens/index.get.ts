@@ -1,9 +1,9 @@
 import type { ApiTokenRecord } from "../../../shared/api-tokens";
-import { defineAdminHandler } from "../../utils/auth-handlers";
+import { defineUserHandler } from "../../utils/auth-handlers";
 import { useSupabaseAdmin } from "../../utils/db/client";
 
 /** Lists the signed-in admin's tokens. Hashes are never selected, only the display prefix. */
-export default defineAdminHandler(async (event, admin) => {
+export default defineUserHandler(async (event, admin) => {
   const { data, error } = await useSupabaseAdmin(event)
     .from("api_tokens")
     .select("id, name, prefix, scopes, expires_at, last_used_at, revoked_at, created_at")

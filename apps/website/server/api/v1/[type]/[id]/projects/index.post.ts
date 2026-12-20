@@ -22,10 +22,12 @@ const Created = v.object({
 export const route = defineApiRoute({
   summary: "Ensure a media entry has a dubbing project in a language",
   description:
-    "Returns the existing project when the media already has one in this language. External media references are stored as supplied; no provider is called. A create reserves its Idempotency-Key: reusing that key with different project data conflicts. Looking up a project that already existed does not reserve the key.",
+    "Returns the existing project when the media already has one in this language. A trusted editor may only add a language to media already registered in DubbingBase. Administrators may create missing provider media; no provider is called. A create reserves its Idempotency-Key: reusing that key with different project data conflicts. Looking up a project that already existed does not reserve the key.",
   tags: ["Projects"],
-  scope: "credits:create",
+  scope: "projects:create",
+  legacyScope: "credits:create",
   notFound: "A toy or advertisement must already exist in DubbingBase.",
+  rateLimited: "A trusted editor may create at most 25 regional projects per hour.",
   idempotent: true,
   params: mediaParams,
   query: v.object({}),
@@ -39,7 +41,7 @@ export const route = defineApiRoute({
       await requireMedia(event, key);
 
     const { data, error } = await (event.context.supabaseAdmin || useSupabaseAdmin(event)).rpc(
-      "api_create_dubbing_project",
+      auth.trustedIssued ? "api_create_trusted_dubbing_project" : "api_create_dubbing_project",
       {
         p_actor_id: auth.userId,
         p_request_id: idempotencyKey,
@@ -50,6 +52,8 @@ export const route = defineApiRoute({
     );
     if (error) {
       switch (errorCode(error)) {
+        case "PT429":
+          throw new ApiError(429, "rate_limited", "Too many new regional projects; retry later.");
         case "42501":
           throw new ApiError(403, "forbidden", "Not allowed to create dubbing projects.");
         case "23505":

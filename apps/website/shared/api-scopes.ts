@@ -7,6 +7,7 @@ export const API_SCOPES = [
   "voice-actors:create",
   "voice-actors:update",
   "voice-actors:merge",
+  "projects:create",
   "credits:read",
   "credits:create",
   "credits:update",
@@ -25,8 +26,7 @@ export function isApiScope(value: unknown): value is ApiScope {
 
 /**
  * Scopes that delete, merge or overwrite existing records. Only an admin may hold them: a token owned
- * by anyone else is limited to the read and create scopes. Tokens are admin-only today, so this
- * holds in advance of token creation opening to other users.
+ * by anyone else is restricted to the dedicated project-create scope.
  */
 export const ADMIN_ONLY_API_SCOPES = [
   "voice-actors:update",
@@ -43,5 +43,5 @@ export function isAdminOnlyScope(scope: ApiScope): boolean {
 
 /** The scopes an owner with this role may hold, from the ones requested. */
 export function scopesForOwner(scopes: readonly ApiScope[], isAdmin: boolean): ApiScope[] {
-  return isAdmin ? [...scopes] : scopes.filter((scope) => !isAdminOnlyScope(scope));
+  return isAdmin ? [...scopes] : scopes.filter((scope) => scope === "projects:create");
 }

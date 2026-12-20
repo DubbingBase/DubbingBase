@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { API_SCOPES, scopesForOwner } from "../../../shared/api-scopes";
 import type { ApiTokenRecord } from "../../../shared/api-tokens";
-import { defineAdminHandler } from "../../utils/auth-handlers";
+import { defineUserHandler } from "../../utils/auth-handlers";
 import { useSupabaseAdmin } from "../../utils/db/client";
 import { generateApiToken } from "../../utils/api-v1/tokens";
 
@@ -18,14 +18,19 @@ const CreateToken = v.strictObject({
 });
 
 /** Creates a token. The plaintext is returned once and cannot be retrieved again. */
-export default defineAdminHandler(async (event, admin) => {
+export default defineUserHandler(async (event, admin) => {
+  const isAdmin = admin.app_metadata?.role === "admin";
+  if (admin.app_metadata?.blocked === true ||
+      (!isAdmin && (admin.app_metadata?.trusted !== true || !admin.email_confirmed_at))) {
+    throw createError({ statusCode: 403, message: "API token access denied" });
+  }
   const parsed = v.safeParse(CreateToken, await readBody(event));
   if (!parsed.success) {
     throw createError({ statusCode: 400, message: "Invalid API token request" });
   }
   const { name, scopes, expires_in_days } = parsed.output;
   if (
-    scopesForOwner(scopes, admin.app_metadata?.role === "admin").length !== new Set(scopes).size
+    scopesForOwner(scopes, isAdmin).length !== scopes.length
   ) {
     throw createError({
       statusCode: 403,
@@ -44,19 +49,24 @@ export default defineAdminHandler(async (event, admin) => {
     throw createError({ statusCode: 409, message: "Too many active API tokens; revoke one first" });
   }
 
+  const issuedAt = new Date();
   const { token, prefix, hash } = await generateApiToken();
   const { data, error } = await supabase
     .from("api_tokens")
     .insert({
       user_id: admin.id,
+      trusted_issued: !isAdmin,
+      created_at: issuedAt.toISOString(),
       name,
       prefix,
       token_hash: hash,
       scopes: [...new Set(scopes)],
       expires_at:
-        expires_in_days === undefined
+        !isAdmin
+          ? new Date(issuedAt.getTime() + Math.min(expires_in_days ?? 30, 30) * 86_400_000).toISOString()
+          : expires_in_days === undefined
           ? null
-          : new Date(Date.now() + expires_in_days * 86_400_000).toISOString(),
+          : new Date(issuedAt.getTime() + expires_in_days * 86_400_000).toISOString(),
     })
     .select("id, name, prefix, scopes, expires_at, last_used_at, revoked_at, created_at")
     .single();

@@ -10,7 +10,7 @@
       }}</a>
     </p>
 
-    <p v-if="!isAdmin" class="text-sm theme-text-muted">{{ $t("settings.adminOnly") }}</p>
+    <p v-if="!canEditProjects" class="text-sm theme-text-muted">{{ $t("settings.adminOnly") }}</p>
 
     <div v-else class="space-y-6">
       <div
@@ -149,8 +149,9 @@ import type { ApiScope } from "#shared/api-scopes";
 import type { ApiTokenRecord } from "../../composables/useApiTokens";
 
 const { t } = useI18n();
-const { isAdmin } = useClientUser();
-const { scopes, listTokens, createToken, revokeToken } = useApiTokens();
+const { isAdmin, canEditProjects } = useClientUser();
+const { scopes: availableScopes, listTokens, createToken, revokeToken } = useApiTokens();
+const scopes = computed(() => isAdmin.value ? availableScopes : availableScopes.filter((scope) => scope === "projects:create"));
 
 const tokens = ref<ApiTokenRecord[]>([]);
 const name = ref("");
@@ -229,7 +230,7 @@ function expiry(token: ApiTokenRecord) {
 
 // The signed-in user is only known after hydration (see useClientUser), so load then.
 watch(
-  isAdmin,
+  canEditProjects,
   (admin) => {
     if (admin) void refresh();
   },
