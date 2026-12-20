@@ -1325,6 +1325,21 @@ export type Database = {
         };
         Returns: Json;
       };
+      api_create_trusted_dubbing_project: {
+        Args: {
+          p_actor_id: string;
+          p_content_id: number;
+          p_content_type: string;
+          p_language: string;
+          p_request_id: string;
+        };
+        Returns: {
+          audit_log_id: string | null;
+          language: string;
+          project_id: number;
+          replayed: boolean;
+        }[];
+      };
       api_create_dubbing_project: {
         Args: {
           p_actor_id: string;
