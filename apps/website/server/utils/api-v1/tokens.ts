@@ -9,6 +9,7 @@ export interface ApiPrincipal {
   tokenId: string;
   userId: string;
   scopes: ApiScope[];
+  trustedIssued?: true;
 }
 
 function base64Url(bytes: Uint8Array): string {
@@ -68,6 +69,7 @@ export async function authenticateApiToken(
     const issued = Date.parse(data.created_at);
     const expiry = data.expires_at ? Date.parse(data.expires_at) : NaN;
     if (
+      ownerIsAdmin ||
       owner.user.app_metadata?.trusted !== true ||
       !owner.user.email_confirmed_at ||
       !Number.isFinite(issued) ||
@@ -90,5 +92,5 @@ export async function authenticateApiToken(
       .update({ last_used_at: new Date().toISOString() })
       .eq("id", data.id);
   }
-  return { tokenId: data.id, userId: data.user_id, scopes };
+  return { tokenId: data.id, userId: data.user_id, scopes, ...(data.trusted_issued ? { trustedIssued: true as const } : {}) };
 }
