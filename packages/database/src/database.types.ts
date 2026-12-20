@@ -1295,6 +1295,17 @@ export type Database = {
         Args: { p_page: number; p_page_size: number; p_search: string };
         Returns: Json;
       };
+      api_contribute_casting: {
+        Args: {
+          p_actor: string;
+          p_body: Json;
+          p_preview: boolean;
+          p_project: number;
+          p_request: string;
+          p_token: string;
+        };
+        Returns: Json;
+      };
       api_create_character_for_game_character: {
         Args: {
           p_actor_id: string;
@@ -1323,10 +1334,6 @@ export type Database = {
           p_request_id: string;
           p_show_character_id: string;
         };
-        Returns: Json;
-      };
-      api_contribute_casting: {
-        Args: { p_actor: string; p_token: string; p_project: number; p_request: string; p_body: Json; p_preview: boolean };
         Returns: Json;
       };
       api_create_dubbing_project: {
