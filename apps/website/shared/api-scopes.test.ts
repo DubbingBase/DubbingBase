@@ -7,11 +7,9 @@ describe("admin-only API scopes", () => {
     expect([...ADMIN_ONLY_API_SCOPES].sort()).toEqual([...destructive].sort());
   });
 
-  it("limits a non-admin owner to read and create scopes", () => {
-    expect(scopesForOwner(API_SCOPES, false).every((scope) => /:(read|create)$/.test(scope))).toBe(
-      true,
-    );
-    expect(scopesForOwner(["credits:read", "credits:delete"], false)).toEqual(["credits:read"]);
+  it("limits a non-admin owner to the dedicated project scope", () => {
+    expect(scopesForOwner(API_SCOPES, false)).toEqual(["projects:create"]);
+    expect(scopesForOwner(["credits:read", "credits:delete"], false)).toEqual([]);
   });
 
   it("leaves an admin's scopes untouched", () => {
