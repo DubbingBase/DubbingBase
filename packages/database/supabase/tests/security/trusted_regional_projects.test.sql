@@ -1,6 +1,6 @@
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 BEGIN;
-SELECT plan(7);
+SELECT plan(9);
 INSERT INTO auth.users(id, email_confirmed_at, raw_app_meta_data) VALUES
  ('c0200000-0000-4000-8000-000000000001', now(), '{"trusted":true}'),
  ('c0200000-0000-4000-8000-000000000002', now(), '{}'),
@@ -21,5 +21,17 @@ SELECT is(pg_temp.add_region('c0200000-0000-4000-8000-000000000001'),false,'trus
 SELECT is(pg_temp.add_region('c0200000-0000-4000-8000-000000000001'),true,'retry replays the audited creation');
 SELECT is((SELECT count(*) FROM public.dubbing_projects p JOIN public.media m ON m.id=p.media_id
  WHERE m.kind='tv' AND m.content_id=99201220 AND p.language='fr-FR'),1::bigint,'exactly one project persists');
+RESET ROLE;
+INSERT INTO public.media(kind,content_id) VALUES ('tv',99201222);
+INSERT INTO public.audit_logs(user_id, entity_type, entity_id, action, metadata)
+SELECT 'c0200000-0000-4000-8000-000000000001', 'dubbing_project', 'fixture-' || n, 'create',
+  '{"source":"find_or_create_dubbing_project","voice_actor_id":null}'
+FROM generate_series(1,24) AS fixture(n);
+SET LOCAL ROLE service_role;
+SELECT throws_ok($SELECT * FROM public.api_create_dubbing_project(
+  'c0200000-0000-4000-8000-000000000001',
+  'c0200000-0000-4000-8000-000000000006',99201222,'tv','fr-FR'
+)$,'PT429',NULL,'the twenty-sixth new creation exceeds the per-actor quota');
+SELECT is(pg_temp.add_region('c0200000-0000-4000-8000-000000000001'),true,'replay remains free when quota is exhausted');
 SELECT * FROM finish();
 ROLLBACK;
