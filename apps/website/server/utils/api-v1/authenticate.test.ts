@@ -107,7 +107,7 @@ describe("authenticateApiToken", () => {
     expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
     const promoted = { ...trusted, app_metadata: { trusted: true, role: "admin" } };
     setup(dedicated, promoted);
-    expect(await authenticateApiToken(event, "dbk_live_x")).toMatchObject({ scopes: ["projects:create"] });
+    expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
     setup({ ...dedicated, scopes: ["projects:create", "credits:create"] }, promoted);
     expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
     setup({ ...dedicated, scopes: ["projects:create", "credits:create"] }, trusted);
