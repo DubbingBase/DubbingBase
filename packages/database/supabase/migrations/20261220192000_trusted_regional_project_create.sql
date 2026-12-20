@@ -64,3 +64,14 @@ ALTER TABLE public.api_tokens ADD CONSTRAINT api_tokens_scopes_check CHECK (
     'characters:read', 'characters:create', 'characters:update'
   ]::text[]
 );
+
+-- Existing rows were issued by the administrator-only endpoint.
+ALTER TABLE public.api_tokens ADD COLUMN trusted_issued boolean NOT NULL DEFAULT false;
+ALTER TABLE public.api_tokens ADD CONSTRAINT api_tokens_trusted_project_check CHECK (
+  NOT trusted_issued OR (
+    scopes = ARRAY['projects:create']::text[]
+    AND expires_at IS NOT NULL
+    AND expires_at > created_at
+    AND expires_at <= created_at + interval '720 hours'
+  )
+);
