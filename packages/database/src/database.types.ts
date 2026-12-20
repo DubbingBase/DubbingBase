@@ -34,6 +34,7 @@ export type Database = {
           revoked_at: string | null;
           scopes: string[];
           token_hash: string;
+          trusted_issued: boolean;
           user_id: string;
         };
         ComputedFields: never;
@@ -47,6 +48,7 @@ export type Database = {
           revoked_at?: string | null;
           scopes: string[];
           token_hash: string;
+          trusted_issued?: boolean;
           user_id: string;
         };
         Update: {
@@ -59,6 +61,7 @@ export type Database = {
           revoked_at?: string | null;
           scopes?: string[];
           token_hash?: string;
+          trusted_issued?: boolean;
           user_id?: string;
         };
         Relationships: [];
