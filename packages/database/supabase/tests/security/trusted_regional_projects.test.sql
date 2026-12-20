@@ -1,6 +1,6 @@
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 BEGIN;
-SELECT plan(9);
+SELECT plan(10);
 INSERT INTO auth.users(id, email_confirmed_at, raw_app_meta_data) VALUES
  ('c0200000-0000-4000-8000-000000000001', now(), '{"trusted":true}'),
  ('c0200000-0000-4000-8000-000000000002', now(), '{}'),
@@ -10,7 +10,7 @@ INSERT INTO public.media(kind,content_id) VALUES ('tv',99201220);
 SET LOCAL ROLE service_role;
 CREATE FUNCTION pg_temp.add_region(actor uuid, media bigint DEFAULT 99201220)
 RETURNS boolean LANGUAGE SQL AS $$
- SELECT replayed FROM public.api_create_dubbing_project(actor,
+ SELECT replayed FROM public.api_create_trusted_dubbing_project(actor,
  'c0200000-0000-4000-8000-000000000005',media,'tv','fr-FR')
 $$;
 SELECT throws_ok($$SELECT pg_temp.add_region('c0200000-0000-4000-8000-000000000002')$$,'42501',NULL,'ordinary contributor cannot create a standalone project');
@@ -28,10 +28,16 @@ SELECT 'c0200000-0000-4000-8000-000000000001', 'dubbing_project', 'fixture-' || 
   '{"source":"find_or_create_dubbing_project","voice_actor_id":null}'
 FROM generate_series(1,24) AS fixture(n);
 SET LOCAL ROLE service_role;
-SELECT throws_ok($SELECT * FROM public.api_create_dubbing_project(
+SELECT throws_ok($SELECT * FROM public.api_create_trusted_dubbing_project(
   'c0200000-0000-4000-8000-000000000001',
   'c0200000-0000-4000-8000-000000000006',99201222,'tv','fr-FR'
 )$,'PT429',NULL,'the twenty-sixth new creation exceeds the per-actor quota');
 SELECT is(pg_temp.add_region('c0200000-0000-4000-8000-000000000001'),true,'replay remains free when quota is exhausted');
+RESET ROLE;
+UPDATE auth.users SET raw_app_meta_data = '{"trusted":true,"role":"admin"}'
+WHERE id = 'c0200000-0000-4000-8000-000000000001';
+SET LOCAL ROLE service_role;
+SELECT throws_ok($SELECT pg_temp.add_region('c0200000-0000-4000-8000-000000000001',99201223)$,
+  '42501',NULL,'a promoted owner cannot use trusted issuance to import provider media');
 SELECT * FROM finish();
 ROLLBACK;
