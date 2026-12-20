@@ -24,7 +24,7 @@ interface Failures {
 
 function setup(
   row: Row | null,
-  owner: { app_metadata?: { role?: string }; banned_until?: string } | null,
+  owner: { app_metadata?: { role?: string; trusted?: boolean; blocked?: boolean }; email_confirmed_at?: string; banned_until?: string } | null,
   failures: Failures = {},
 ) {
   const update = vi.fn(() => ({ eq: vi.fn(async () => ({ error: null })) }));
@@ -80,6 +80,19 @@ describe("authenticateApiToken", () => {
     ["banned owner", base, { ...admin, banned_until: new Date(Date.now() + HOUR).toISOString() }],
   ])("rejects %s", async (_name, row, owner) => {
     setup(row, owner);
+    expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
+  });
+
+  it("accepts only a project-only credential for a confirmed, unblocked trusted editor", async () => {
+    const trusted = { app_metadata: { trusted: true }, email_confirmed_at: new Date().toISOString() };
+    const dedicated = { ...base, scopes: ["projects:create"] };
+    setup(dedicated, trusted);
+    expect(await authenticateApiToken(event, "dbk_live_x")).toMatchObject({ scopes: ["projects:create"] });
+    setup({ ...dedicated, scopes: ["projects:create", "credits:create"] }, trusted);
+    expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
+    setup(dedicated, { app_metadata: { trusted: true } });
+    expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
+    setup(dedicated, { ...trusted, app_metadata: { trusted: true, blocked: true } });
     expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
   });
 
