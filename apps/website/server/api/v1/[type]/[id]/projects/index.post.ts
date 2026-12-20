@@ -22,7 +22,7 @@ const Created = v.object({
 export const route = defineApiRoute({
   summary: "Ensure a media entry has a dubbing project in a language",
   description:
-    "Returns the existing project when the media already has one in this language. External media references are stored as supplied; no provider is called. A create reserves its Idempotency-Key: reusing that key with different project data conflicts. Looking up a project that already existed does not reserve the key.",
+    "Returns the existing project when the media already has one in this language. A confirmed, unblocked trusted editor may create a project on a media entry already registered in DubbingBase. Only administrators may create a missing provider-backed media entry this way. No provider is called. A create reserves its Idempotency-Key: reusing that key with different project data conflicts. Looking up a project that already existed does not reserve the key.",
   tags: ["Projects"],
   scope: "credits:create",
   notFound: "A toy or advertisement must already exist in DubbingBase.",
