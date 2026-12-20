@@ -36,7 +36,7 @@ export function readBearerToken(event: H3Event): string | null {
 
 /**
  * Resolves a bearer token to its owner and scopes, or `null` when it is unknown, revoked or
- * expired, or when its owner is no longer an active admin.
+ * expired, or when its owner is no longer eligible.
  */
 export async function authenticateApiToken(
   event: H3Event,
@@ -53,8 +53,7 @@ export async function authenticateApiToken(
   if (!data || data.revoked_at) return null;
   if (data.expires_at && Date.parse(data.expires_at) <= Date.now()) return null;
 
-  // The owner must still exist, not be banned, and still be an admin, so demoting or banning a
-  // user silences their tokens immediately without having to revoke each one.
+  // Recheck the token owner on each request so revoked account permissions take effect immediately.
   const { data: owner, error: ownerError } = await supabase.auth.admin.getUserById(data.user_id);
   if (ownerError) {
     if (ownerError.status === 404 || ownerError.code === "user_not_found") return null;
@@ -64,8 +63,11 @@ export async function authenticateApiToken(
     ? Date.parse(owner.user.banned_until) > Date.now()
     : false;
   const ownerIsAdmin = owner.user?.app_metadata?.role === "admin";
-  if (!owner.user || banned || !ownerIsAdmin) return null;
-  // Admin-only scopes (delete, merge, update) are dropped for any other owner, whatever the row says.
+  if (!owner.user || banned || owner.user.app_metadata?.blocked === true) return null;
+  if (!ownerIsAdmin && (owner.user.app_metadata?.trusted !== true || !owner.user.email_confirmed_at))
+    return null;
+  // Do not turn a former admin's credentials into usable trusted credentials.
+  if (!ownerIsAdmin && (data.scopes.length !== 1 || data.scopes[0] !== "projects:create")) return null;
   const scopes = scopesForOwner(data.scopes.filter(isApiScope), ownerIsAdmin);
 
   const lastUsed = data.last_used_at ? Date.parse(data.last_used_at) : 0;
