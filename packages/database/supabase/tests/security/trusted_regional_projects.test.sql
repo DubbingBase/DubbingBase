@@ -28,16 +28,16 @@ SELECT 'c0200000-0000-4000-8000-000000000001', 'dubbing_project', 'fixture-' || 
   '{"source":"find_or_create_dubbing_project","voice_actor_id":null}'
 FROM generate_series(1,24) AS fixture(n);
 SET LOCAL ROLE service_role;
-SELECT throws_ok($SELECT * FROM public.api_create_trusted_dubbing_project(
+SELECT throws_ok($quota$SELECT * FROM public.api_create_trusted_dubbing_project(
   'c0200000-0000-4000-8000-000000000001',
   'c0200000-0000-4000-8000-000000000006',99201222,'tv','fr-FR'
-)$,'PT429',NULL,'the twenty-sixth new creation exceeds the per-actor quota');
+)$quota$,'PT429',NULL,'the twenty-sixth new creation exceeds the per-actor quota');
 SELECT is(pg_temp.add_region('c0200000-0000-4000-8000-000000000001'),true,'replay remains free when quota is exhausted');
 RESET ROLE;
 UPDATE auth.users SET raw_app_meta_data = '{"trusted":true,"role":"admin"}'
 WHERE id = 'c0200000-0000-4000-8000-000000000001';
 SET LOCAL ROLE service_role;
-SELECT throws_ok($SELECT pg_temp.add_region('c0200000-0000-4000-8000-000000000001',99201223)$,
+SELECT throws_ok($promotion$SELECT pg_temp.add_region('c0200000-0000-4000-8000-000000000001',99201223)$promotion$,
   '42501',NULL,'a promoted owner cannot use trusted issuance to import provider media');
 SELECT * FROM finish();
 ROLLBACK;
