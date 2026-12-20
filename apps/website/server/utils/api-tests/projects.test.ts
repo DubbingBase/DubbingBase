@@ -115,7 +115,7 @@ function request(path: string, method: string, body?: unknown): Promise<Response
 describe("API v1 dubbing projects", () => {
   it("accepts a project-only key for POST but not PATCH, and preserves the actor and quota", async () => {
     routeMocks.authenticateApiToken.mockResolvedValue({
-      tokenId: "trusted-token", userId: "trusted-user", scopes: ["projects:create"],
+      tokenId: "trusted-token", userId: "trusted-user", scopes: ["projects:create"], trustedIssued: true,
     });
     routeMocks.rpc.mockResolvedValue({
       data: [{ project_id: 71, language: "fr-FR", audit_log_id: null, replayed: false }],
@@ -123,7 +123,7 @@ describe("API v1 dubbing projects", () => {
     });
     expect((await request("/movies/501/projects", "POST", { language: "fr-FR" })).status).toBe(200);
     expect(routeMocks.rpc).toHaveBeenCalledWith(
-      "api_create_dubbing_project", expect.objectContaining({ p_actor_id: "trusted-user" }),
+      "api_create_trusted_dubbing_project", expect.objectContaining({ p_actor_id: "trusted-user" }),
     );
     expect((await request("/projects/71", "PATCH", { status: "validated" })).status).toBe(403);
     routeMocks.rpc.mockResolvedValue({ data: null, error: { code: "PT429" } });
