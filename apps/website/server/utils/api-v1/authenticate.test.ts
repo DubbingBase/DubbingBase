@@ -11,6 +11,8 @@ const HOUR = 3_600_000;
 interface Row {
   id: string;
   user_id: string;
+  created_at: string;
+  trusted_issued: boolean;
   scopes: string[];
   expires_at: string | null;
   revoked_at: string | null;
@@ -51,6 +53,8 @@ function setup(
 const base: Row = {
   id: "t1",
   user_id: "u1",
+  created_at: new Date().toISOString(),
+  trusted_issued: false,
   scopes: ["voice-actors:read", "voice-actors:update", "unknown:scope"],
   expires_at: null,
   revoked_at: null,
@@ -85,9 +89,27 @@ describe("authenticateApiToken", () => {
 
   it("accepts only a project-only credential for a confirmed, unblocked trusted editor", async () => {
     const trusted = { app_metadata: { trusted: true }, email_confirmed_at: new Date().toISOString() };
-    const dedicated = { ...base, scopes: ["projects:create"] };
+    const dedicated = {
+      ...base,
+      scopes: ["projects:create"],
+      trusted_issued: true,
+      expires_at: new Date(Date.parse(base.created_at) + HOUR).toISOString(),
+    };
     setup(dedicated, trusted);
     expect(await authenticateApiToken(event, "dbk_live_x")).toMatchObject({ scopes: ["projects:create"] });
+    setup({ ...dedicated, trusted_issued: false }, trusted);
+    expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
+    setup({ ...dedicated, trusted_issued: false }, admin);
+    expect(await authenticateApiToken(event, "dbk_live_x")).not.toBeNull();
+    setup({ ...dedicated, expires_at: null }, trusted);
+    expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
+    setup({ ...dedicated, expires_at: new Date(Date.parse(base.created_at) + 31 * 24 * HOUR).toISOString() }, trusted);
+    expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
+    const promoted = { ...trusted, app_metadata: { trusted: true, role: "admin" } };
+    setup(dedicated, promoted);
+    expect(await authenticateApiToken(event, "dbk_live_x")).toMatchObject({ scopes: ["projects:create"] });
+    setup({ ...dedicated, scopes: ["projects:create", "credits:create"] }, promoted);
+    expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
     setup({ ...dedicated, scopes: ["projects:create", "credits:create"] }, trusted);
     expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
     setup(dedicated, { app_metadata: { trusted: true } });
