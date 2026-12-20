@@ -49,21 +49,24 @@ export default defineUserHandler(async (event, admin) => {
     throw createError({ statusCode: 409, message: "Too many active API tokens; revoke one first" });
   }
 
+  const issuedAt = new Date();
   const { token, prefix, hash } = await generateApiToken();
   const { data, error } = await supabase
     .from("api_tokens")
     .insert({
       user_id: admin.id,
+      trusted_issued: !isAdmin,
+      created_at: issuedAt.toISOString(),
       name,
       prefix,
       token_hash: hash,
       scopes: [...new Set(scopes)],
       expires_at:
         !isAdmin
-          ? new Date(Date.now() + Math.min(expires_in_days ?? 30, 30) * 86_400_000).toISOString()
+          ? new Date(issuedAt.getTime() + Math.min(expires_in_days ?? 30, 30) * 86_400_000).toISOString()
           : expires_in_days === undefined
           ? null
-          : new Date(Date.now() + expires_in_days * 86_400_000).toISOString(),
+          : new Date(issuedAt.getTime() + expires_in_days * 86_400_000).toISOString(),
     })
     .select("id, name, prefix, scopes, expires_at, last_used_at, revoked_at, created_at")
     .single();
