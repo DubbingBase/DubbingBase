@@ -27,6 +27,7 @@ export const route = defineApiRoute({
   scope: "projects:create",
   legacyScope: "credits:create",
   notFound: "A toy or advertisement must already exist in DubbingBase.",
+  rateLimited: "A trusted editor may create at most 25 regional projects per hour.",
   idempotent: true,
   params: mediaParams,
   query: v.object({}),
@@ -51,6 +52,8 @@ export const route = defineApiRoute({
     );
     if (error) {
       switch (errorCode(error)) {
+        case "PT429":
+          throw new ApiError(429, "rate_limited", "Too many new regional projects; retry later.");
         case "42501":
           throw new ApiError(403, "forbidden", "Not allowed to create dubbing projects.");
         case "23505":
