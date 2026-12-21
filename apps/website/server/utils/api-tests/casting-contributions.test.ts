@@ -90,5 +90,22 @@ describe("API v1 dubbing projects", () => {
       "api_contribute_casting",
       expect.objectContaining({ p_preview: false }),
     );
+
+    const correction = {
+      operation: "correct",
+      work_id: 17,
+      expected_updated_at: "2026-12-01T10:00:00.123456Z",
+      performance: "chant",
+      source_url: "https://example.org/cast",
+    };
+    routeMocks.rpc.mockResolvedValue({
+      data: { action: "correct", work_id: 17, preview: false, replayed: false },
+      error: null,
+    });
+    expect((await request(path + "?dry_run=false", "POST", correction)).status).toBe(200);
+    expect(routeMocks.rpc).toHaveBeenLastCalledWith(
+      "api_contribute_casting",
+      expect.objectContaining({ p_body: correction, p_preview: false }),
+    );
   });
 });

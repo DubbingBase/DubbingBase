@@ -35,7 +35,7 @@ const result = v.object({
 export const route = defineApiRoute({
   summary: "Preview or apply one sourced casting contribution",
   description:
-    "Adds a named role for a registered voice actor on an existing dubbing project, or corrects a named credit’s performance or unlinked role label. Never changes the performer on an existing credit, shared ordering or project settings. Preview is the default; send dry_run=false to write. Preview checks targets, not a reservation. The source URL is recorded, not fetched.",
+    "Adds a named role for a registered voice actor on an existing dubbing project, or corrects a named credit’s performance or unlinked role label. Never changes the performer on an existing credit, shared ordering or project settings. Preview is the default; send dry_run=false to write. Preview checks current targets without reserving them. A replay acknowledges the original request with action unchanged, or returns conflict if its target was removed. For corrections, pass the exact updated_at last read from the credit. The source URL is recorded, not fetched.",
   tags: ["Credits"],
   scope: "casting:contribute",
   idempotent: true,
@@ -72,6 +72,7 @@ export const route = defineApiRoute({
           );
         case "PT429":
           throw new ApiError(429, "rate_limited", "Hourly editorial limit reached.");
+        case "22003":
         case "22023":
         case "23503":
         case "22P02":

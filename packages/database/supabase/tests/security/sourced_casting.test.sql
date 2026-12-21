@@ -1,6 +1,6 @@
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 BEGIN;
-SELECT plan(16);
+SELECT plan(19);
 INSERT INTO auth.users(id,email_confirmed_at,raw_app_meta_data) VALUES ('c0210000-0000-4000-8000-000000000001',now(),'{"trusted":true}');
 INSERT INTO public.api_tokens(id,user_id,name,prefix,token_hash,scopes,trusted_issued,expires_at) VALUES
  ('c0210000-0000-4000-8000-000000000002','c0210000-0000-4000-8000-000000000001','fixture','dbk_test',repeat('c',64),ARRAY['casting:contribute'],true,now()+interval '1 day');
@@ -38,9 +38,18 @@ SET LOCAL ROLE service_role;
 SELECT is((SELECT performance FROM public.work WHERE id=99201222),'dialogues','foreign credit unchanged');
 SELECT is(pg_temp.contribute('{"operation":"add","voice_actor_id":99201221,"character_name":"Guide","source_url":"https://example.org/cast"}',false,'7')->>'action','unchanged','unchanged apply acknowledged');
 RESET ROLE;
+INSERT INTO public.work(id,dubbing_project_id,voice_actor_id,character_label_id,performance) OVERRIDING SYSTEM VALUE VALUES (99201223,99201221,99201221,private.resolve_work_character_label(99201221,'Distinct role'),'dialogues');
+SET LOCAL ROLE service_role;
+SELECT throws_ok($$SELECT pg_temp.contribute(jsonb_build_object('operation','correct','work_id',w.id,'expected_updated_at',w.updated_at,'character_name','Guide','source_url','https://example.org/cast'),false,'8') FROM public.work w WHERE w.id=99201223$$,'PT409',NULL,'a rename cannot take an existing role label');
+RESET ROLE;
+INSERT INTO private.casting_contributions(actor,request_id,project_id,work_id,body) SELECT 'c0210000-0000-4000-8000-000000000001',gen_random_uuid(),99201221,99201223,'{}'::jsonb FROM generate_series(1,22);
+SET LOCAL ROLE service_role;
+SELECT throws_ok($$SELECT pg_temp.contribute('{"operation":"add","voice_actor_id":99201221,"character_name":"New role","source_url":"https://example.org/cast"}',false,'9')$$,'PT429',NULL,'25 recorded decisions exhaust the hourly quota');
+RESET ROLE;
 DELETE FROM public.work WHERE dubbing_project_id=99201221;
 SET LOCAL ROLE service_role;
 SELECT throws_ok($$SELECT pg_temp.contribute('{"operation":"add","voice_actor_id":99201221,"character_name":"Guide","source_url":"https://example.org/cast"}',false,'7')$$,'PT409',NULL,'no-op retry does not recreate a removed credit');
+SELECT throws_ok($$SELECT pg_temp.add_cast(false)$$,'PT409',NULL,'replay of original create after deletion is a conflict');
 SELECT is(pg_temp.add_cast(true)->>'action','add','preview ignores stale receipt');
 SELECT * FROM finish();
 ROLLBACK;
