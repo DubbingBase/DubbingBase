@@ -260,4 +260,32 @@ describe("extractAvailableLanguages", () => {
     expect(JSON.stringify(result)).toContain("Casting");
     expect(JSON.stringify(result)).not.toContain("Transcluded");
   });
+
+  it("ignores generated sections that have a heading but no index", async () => {
+    // The Portuguese Wikipedia lists its auto-generated references section this way; one such
+    // section used to reject the whole list and archive the scan.
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        new Response(
+          JSON.stringify({
+            parse: {
+              revid: 7,
+              tocdata: {
+                sections: [
+                  { index: "1", line: "Sinopse", number: "1" },
+                  { index: "2", line: "Dublagem", number: "2" },
+                  { line: "<span>Referências</span>", number: "3", anchor: "Referências" },
+                ],
+              },
+            },
+          }),
+        ),
+    );
+    const cache = new WikipediaCache(new SimpleCache(() => null));
+
+    const result = await cache.getPageSections(1, "pt");
+    expect(JSON.stringify(result)).toContain("Dublagem");
+    expect(JSON.stringify(result)).not.toContain("Referências");
+  });
 });
