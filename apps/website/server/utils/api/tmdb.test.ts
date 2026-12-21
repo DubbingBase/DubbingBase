@@ -158,7 +158,13 @@ describe("TMDB metadata fetches", () => {
     expect(info).toHaveBeenCalledTimes(1);
     expect(info).toHaveBeenCalledWith(
       "[TMDB] edge",
-      JSON.stringify({ kind: "person", cache: "HIT", status: 200, attempts: 1 }),
+      JSON.stringify({
+        kind: "person",
+        route: "person/:id?tv_credits,movie_credits,external_ids",
+        cache: "HIT",
+        status: 200,
+        attempts: 1,
+      }),
     );
     info.mockRestore();
   });
