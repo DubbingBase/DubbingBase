@@ -8,6 +8,7 @@ export const API_SCOPES = [
   "voice-actors:update",
   "voice-actors:merge",
   "projects:create",
+  "casting:contribute",
   "credits:read",
   "credits:create",
   "credits:update",
@@ -41,7 +42,11 @@ export function isAdminOnlyScope(scope: ApiScope): boolean {
   return ADMIN_ONLY_API_SCOPES.some((adminOnly) => adminOnly === scope);
 }
 
+export function isTrustedEditorialScope(scope: unknown): boolean {
+  return scope === "projects:create" || scope === "casting:contribute";
+}
+
 /** The scopes an owner with this role may hold, from the ones requested. */
 export function scopesForOwner(scopes: readonly ApiScope[], isAdmin: boolean): ApiScope[] {
-  return isAdmin ? [...scopes] : scopes.filter((scope) => scope === "projects:create");
+  return isAdmin ? [...scopes] : scopes.filter(isTrustedEditorialScope);
 }

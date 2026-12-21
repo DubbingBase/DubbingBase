@@ -97,6 +97,10 @@ describe("authenticateApiToken", () => {
     };
     setup(dedicated, trusted);
     expect(await authenticateApiToken(event, "dbk_live_x")).toMatchObject({ scopes: ["projects:create"] });
+    setup({ ...dedicated, scopes: ["casting:contribute"] }, trusted);
+    expect(await authenticateApiToken(event, "dbk_live_x")).toMatchObject({ scopes: ["casting:contribute"] });
+    setup({ ...dedicated, scopes: ["casting:contribute", "projects:create"] }, trusted);
+    expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
     setup({ ...dedicated, trusted_issued: false }, trusted);
     expect(await authenticateApiToken(event, "dbk_live_x")).toBeNull();
     setup({ ...dedicated, trusted_issued: false }, admin);

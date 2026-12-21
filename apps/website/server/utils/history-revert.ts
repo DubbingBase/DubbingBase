@@ -120,6 +120,8 @@ function evaluateWork(
   if (expectedUpdatedAt === null) return blocked("unsupported");
 
   if (!isRecord(subject.previous_value) && isRecord(subject.new_value)) {
+    // A creation may only remove the exact version it originally recorded.
+    if (subject.new_value.updated_at !== expectedUpdatedAt) return blocked("changed_since");
     return { ok: true, plan: { kind: "work_delete", id, expectedUpdatedAt } };
   }
   if (!isRecord(subject.previous_value) || !isRecord(subject.new_value))
