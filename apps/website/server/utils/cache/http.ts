@@ -20,13 +20,11 @@ const CACHE_PROFILES = {
     browser: "max-age=300",
     edgeMaxAge: 86400,
     edgeStaleWhileRevalidate: 2592000,
-    separateCdn: true,
   },
   "detail-without-dubbing": {
     browser: "max-age=300",
     edgeMaxAge: 3600,
     edgeStaleWhileRevalidate: 2592000,
-    separateCdn: true,
   },
   "detail-json": {
     browser: "max-age=0, must-revalidate",
@@ -55,14 +53,15 @@ const CACHE_PROFILES = {
 type CacheProfile = keyof typeof CACHE_PROFILES;
 
 /**
- * The adaptive detail profiles put the edge TTL exclusively in the Cloudflare header.
- * `s-maxage` implies proxy revalidation, which can suppress asynchronous revalidation.
+ * Every public profile carries its edge lifetime in `s-maxage`: the Worker's own
+ * Cloudflare cache is driven by `Cache-Control` and does not read
+ * `Cloudflare-CDN-Cache-Control`, so without `s-maxage` detail pages would only be
+ * kept for the short browser `max-age`. The Cloudflare header below still carries
+ * the stale-while-revalidate and stale-if-error windows for the CDN.
  */
 export function getPublicCacheControl(profile: CacheProfile): string {
   const policy = CACHE_PROFILES[profile];
-  return "separateCdn" in policy
-    ? `public, ${policy.browser}`
-    : `public, ${policy.browser}, s-maxage=${policy.edgeMaxAge}`;
+  return `public, ${policy.browser}, s-maxage=${policy.edgeMaxAge}`;
 }
 
 export function getCloudflareCacheControl(profile: CacheProfile): string {

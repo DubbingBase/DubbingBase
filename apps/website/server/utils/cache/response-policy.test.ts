@@ -208,7 +208,7 @@ describe("applyCachePolicy", () => {
     const path = "/fr/movie/550?dub=original";
 
     const before = await request(path, render);
-    expect(before.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(before.headers.get("cache-control")).toBe("public, max-age=300, s-maxage=3600");
     expect(before.headers.get("cloudflare-cdn-cache-control")).toBe(
       "public, max-age=3600, stale-while-revalidate=2592000, stale-if-error=604800",
     );
@@ -216,7 +216,7 @@ describe("applyCachePolicy", () => {
 
     hasDubbingData = true;
     const after = await request(path, render);
-    expect(after.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(after.headers.get("cache-control")).toBe("public, max-age=300, s-maxage=86400");
     expect(after.headers.get("cloudflare-cdn-cache-control")).toBe(
       "public, max-age=86400, stale-while-revalidate=2592000, stale-if-error=604800",
     );

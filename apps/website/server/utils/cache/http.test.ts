@@ -18,6 +18,18 @@ describe("HTTP cache headers", () => {
     expect(getCloudflareCacheControl("discovery")).toBe(
       "public, max-age=600, stale-while-revalidate=3600, stale-if-error=604800",
     );
+    expect(getPublicCacheControl("detail-with-dubbing")).toBe(
+      "public, max-age=300, s-maxage=86400",
+    );
+    expect(getCloudflareCacheControl("detail-with-dubbing")).toBe(
+      "public, max-age=86400, stale-while-revalidate=2592000, stale-if-error=604800",
+    );
+    expect(getPublicCacheControl("detail-without-dubbing")).toBe(
+      "public, max-age=300, s-maxage=3600",
+    );
+    expect(getCloudflareCacheControl("detail-without-dubbing")).toBe(
+      "public, max-age=3600, stale-while-revalidate=2592000, stale-if-error=604800",
+    );
     expect(getPublicCacheControl("detail-json")).toBe(
       "public, max-age=0, must-revalidate, s-maxage=3600",
     );
