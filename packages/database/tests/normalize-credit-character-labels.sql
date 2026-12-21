@@ -1,6 +1,8 @@
 BEGIN;
 
 -- Rehearse the additive migration against rows written before its bridge.
+-- The sourced casting guard did not exist in this historical schema.
+DROP TRIGGER guard_sourced_casting_role ON public.work;
 DROP FUNCTION public.saved_credit_character_name(public.work);
 DROP TRIGGER IF EXISTS sync_legacy_work_character_label ON public.work;
 DROP TRIGGER IF EXISTS check_work_character_label_scope ON public.work;
