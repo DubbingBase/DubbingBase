@@ -107,6 +107,16 @@ function parseWikipediaSections(value: unknown): WikipediaSectionsResponse {
       ) {
         continue;
       }
+      // Sections the parser generates itself, such as the references list the Portuguese
+      // Wikipedia adds for <references />, carry a heading but no index. They cannot be
+      // fetched by index either, so they are skipped too.
+      if (
+        isJsonObject(section) &&
+        typeof section.line === "string" &&
+        section.index === undefined
+      ) {
+        continue;
+      }
       if (
         !isJsonObject(section) ||
         typeof section.line !== "string" ||
