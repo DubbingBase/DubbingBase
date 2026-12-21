@@ -1,7 +1,7 @@
 import { computed, type Ref } from "vue";
 import { useRouter, type NuxtApp } from "#app";
 import { fetchShowData } from "@app/shared-logic";
-import { getHydrationCachedData } from "./getHydrationCachedData";
+import { getRenderCachedData } from "./getHydrationCachedData";
 
 type ShowPageDataResult = {
   requestKey: string;
@@ -32,7 +32,9 @@ async function fetchShowDataForCurrentRoute(nuxtApp: NuxtApp) {
 
 const SHOW_PAGE_DATA_OPTIONS = {
   lazy: true,
-  getCachedData: getHydrationCachedData,
+  // Also reused within one server render, where the show page and its nested season or episode
+  // page share this key.
+  getCachedData: getRenderCachedData,
 };
 
 export function useShowPageData(showId: Readonly<Ref<string>>, locale: Readonly<Ref<string>>) {

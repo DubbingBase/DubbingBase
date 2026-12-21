@@ -104,6 +104,8 @@ export class TMDBClient {
           "[TMDB] edge",
           JSON.stringify({
             kind: endpoint.split("/")[0],
+            // The route without ids, plus what is appended, to see which calls a page makes.
+            route: `${endpoint.replace(/\d+/g, ":id")}${params?.append_to_response ? `?${params.append_to_response}` : ""}`,
             cache: response.headers.get(PROVIDER_CACHE_HEADER) ?? "none",
             status: response.status,
             attempts,
