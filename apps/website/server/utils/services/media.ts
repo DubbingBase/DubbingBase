@@ -1,6 +1,6 @@
 import { useSupabaseAdmin } from "../db/client";
 import { TMDBClient } from "../api/tmdb";
-import { TVDBClient } from "../api/tvdb";
+import { TVDBClient, TvdbApiError } from "../api/tvdb";
 import { processMedia, cleanCharacterName } from "../urls/tmdb";
 import { mediaPageAggregateCredits, mediaPageMovieCredits } from "../media-page-credits";
 import { useCache, useIgdbClient, useOpenLibraryClient } from "../index";
@@ -984,7 +984,9 @@ export class MediaService {
 
           if (!tvdbId && typeof externalIds.wikidata_id === "string") {
             const wikidataId = externalIds.wikidata_id;
-            const url = `https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${wikidataId}&format=json`;
+            // `wbgetentities` follows redirects; `wbgetclaims` answers "unresolved-redirect" for a
+            // merged item, which left its movie without a TVDB mapping and retried on every visit.
+            const url = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(wikidataId)}&props=claims&redirects=yes&format=json`;
             const response = await fetch(url, {
               headers: { "User-Agent": WIKIPEDIA_USER_AGENT },
               signal: AbortSignal.timeout(2500),
@@ -992,12 +994,18 @@ export class MediaService {
             });
             if (!response.ok) throw new Error(`Wikidata request failed with ${response.status}`);
             const data: unknown = await response.json();
-            if (!isRecord(readProperty(data, "claims"))) {
+            const entities = readProperty(data, "entities");
+            const entity = isRecord(entities)
+              ? (entities[wikidataId] ?? Object.values(entities)[0])
+              : undefined;
+            // A deleted item has no `claims`: a verified miss. Anything else malformed is an
+            // error response (rate limit, lag) and stays retryable.
+            if (!isRecord(entity) || (entity.claims !== undefined && !isRecord(entity.claims))) {
               throw new Error("Invalid Wikidata claims response");
             }
             const property = contentType === "movie" ? "P12196" : "P4835";
             const claimValue = readPath(
-              data,
+              entity,
               "claims",
               property,
               "0",
@@ -1020,34 +1028,46 @@ export class MediaService {
           if (tvdbId) {
             const tvdbClient = new TVDBClient(cache);
             let characters: unknown[] = [];
-            if (contentType === "movie") {
-              const res = await tvdbClient.getMovieById(
-                tvdbId,
-                { meta: "translations", short: false },
-                this.acceptLanguage,
-              );
-              const rawCharacters = readPath(res, "data", "characters");
-              if (
-                !isRecord(readProperty(res, "data")) ||
-                (rawCharacters != null && !Array.isArray(rawCharacters))
-              ) {
-                throw new Error("Invalid TVDB character response");
+            try {
+              if (contentType === "movie") {
+                const res = await tvdbClient.getMovieById(
+                  tvdbId,
+                  { meta: "translations", short: false },
+                  this.acceptLanguage,
+                );
+                const rawCharacters = readPath(res, "data", "characters");
+                if (
+                  !isRecord(readProperty(res, "data")) ||
+                  (rawCharacters != null && !Array.isArray(rawCharacters))
+                ) {
+                  throw new Error("Invalid TVDB character response");
+                }
+                characters = Array.isArray(rawCharacters) ? rawCharacters : [];
+              } else {
+                const res = await tvdbClient.getSeriesById(
+                  tvdbId,
+                  { short: false },
+                  this.acceptLanguage,
+                );
+                const rawCharacters = readPath(res, "data", "characters");
+                if (
+                  !isRecord(readProperty(res, "data")) ||
+                  (rawCharacters != null && !Array.isArray(rawCharacters))
+                ) {
+                  throw new Error("Invalid TVDB character response");
+                }
+                characters = Array.isArray(rawCharacters) ? rawCharacters : [];
               }
-              characters = Array.isArray(rawCharacters) ? rawCharacters : [];
-            } else {
-              const res = await tvdbClient.getSeriesById(
-                tvdbId,
-                { short: false },
-                this.acceptLanguage,
-              );
-              const rawCharacters = readPath(res, "data", "characters");
-              if (
-                !isRecord(readProperty(res, "data")) ||
-                (rawCharacters != null && !Array.isArray(rawCharacters))
-              ) {
-                throw new Error("Invalid TVDB character response");
+            } catch (error) {
+              // TVDB does not know this id as a movie or series (TMDB can map a show to a TVDB
+              // movie, or to a removed entry). That is a verified miss: remember it instead of
+              // asking TVDB again on every visit.
+              if (error instanceof TvdbApiError && error.status === 404) {
+                const miss: TvdbCharactersResult = { characters: [], tvdbId: null };
+                await cache.set(cacheKey, miss, TVDB_CHARACTER_NEGATIVE_TTL);
+                return miss;
               }
-              characters = Array.isArray(rawCharacters) ? rawCharacters : [];
+              throw error;
             }
 
             const characterProfilePictures = characters.filter(isTvdbCharacter).map((character) => {

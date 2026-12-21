@@ -9,6 +9,14 @@ export const TVDB_AUTH_TOKEN_NAMESPACE = createCacheNamespace<string>();
 
 const AUTH_TOKEN_TTL = 23 * 60 * 60;
 
+/** A TVDB response that was not OK. `status` lets callers tell "unknown id" (404) from an outage. */
+export class TvdbApiError extends Error {
+  constructor(readonly status: number) {
+    super(`TVDB API error: ${status}`);
+    this.name = "TvdbApiError";
+  }
+}
+
 export class TVDBClient {
   private apiKey: string;
   private baseUrl: string;
@@ -156,7 +164,7 @@ export class TVDBClient {
 
       if (response.ok) await this.persistAuthenticatedToken(activeToken);
       if (!response.ok) {
-        throw new Error(`TVDB API error: ${response.status}`);
+        throw new TvdbApiError(response.status);
       }
 
       const body: unknown = await response.json();

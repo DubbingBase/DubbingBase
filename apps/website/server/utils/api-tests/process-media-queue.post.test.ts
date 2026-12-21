@@ -9,6 +9,7 @@ import {
 } from "h3";
 import * as dubbingRegionDetection from "../dubbing-region-detection";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { readProperty } from "@app/shared-logic";
 
 const requester = "11111111-1111-4111-8111-111111111111";
 
@@ -420,6 +421,37 @@ describe("POST /api/process-media-queue requester propagation", () => {
         }),
       }),
     );
+  });
+
+  it("leaves out scan metadata the message does not have instead of sending null", async () => {
+    routeMocks.checkMediaDubbingSections.mockResolvedValue({
+      ok: true,
+      title: "Untitled poster",
+      sectionIndexes: [2],
+      sectionCandidates: [
+        { index: 2, heading: "Version française", headingKind: "explicit_dubbing" },
+      ],
+      pageId: 55,
+      wikipediaUrl: "https://en.wikipedia.org/wiki/Untitled_poster",
+    });
+    routeMocks.getPageSectionAsWikitext.mockResolvedValue({
+      parse: { wikitext: "VF : Jean Dupont as Hero." },
+    });
+
+    await processQueue("check", {
+      wiki_id: undefined,
+      page_title: undefined,
+      poster_path: undefined,
+      dubbing_language: undefined,
+    });
+
+    const call = routeMocks.rpc.mock.calls.find(([name]) => name === "enqueue_media_extract");
+    const metadata: unknown = readProperty(call?.[1], "p_scan_metadata");
+    expect(metadata).toEqual({
+      title: expect.any(String),
+      section_headings: ["Version française"],
+    });
+    expect(Object.values(metadata ?? {})).not.toContain(null);
   });
 
   it("reports malformed Wikipedia section metadata as one operational queue error", async () => {
