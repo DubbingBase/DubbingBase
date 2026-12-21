@@ -229,6 +229,15 @@ while the Supabase circuit breaker is open. A queue that fails or reports ready 
 (for example an exhausted LLM quota) is left alone for 30 s. Messages in flight at a crash come
 back after their visibility timeout. Discord notifications go out as one digest per message, so one per media item.
 
+Rate-limited providers share one pause (`server/utils/provider-backoff.ts`, installed below the HTTP
+cache in `server/plugins/node-edge-fetch.ts`). The first 429, or 503 with `Retry-After`, from TMDB,
+TVDB, Wikidata, Wikipedia or IGDB pauses every call to that provider in the process: for its
+`Retry-After` (at most 120 s), else 2 s doubling to 30 s. During the pause calls are answered with a
+synthetic 429 and never reach the network; cached answers are still served. When it ends one call
+probes before the others resume. The journal shows `[Provider] <name> is rate limiting us; pausing`
+and, when it answers again, how many calls were held back. The queue worker leaves `wiki_scan`
+alone while TMDB, Wikidata or Wikipedia is paused. Each cluster worker keeps its own pause.
+
 The server clock decides when the cron fires, so keep it in UTC or synced (`timedatectl`). A restart
 during a deploy drops at most one cron tick.
 

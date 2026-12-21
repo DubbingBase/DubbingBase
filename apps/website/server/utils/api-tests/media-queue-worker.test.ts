@@ -261,6 +261,26 @@ describe("createMediaQueueWorker", () => {
     await worker.stop();
   });
 
+  it("waits for a rate-limited provider instead of reading messages that would fail", async () => {
+    const h = createHarness();
+    h.backlog.wiki_scan = 2;
+    h.backlog.wiki_extract = 1;
+    let scanPausedUntil = Date.now() + 3_000;
+    h.deps.blockedForMs = (queue) =>
+      queue === "wiki_scan" ? Math.max(0, scanPausedUntil - Date.now()) : 0;
+    const worker = createMediaQueueWorker(h.deps, tuning);
+    worker.start();
+
+    await vi.advanceTimersByTimeAsync(2_500);
+    // Extract does not depend on the paused provider; scan waits.
+    expect(h.ran).toEqual(["wiki_extract"]);
+
+    scanPausedUntil = 0;
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(h.ran).toEqual(["wiki_extract", "wiki_scan", "wiki_scan"]);
+    await worker.stop();
+  });
+
   it("stands by while another process holds the lease and takes over after", async () => {
     const h = createHarness();
     h.backlog.wiki_scan = 2;

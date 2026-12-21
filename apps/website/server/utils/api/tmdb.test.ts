@@ -113,10 +113,21 @@ describe("TMDB metadata fetches", () => {
     expect(inits[3]?.providerCacheTtl).toBeUndefined();
   });
 
-  it("retries once after a 429 and then succeeds", async () => {
+  it("does not retry a 429 per call: the shared provider pause handles it", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response("", { status: 429, headers: { "retry-after": "0" } }))
+      .mockResolvedValue(new Response("", { status: 429, headers: { "retry-after": "5" } }));
+    vi.stubGlobal("useRuntimeConfig", () => ({ tmdbApiKey: "test-key" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(new TMDBClient().getCollection(9)).rejects.toThrow("TMDB API error: 429");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("still retries once after a 5xx and then succeeds", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 502 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: 9 })));
     vi.stubGlobal("useRuntimeConfig", () => ({ tmdbApiKey: "test-key" }));
     vi.stubGlobal("fetch", fetchMock);

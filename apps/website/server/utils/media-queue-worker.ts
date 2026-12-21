@@ -38,6 +38,11 @@ export interface MediaQueueWorkerDependencies {
   releaseLease(): void;
   /** True while the database circuit breaker is open and calls would only add load. */
   circuitOpen(): boolean;
+  /**
+   * Milliseconds `queue` must wait because a provider it depends on is rate limiting us, 0 when
+   * it can run. Messages read while a provider refuses calls would only fail and use up attempts.
+   */
+  blockedForMs?(queue: MediaQueueName): number;
   /** Queues with a message that can be popped now. Rejects when the check fails. */
   getReady(): Promise<MediaQueueName[]>;
   /** Pops and processes exactly one message of `queue`. Never rejects. */
@@ -145,11 +150,16 @@ export function createMediaQueueWorker(
     }
 
     const now = deps.now();
-    const next = SERVE_ORDER.find(
+    const blockedMs = (queue: MediaQueueName) => deps.blockedForMs?.(queue) ?? 0;
+    const due = SERVE_ORDER.filter(
       (queue) => ready.includes(queue) && (parkedUntil.get(queue) ?? 0) <= now,
     );
+    const next = due.find((queue) => blockedMs(queue) <= 0);
     if (next === undefined) {
-      await sleep(slow ? backoffMs() : tuning.idleMs, !slow);
+      // Work is waiting only on a rate-limited provider: look again when its pause ends.
+      const waits = due.map(blockedMs).filter((ms) => ms > 0);
+      const wait = waits.length > 0 ? Math.max(1_000, Math.min(...waits)) : tuning.idleMs;
+      await sleep(slow ? backoffMs() : Math.min(wait, tuning.idleMs), !slow);
       return;
     }
 
