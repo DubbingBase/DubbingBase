@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { useSupabaseAdmin } from "../utils/db/client";
 import { supabaseCircuitOpen } from "../utils/db/resilient-fetch";
+import { providerBlockedForMs } from "../utils/provider-backoff";
 import { internalRequestHeaders, resolveInternalSecret } from "../utils/internal-secret";
 import {
   createMediaQueueWorker,
@@ -42,6 +43,15 @@ export default defineNitroPlugin((nitroApp) => {
     holdLease: () => holdLongRunningTask(TASK_NAME, holder, LEASE_MS),
     releaseLease: () => releaseLongRunningTask(TASK_NAME, holder),
     circuitOpen: supabaseCircuitOpen,
+    // A scan needs TMDB, Wikidata and Wikipedia; an extraction needs Wikipedia (and the LLM).
+    blockedForMs: (queue) =>
+      queue === "wiki_scan"
+        ? Math.max(
+            providerBlockedForMs("tmdb"),
+            providerBlockedForMs("wikidata"),
+            providerBlockedForMs("wikipedia"),
+          )
+        : providerBlockedForMs("wikipedia"),
     getReady: async (): Promise<MediaQueueName[]> => {
       const { data, error } = await useSupabaseAdmin().rpc("get_ready_media_queues");
       if (error || !Array.isArray(data)) {

@@ -76,9 +76,10 @@ export class TMDBClient {
     };
 
     try {
-      // One short retry on 429/5xx: a rate-limited provider usually answers the next call.
-      // A timeout is not retried: TMDB is slow, and a second 5 s wait only doubles the calls
-      // and the time the request holds the process during an outage.
+      // One short retry on 5xx. A 429 is not retried here: the shared pause (provider-backoff)
+      // holds every call to TMDB for its Retry-After, so a retry would either be refused or add
+      // load while TMDB is limiting us. A timeout is not retried: TMDB is slow, and a second 5 s
+      // wait only doubles the calls and the time the request holds the process during an outage.
       let response: Response | null = null;
       let attempts = 0;
       const maxAttempts = signal ? 1 : 2;
@@ -90,6 +91,7 @@ export class TMDBClient {
         });
         if (
           response.ok ||
+          response.status === 429 ||
           !isRetryableMediaRequestStatus(response.status) ||
           attempt === maxAttempts
         )
