@@ -5,7 +5,6 @@ export function queueMediaPath(
   episode?: number,
 ): string | undefined {
   if (type === "movie") return `/movie/${id}`;
-  if (type === "video_game") return `/game/${id}`;
   if (type !== "tv" && type !== "season" && type !== "episode") return undefined;
 
   const show = `/show/${id}`;

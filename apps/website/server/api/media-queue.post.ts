@@ -40,6 +40,19 @@ export default defineEventHandler(async (event) => {
 
   const requestingUser = action === "enqueue" ? await requireUser(event) : null;
 
+  // Only movies and shows have a Wikipedia dubbing scan.
+  if (
+    mediaType !== "movie" &&
+    mediaType !== "tv" &&
+    mediaType !== "season" &&
+    mediaType !== "episode"
+  ) {
+    throw createError({
+      statusCode: 400,
+      message: "Invalid mediaType",
+    });
+  }
+
   const supabaseAdmin = useSupabaseAdmin();
   const rawTargetId = tmdbId || mediaId;
   const targetId = parseInt(String(rawTargetId), 10);
@@ -139,8 +152,7 @@ export default defineEventHandler(async (event) => {
       }
       const queue = wikipediaLanguage ? "wiki_check" : "wiki_discovery";
       const mediaPath = queueMediaPath(mediaType, targetId, numSeason, numEpisode);
-      const kind =
-        mediaType === "movie" ? "Film" : mediaType === "video_game" ? "Game" : "TV title";
+      const kind = mediaType === "movie" ? "Film" : "TV title";
       const context = [
         dubbingLanguage,
         wikipediaLanguage ? `Wikipedia · ${wikipediaLanguage}` : "Wikipedia discovery",

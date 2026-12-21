@@ -90,13 +90,19 @@
       <div v-if="isLoadingLogs" class="text-sm theme-text-muted">
         {{ $t("profile.loadingContributions") }}
       </div>
-      <div v-else-if="auditLogs.length === 0" class="text-sm theme-text-muted">
-        {{ $t("profile.noGamifiedContributionsYet")
-        }}<NuxtLink :to="localePath('/contribute')" class="text-cyan-500 hover:underline">{{
-          $t("profile.contributionHub")
-        }}</NuxtLink
-        >{{ $t("profile.toStartEarningPoints") }}
-      </div>
+      <i18n-t
+        v-else-if="auditLogs.length === 0"
+        keypath="profile.noGamifiedContributionsYet"
+        scope="global"
+        tag="p"
+        class="text-sm theme-text-muted"
+      >
+        <template #hub>
+          <NuxtLink :to="localePath('/contribute')" class="text-cyan-500 hover:underline">
+            {{ $t("profile.contributionHub") }}
+          </NuxtLink>
+        </template>
+      </i18n-t>
       <div
         v-else
         class="theme-surface-raised rounded-xl border theme-border-subtle overflow-hidden"
@@ -194,7 +200,7 @@ const { data: auditLogsData, pending: isLoadingLogs } = await useAsyncData(
     const { data, error } = await supabase
       .from("audit_logs")
       .select("*")
-      .eq("user_id", user.value.id)
+      .eq("user_id", user.value.sub)
       .order("created_at", { ascending: false })
       .limit(10);
     if (error) return [];

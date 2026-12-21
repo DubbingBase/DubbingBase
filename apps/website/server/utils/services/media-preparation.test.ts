@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  checkMediaDubbingSections,
-  extractGameDubbingCredits,
-  extractMediaDubbingCredits,
-} from "./media-preparation";
+import { checkMediaDubbingSections, extractMediaDubbingCredits } from "./media-preparation";
 import { SimpleCache } from "../cache";
 import corpus from "../fixtures/wikipedia-dubbing/manifest.json";
 import type {
@@ -582,78 +578,6 @@ describe("batched media credit extraction", () => {
     expect(result.ok).toBe(false);
     expect(extractionMocks.llmGenerateObject).toHaveBeenCalledTimes(2);
     expect(extractionMocks.applyWikipediaCredits).not.toHaveBeenCalled();
-  });
-
-  it("preserves IGDB character mappings while using the shared batched extraction", async () => {
-    vi.stubGlobal("useRuntimeConfig", () => ({
-      igdbClientId: "test-id",
-      igdbClientSecret: "test-secret",
-    }));
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        if (url.includes("id.twitch.tv")) {
-          return new Response(JSON.stringify({ access_token: "fixture-token", expires_in: 3600 }), {
-            status: 200,
-            headers: { "content-type": "application/json" },
-          });
-        }
-        if (url.includes("api.igdb.com")) {
-          return new Response(JSON.stringify([{ id: 77, name: "Target Character" }]), {
-            status: 200,
-            headers: { "content-type": "application/json" },
-          });
-        }
-        return new Response(
-          JSON.stringify({
-            parse: { revid: 900, wikitext: "validated game credits" },
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      }),
-    );
-    extractionMocks.llmGenerateObject.mockResolvedValue({
-      data: {
-        items: [
-          {
-            actor: "Target Character",
-            voiceActorFirstname: "Alex",
-            voiceActorName: "Dubber",
-            performance: "Target Character",
-          },
-        ],
-      },
-      model: "fixture-model",
-    });
-
-    const result = await extractGameDubbingCredits({
-      igdbId: 42,
-      wikipediaLanguage: "fr",
-      dubbingLanguage: "fr-FR",
-      pageId: 123,
-      sectionIndexes: [2],
-      scanMetadata: {
-        ...standardMetadata,
-        sectionHeadings: ["Dubbing cast"],
-      },
-      cache: new SimpleCache(() => null),
-    });
-
-    expect(result).toMatchObject({ ok: true, title: "Fixture Film" });
-    expect(extractionMocks.llmGenerateObject).toHaveBeenCalledTimes(1);
-    expect(extractionMocks.applyWikipediaCredits).toHaveBeenCalledWith(
-      42,
-      "video_game",
-      "fr-FR",
-      { language: "fr", pageId: 123, revisionId: 900 },
-      [
-        expect.objectContaining({
-          actorId: null,
-          role: { name: "Target Character", reference: "77" },
-        }),
-      ],
-    );
   });
 });
 

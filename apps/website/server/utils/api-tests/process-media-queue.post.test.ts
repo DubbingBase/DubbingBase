@@ -16,17 +16,18 @@ const routeMocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   sendDiscordAdminNotification: vi.fn(),
   checkMediaDubbingSections: vi.fn(),
-  checkGameDubbingSections: vi.fn(),
   extractMediaDubbingCredits: vi.fn(),
-  extractGameDubbingCredits: vi.fn(),
   useWikipediaCache: vi.fn(),
   getPageSectionAsWikitext: vi.fn(),
   getPageSections: vi.fn(),
-  useIgdbClient: vi.fn(),
-  getGame: vi.fn(),
   cacheGetOrFetch: vi.fn(),
   enqueueMediaExtractError: "",
   archiveWikiCheckError: "",
+  readCt: 1,
+  missingConfig: ((): Record<"wiki_scan" | "wiki_extract", string[]> => ({
+    wiki_scan: [],
+    wiki_extract: [],
+  }))(),
   delayMediaQueueError: "",
   queuePopError: "",
   archiveQueueResult: vi.fn(
@@ -55,9 +56,7 @@ vi.mock("../notifications/discord", () => ({
 }));
 vi.mock("../services/media-preparation", () => ({
   checkMediaDubbingSections: routeMocks.checkMediaDubbingSections,
-  checkGameDubbingSections: routeMocks.checkGameDubbingSections,
   extractMediaDubbingCredits: routeMocks.extractMediaDubbingCredits,
-  extractGameDubbingCredits: routeMocks.extractGameDubbingCredits,
 }));
 vi.mock("../retryable-request", () => ({
   createMediaResponseError: vi.fn(),
@@ -79,9 +78,9 @@ vi.mock("../db/client", () => ({
 vi.mock("../auth", () => ({ requireAdmin: vi.fn() }));
 vi.mock("..", () => ({
   useWikipediaCache: routeMocks.useWikipediaCache,
-  useIgdbClient: routeMocks.useIgdbClient,
   useCache: vi.fn(() => ({ getOrFetch: routeMocks.cacheGetOrFetch })),
 }));
+vi.mock("../queue-config", () => ({ missingConfigByQueue: () => routeMocks.missingConfig }));
 vi.mock("../llm", () => ({ areAllLlmQuotasExhausted: vi.fn(() => false) }));
 let handler: typeof import("../../api/process-media-queue.post").default;
 
@@ -101,6 +100,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   routeMocks.enqueueMediaExtractError = "";
   routeMocks.archiveWikiCheckError = "";
+  routeMocks.readCt = 1;
+  routeMocks.missingConfig = { wiki_scan: [], wiki_extract: [] };
   routeMocks.delayMediaQueueError = "";
   routeMocks.queuePopError = "";
   routeMocks.archiveQueueResult.mockReturnValue({ data: true, error: null });
@@ -122,24 +123,12 @@ beforeEach(() => {
     pageId: 55,
     wikipediaUrl: "https://en.wikipedia.org/wiki/Test_movie",
   });
-  routeMocks.checkGameDubbingSections.mockResolvedValue({
-    ok: true,
-    title: "Test game",
-    sectionIndexes: [2],
-    pageId: 55,
-    wikipediaUrl: "https://simple.wikipedia.org/wiki/Test_game",
-  });
   routeMocks.extractMediaDubbingCredits.mockResolvedValue({
     ok: true,
     changes: 1,
     creditsAdded: 1,
     creditsOverlapped: 2,
     creditsMismatched: 1,
-  });
-  routeMocks.extractGameDubbingCredits.mockResolvedValue({
-    ok: true,
-    changes: 1,
-    creditsAdded: 1,
   });
   routeMocks.useWikipediaCache.mockReturnValue({
     getPageSectionAsWikitext: routeMocks.getPageSectionAsWikitext,
@@ -156,8 +145,6 @@ beforeEach(() => {
       },
     })),
   });
-  routeMocks.useIgdbClient.mockReturnValue({ getGame: routeMocks.getGame });
-  routeMocks.getGame.mockResolvedValue({ name: "Test game" });
   routeMocks.rpc.mockImplementation(async (name: string) => {
     if (name === "enqueue_media_extract" && routeMocks.enqueueMediaExtractError) {
       return {
@@ -256,7 +243,7 @@ async function processQueue(
         data: [
           {
             msg_id: 17,
-            read_ct: 1,
+            read_ct: routeMocks.readCt,
             message: {
               tmdb_id: 42,
               media_type: "movie",
@@ -328,13 +315,21 @@ describe("POST /api/process-media-queue requester propagation", () => {
     expect(wikipediaCache.getAllSitelinksEntity).toHaveBeenCalledWith("Q42");
   });
 
-  it("uses the standard stable IGDB metadata lookup in queue discovery", async () => {
+  it("closes a queued video game request as malformed without calling any provider", async () => {
     await processQueue("discovery", {
       media_type: "video_game",
       wiki_id: undefined,
     });
 
-    expect(routeMocks.getGame).toHaveBeenCalledWith(42);
+    expect(routeMocks.rpc).toHaveBeenCalledWith(
+      "archive_media_queue_message_with_error",
+      expect.objectContaining({
+        p_msg_id: 17,
+        p_error: "Malformed message payload: missing tmdb_id or invalid media_type",
+      }),
+    );
+    expect(routeMocks.checkMediaDubbingSections).not.toHaveBeenCalled();
+    expect(routeMocks.rpc).not.toHaveBeenCalledWith("enqueue_media_fetch", expect.anything());
   });
 
   it("preserves requested_by through discovery fan-out into every wiki_scan", async () => {
@@ -681,6 +676,76 @@ describe("POST /api/process-media-queue requester propagation", () => {
     );
   });
 
+  it("gives up on a request that keeps failing instead of retrying forever", async () => {
+    routeMocks.readCt = 10;
+    routeMocks.checkMediaDubbingSections.mockResolvedValue({
+      ok: false,
+      title: "Test movie",
+      error: "Wikipedia API error: 503 Service Unavailable",
+      retryable: true,
+    });
+
+    await processQueue("check");
+
+    expect(routeMocks.rpc).toHaveBeenCalledWith(
+      "archive_media_queue_message_with_error",
+      expect.objectContaining({
+        p_queue_name: "wiki_scan",
+        p_msg_id: 17,
+        p_error: expect.stringContaining("Gave up after 10 attempts"),
+      }),
+    );
+    expect(routeMocks.rpc).not.toHaveBeenCalledWith("delay_media_queue_message", expect.anything());
+    expect(routeMocks.sendDiscordAdminNotification).toHaveBeenCalledWith(
+      "Queue Item Failed",
+      expect.stringContaining("archived as failed after 10 attempts"),
+      expect.objectContaining({ color: 0xed4245 }),
+    );
+  });
+
+  it("leaves the queue untouched and says why when a required secret is missing", async () => {
+    routeMocks.missingConfig = { wiki_scan: ["NUXT_TMDB_API_KEY"], wiki_extract: [] };
+
+    const response = await processQueue("check");
+
+    expect(await response.json()).toEqual(
+      expect.objectContaining({
+        ok: false,
+        processed: 0,
+        reason: "missing_config",
+        missing: ["NUXT_TMDB_API_KEY"],
+      }),
+    );
+    expect(routeMocks.rpc).not.toHaveBeenCalledWith("pop_media_queue_batch", expect.anything());
+    expect(routeMocks.rpc).not.toHaveBeenCalledWith("pop_media_queue_message", expect.anything());
+    expect(routeMocks.rpc).not.toHaveBeenCalledWith("delay_media_queue_message", expect.anything());
+    expect(routeMocks.rpc).not.toHaveBeenCalledWith(
+      "archive_media_queue_message_with_error",
+      expect.anything(),
+    );
+  });
+
+  it("keeps retrying below the attempt cap", async () => {
+    routeMocks.readCt = 9;
+    routeMocks.checkMediaDubbingSections.mockResolvedValue({
+      ok: false,
+      title: "Test movie",
+      error: "Wikipedia API error: 503 Service Unavailable",
+      retryable: true,
+    });
+
+    await processQueue("check");
+
+    expect(routeMocks.rpc).toHaveBeenCalledWith(
+      "delay_media_queue_message",
+      expect.objectContaining({ p_msg_id: 17 }),
+    );
+    expect(routeMocks.rpc).not.toHaveBeenCalledWith(
+      "archive_media_queue_message_with_error",
+      expect.anything(),
+    );
+  });
+
   it("defers when terminal outcome archiving fails without a generic archive", async () => {
     routeMocks.archiveWikiCheckError = "terminal archive unavailable";
     routeMocks.checkMediaDubbingSections.mockResolvedValue({
@@ -879,31 +944,6 @@ describe("POST /api/process-media-queue requester propagation", () => {
 
     await processQueue("check", { dubbing_language: undefined });
 
-    expect(routeMocks.rpc).toHaveBeenCalledWith(
-      "archive_wiki_scan_with_outcome",
-      expect.objectContaining({ p_archive_reason: "no_dubbing_evidence" }),
-    );
-    expect(routeMocks.rpc).not.toHaveBeenCalledWith("enqueue_media_extract", expect.anything());
-    expect(routeMocks.sendDiscordAdminNotification).toHaveBeenCalledTimes(1);
-  });
-
-  it("routes generic game cast candidates through evidence classification", async () => {
-    routeMocks.checkGameDubbingSections.mockResolvedValue({
-      ok: true,
-      title: "Test game",
-      sectionIndexes: [8],
-      sectionCandidates: [{ index: 8, heading: "Cast", headingKind: "generic_cast" }],
-      pageId: 55,
-    });
-
-    await processQueue("check", {
-      media_type: "video_game",
-      dubbing_language: undefined,
-    });
-
-    expect(routeMocks.checkGameDubbingSections).toHaveBeenCalledWith(
-      expect.objectContaining({ igdbId: 42 }),
-    );
     expect(routeMocks.rpc).toHaveBeenCalledWith(
       "archive_wiki_scan_with_outcome",
       expect.objectContaining({ p_archive_reason: "no_dubbing_evidence" }),

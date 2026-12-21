@@ -477,6 +477,17 @@ export async function flushDiscordDigest(scope: object): Promise<void> {
   }
 }
 
+/** In development only error notifications are surfaced, on the console; the rest are dropped. */
+function logDevelopmentNotification(
+  title: string,
+  message: string,
+  options?: DiscordWebhookOptions,
+): void {
+  if (severityOf(title, options) !== "error") return;
+  const details = (options?.fields ?? []).map((field) => `${field.name}: ${field.value}`);
+  console.error(`[Discord] ${title}`, [message, ...details].filter(Boolean).join("\n"));
+}
+
 export async function sendDiscordAdminNotification(
   title: string,
   message: string,
@@ -484,6 +495,12 @@ export async function sendDiscordAdminNotification(
 ) {
   if (shouldSkipRoutine(options)) {
     console.info(`[Discord] routine notification suppressed: ${title}`);
+    return;
+  }
+
+  // Local development never posts to Discord: errors are logged to the console instead.
+  if (import.meta.dev) {
+    logDevelopmentNotification(title, message, options);
     return;
   }
 

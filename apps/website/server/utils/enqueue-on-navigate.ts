@@ -8,7 +8,7 @@ import { useWikipediaCache } from "./index";
 import { resolveNavigateCandidate } from "./navigate-candidate";
 
 /**
- * Lazy discovery: opening a well-known movie, TV show or video game that has no dubbing data yet
+ * Lazy discovery: opening a well-known movie or TV show that has no dubbing data yet
  * queues it for the Wikipedia dubbing discovery, so its cast shows up without an admin adding it
  * by hand.
  *
@@ -20,17 +20,15 @@ import { resolveNavigateCandidate } from "./navigate-candidate";
  *   spikes on new releases and has already decayed for old titles ("The Father" scores 8.0 but
  *   has 3,900 votes). It also reads 0 for a film that is not out yet, however hyped. Movies get
  *   many more votes than shows, so each type has its own bar (measured on TMDB in December 2026):
- *   500 votes is about the top 8,300 movies, 100 votes about the top 4,500 shows. Games use
- *   IGDB's rating count: 50 ratings is about the top 2,950 of the 323,000 main games.
+ *   500 votes is about the top 8,300 movies, 100 votes about the top 4,500 shows.
  * - Release. A title is released at least `MIN_AGE_DAYS` ago, because dubbing is documented after
  *   release. There is no upper age: old titles qualify on their votes alone.
  * - Quality. Titles that cannot have a documented dubbing are skipped: movies that are not
- *   released, extras and shorts (under 40 minutes), news, talk, reality and video shows, and
- *   erotic games, on top of adult movies and shows and anything but a main game.
+ *   released, extras and shorts (under 40 minutes), news, talk, reality and video shows, on top
+ *   of adult movies and shows.
  * - A Wikidata check before queueing, in the background. The title must have a Wikidata item that
- *   is really it, with at least one Wikipedia article. A game is found by its IGDB id (never by
- *   a name that a namesake could share). The item is passed to the scan, which then neither
- *   refetches TMDB nor searches a game's name. No item or no article: nothing is queued.
+ *   is really it, with at least one Wikipedia article. The item is passed to the scan, which then
+ *   does not refetch TMDB. No item or no article: nothing is queued.
  * - A cooldown (enforced in the database from the archive of finished scans), so a title whose
  *   scan found nothing is not scanned again by every later visit. A fresh release retries often,
  *   because its credits arrive over the first weeks; an older title waits a month.
@@ -39,15 +37,11 @@ import { resolveNavigateCandidate } from "./navigate-candidate";
  *
  * The values are constants: change them here.
  */
-const MIN_VOTES = { movie: 500, tv: 100, video_game: 50 } as const;
-/** IGDB `game_type`: main game, remake and remaster. DLC, bundles and ports are not scanned. */
-const SCANNED_GAME_TYPES = [0, 8, 9];
+const MIN_VOTES = { movie: 500, tv: 100 } as const;
 /** Shorter than this is a short or an extra, not a feature film. */
 const MIN_MOVIE_RUNTIME_MINUTES = 40;
 /** TMDB show types with no dubbing to document. */
 const EXCLUDED_SHOW_TYPES = ["News", "Reality", "Talk Show", "Video"];
-/** IGDB theme "Erotic". */
-const EROTIC_THEME_ID = 42;
 const MIN_AGE_DAYS = 7;
 type NavigateMediaType = keyof typeof MIN_VOTES;
 
@@ -103,24 +97,15 @@ export function shouldEnqueueOnNavigate(
   if (hasDubbingProjects) return false;
   if (!passesQualityFilters(media, mediaType)) return false;
 
-  const votes = readProperty(media, mediaType === "video_game" ? "rating_count" : "vote_count");
+  const votes = readProperty(media, "vote_count");
   if (typeof votes !== "number" || votes < MIN_VOTES[mediaType]) return false;
 
   const released = releaseTime(media, mediaType);
   return released !== null && now.getTime() - released >= MIN_AGE_DAYS * DAY_MS;
 }
 
-/** What can be judged from the page data alone: no adult content, a real feature, a scannable game. */
+/** What can be judged from the page data alone: no adult content, a real feature. */
 function passesQualityFilters(media: unknown, mediaType: NavigateMediaType): boolean {
-  if (mediaType === "video_game") {
-    const gameType = readProperty(media, "game_type");
-    if (typeof gameType !== "number" || !SCANNED_GAME_TYPES.includes(gameType)) return false;
-    const themes = readProperty(media, "themes");
-    return !(
-      Array.isArray(themes) && themes.some((theme) => readProperty(theme, "id") === EROTIC_THEME_ID)
-    );
-  }
-
   if (readProperty(media, "adult") === true) return false;
   if (!readPath(media, "external_ids", "wikidata_id")) return false;
   if (mediaType === "movie") {
@@ -138,11 +123,6 @@ function passesQualityFilters(media: unknown, mediaType: NavigateMediaType): boo
 
 /** The release time of a title in milliseconds, or null without a usable release date. */
 function releaseTime(media: unknown, mediaType: NavigateMediaType): number | null {
-  if (mediaType === "video_game") {
-    // IGDB gives Unix seconds.
-    const seconds = readProperty(media, "first_release_date");
-    return typeof seconds === "number" && Number.isFinite(seconds) ? seconds * 1000 : null;
-  }
   const releaseDate = readProperty(
     media,
     mediaType === "movie" ? "release_date" : "first_air_date",
@@ -165,9 +145,9 @@ export function navigateCooldown(
 
 type EnqueueOnNavigateTarget = {
   mediaType: NavigateMediaType;
-  /** The TMDB id of a movie or show, the IGDB id of a game. */
+  /** The TMDB id of the movie or show. */
   mediaId: number;
-  /** The TMDB details of a movie or show, the IGDB game. */
+  /** The TMDB details of the movie or show. */
   media: unknown;
   hasDubbingProjects: boolean;
 };
@@ -229,7 +209,7 @@ export function enqueueOnNavigate(event: H3Event, target: EnqueueOnNavigateTarge
         "Queued for Wikipedia discovery after a page visit.",
         {
           queue: "wiki_discovery",
-          url: `/${{ movie: "movie", tv: "show", video_game: "game" }[mediaType]}/${mediaId}`,
+          url: `/${{ movie: "movie", tv: "show" }[mediaType]}/${mediaId}`,
           color: 0x5865f2,
           routine: true,
           event,

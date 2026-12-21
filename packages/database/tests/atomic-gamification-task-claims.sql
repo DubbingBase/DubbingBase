@@ -42,132 +42,167 @@ DECLARE
   any_empty_claim RECORD;
   reassigned_claim RECORD;
   stale_task_claim RECORD;
-  fairness_claim RECORD;
+  sampled_claim RECORD;
   consume_count INTEGER;
   studio_id BIGINT;
   actor_fallback_id BIGINT;
   expired_reassignment_id BIGINT;
   completed_during_claim_id BIGINT;
-  sparse_base BIGINT;
-  sparse_far_id BIGINT;
+  rank_media_id BIGINT;
+  rank_project_id BIGINT;
+  rank_studio_id BIGINT;
+  popular_ids BIGINT[];
+  single_ids BIGINT[];
+  uncredited_ids BIGINT[];
   selected_actor_id BIGINT;
-  fairness_samples INTEGER := 4096;
-  far_task_count INTEGER := 0;
-  dense_task_counts INTEGER[] := array_fill(0, ARRAY[31]);
+  ranking_samples INTEGER := 400;
+  popular_draws INTEGER := 0;
+  single_draws INTEGER := 0;
+  outside_pool_draws INTEGER := 0;
+  distinct_single_draws INTEGER;
+  drawn_single_ids BIGINT[] := ARRAY[]::BIGINT[];
   sample_index INTEGER;
-  dense_slot INTEGER;
   expired_reassignment_claim UUID := gen_random_uuid();
-  voice_first_seed DOUBLE PRECISION;
-  studio_first_seed DOUBLE PRECISION;
-  random_value DOUBLE PRECISION;
-  seed_index INTEGER;
 BEGIN
-  IF has_function_privilege('anon', 'public.claim_gamification_task(text, uuid)', 'EXECUTE')
-    OR has_function_privilege('authenticated', 'public.claim_gamification_task(text, uuid)', 'EXECUTE')
-    OR NOT has_function_privilege('service_role', 'public.claim_gamification_task(text, uuid)', 'EXECUTE')
-    OR has_function_privilege('anon', 'public.claim_gamification_task_retry_safe(text, uuid)', 'EXECUTE')
-    OR has_function_privilege('authenticated', 'public.claim_gamification_task_retry_safe(text, uuid)', 'EXECUTE')
-    OR NOT has_function_privilege('service_role', 'public.claim_gamification_task_retry_safe(text, uuid)', 'EXECUTE')
-    OR has_function_privilege('anon', 'public.skip_gamification_task_retry_safe(text, uuid, uuid)', 'EXECUTE')
-    OR has_function_privilege('authenticated', 'public.skip_gamification_task_retry_safe(text, uuid, uuid)', 'EXECUTE')
-    OR NOT has_function_privilege('service_role', 'public.skip_gamification_task_retry_safe(text, uuid, uuid)', 'EXECUTE')
+  IF has_function_privilege('anon', 'public.claim_gamification_task(text, uuid, text[])', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'public.claim_gamification_task(text, uuid, text[])', 'EXECUTE')
+    OR NOT has_function_privilege('service_role', 'public.claim_gamification_task(text, uuid, text[])', 'EXECUTE')
+    OR has_function_privilege('anon', 'public.claim_gamification_task_retry_safe(text, uuid, text[])', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'public.claim_gamification_task_retry_safe(text, uuid, text[])', 'EXECUTE')
+    OR NOT has_function_privilege('service_role', 'public.claim_gamification_task_retry_safe(text, uuid, text[])', 'EXECUTE')
+    OR has_function_privilege('anon', 'public.skip_gamification_task_retry_safe(text, uuid, uuid, text[])', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'public.skip_gamification_task_retry_safe(text, uuid, uuid, text[])', 'EXECUTE')
+    OR NOT has_function_privilege('service_role', 'public.skip_gamification_task_retry_safe(text, uuid, uuid, text[])', 'EXECUTE')
     OR has_function_privilege('anon', 'public.consume_gamification_task_claim(uuid, uuid)', 'EXECUTE')
     OR has_function_privilege('authenticated', 'public.consume_gamification_task_claim(uuid, uuid)', 'EXECUTE')
     OR NOT has_function_privilege('service_role', 'public.consume_gamification_task_claim(uuid, uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Task claim RPC grants are not service-role only';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_indexes
-    WHERE schemaname = 'public'
-      AND indexname = 'voice_actors_incomplete_task_hash_idx'
-      AND indexdef LIKE '%hashtextextended%'
-  ) OR NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_indexes
-    WHERE schemaname = 'public'
-      AND indexname = 'studios_incomplete_task_hash_idx'
-      AND indexdef LIKE '%hashtextextended%'
-  ) THEN
-    RAISE EXCEPTION 'Indexed hash-key candidate access is missing';
-  END IF;
-
   INSERT INTO auth.users (id) VALUES (owner_id), (other_user_id);
 
-  -- Isolate this distribution check from any pre-existing incomplete actors.
-  -- The transaction rolls these synthetic updates back with the fixture.
+  -- Isolate the ranking checks from pre-existing incomplete profiles. The
+  -- transaction rolls these synthetic updates back with the fixtures.
   UPDATE public.voice_actors
   SET profile_picture = COALESCE(profile_picture, 'https://example.test/completed.jpg'),
       nationality = COALESCE(nationality, 'Test'),
       date_of_birth = COALESCE(date_of_birth, DATE '2000-01-01'),
-      bio = COALESCE(bio, 'Completed before sparse-ID fairness test')
+      bio = COALESCE(bio, 'Completed before ranking test')
   WHERE profile_picture IS NULL OR nationality IS NULL
     OR date_of_birth IS NULL OR bio IS NULL;
+  UPDATE public.studios
+  SET logo_url = COALESCE(logo_url, 'https://example.test/completed.png'),
+      country = COALESCE(country, 'Test'),
+      city = COALESCE(city, 'Test'),
+      website_url = COALESCE(website_url, 'https://example.test')
+  WHERE logo_url IS NULL OR country IS NULL OR city IS NULL OR website_url IS NULL;
 
-  SELECT COALESCE(max(id), 0) + 1000 INTO sparse_base
-  FROM public.voice_actors;
-  sparse_far_id := sparse_base + 1000000000000;
+  -- Fixture: 5 popular actors (100 credits each), 210 actors with one credit and
+  -- 5 without any credit. The pool is the 200 free actors with the most credits:
+  -- the 5 popular ones plus the first 195 single-credit actors.
+  INSERT INTO public.media (kind, content_id)
+  VALUES ('movie', (SELECT COALESCE(max(content_id), 0) + 1000 FROM public.media))
+  RETURNING id INTO rank_media_id;
+  INSERT INTO public.dubbing_projects (language, media_id)
+  VALUES ('fr-FR', rank_media_id)
+  RETURNING id INTO rank_project_id;
 
-  INSERT INTO public.voice_actors (id, firstname, lastname)
-  OVERRIDING SYSTEM VALUE
-  SELECT sparse_base + actor_number, 'Sparse fairness actor ' || actor_number::TEXT, 'Dense'
-  FROM generate_series(0, 30) AS actor_number
-  UNION ALL
-  SELECT sparse_far_id, 'Sparse fairness distant actor', 'Far';
+  WITH inserted AS (
+    INSERT INTO public.voice_actors (firstname, lastname)
+    SELECT 'Ranked popular actor ' || n::TEXT, 'Test' FROM generate_series(1, 5) AS n
+    RETURNING id
+  ) SELECT array_agg(id ORDER BY id) INTO popular_ids FROM inserted;
+  WITH inserted AS (
+    INSERT INTO public.voice_actors (firstname, lastname)
+    SELECT 'Ranked single-credit actor ' || n::TEXT, 'Test' FROM generate_series(1, 210) AS n
+    RETURNING id
+  ) SELECT array_agg(id ORDER BY id) INTO single_ids FROM inserted;
+  WITH inserted AS (
+    INSERT INTO public.voice_actors (firstname, lastname)
+    SELECT 'Ranked uncredited actor ' || n::TEXT, 'Test' FROM generate_series(1, 5) AS n
+    RETURNING id
+  ) SELECT array_agg(id ORDER BY id) INTO uncredited_ids FROM inserted;
 
-  -- A numeric-ID pivot overwhelmingly favored the distant row because of its
-  -- large gap. Hash-key pivots should distribute claims across the sparse set.
-  FOR sample_index IN 1..fairness_samples LOOP
-    SELECT * INTO fairness_claim
+  INSERT INTO public.work (voice_actor_id, dubbing_project_id)
+  SELECT popular.id, rank_project_id
+  FROM unnest(popular_ids) AS popular(id), generate_series(1, 100);
+  INSERT INTO public.work (voice_actor_id, dubbing_project_id)
+  SELECT single.id, rank_project_id FROM unnest(single_ids) AS single(id);
+
+  -- Weighted draw: popular actors come out most of the time, many different
+  -- single-credit actors still come out, and only pool members are ever served.
+  FOR sample_index IN 1..ranking_samples LOOP
+    SELECT * INTO sampled_claim
     FROM public.claim_gamification_task('enrich_voice_actor', owner_id);
-    IF fairness_claim.claim_id IS NULL OR fairness_claim.task IS NULL THEN
-      RAISE EXCEPTION 'Sparse-ID fairness sampling returned no task at sample %', sample_index;
+    IF sampled_claim.claim_id IS NULL OR sampled_claim.task IS NULL THEN
+      RAISE EXCEPTION 'Ranking sampling returned no task at sample %', sample_index;
     END IF;
 
-    selected_actor_id := (fairness_claim.task->>'id')::BIGINT;
-    IF selected_actor_id = sparse_far_id THEN
-      far_task_count := far_task_count + 1;
-    ELSIF selected_actor_id BETWEEN sparse_base AND sparse_base + 30 THEN
-      dense_slot := (selected_actor_id - sparse_base + 1)::INTEGER;
-      dense_task_counts[dense_slot] := dense_task_counts[dense_slot] + 1;
+    selected_actor_id := (sampled_claim.task->>'id')::BIGINT;
+    IF selected_actor_id = ANY (popular_ids) THEN
+      popular_draws := popular_draws + 1;
+    ELSIF selected_actor_id = ANY (single_ids[1:195]) THEN
+      single_draws := single_draws + 1;
+      drawn_single_ids := drawn_single_ids || selected_actor_id;
     ELSE
-      RAISE EXCEPTION 'Fairness sampling escaped its sparse fixture: %', selected_actor_id;
+      outside_pool_draws := outside_pool_draws + 1;
     END IF;
 
-    DELETE FROM public.gamification_task_locks
-    WHERE claim_id = fairness_claim.claim_id;
+    DELETE FROM public.gamification_task_locks WHERE claim_id = sampled_claim.claim_id;
   END LOOP;
 
-  IF far_task_count > fairness_samples / 4
-    OR (SELECT count(*) FROM unnest(dense_task_counts) AS samples(sample_count)
-        WHERE sample_count > 0) < 28 THEN
+  SELECT count(DISTINCT drawn.id) INTO distinct_single_draws
+  FROM unnest(drawn_single_ids) AS drawn(id);
+  -- Expected popular share is 500 / (500 + 195), about 72 percent.
+  IF outside_pool_draws > 0
+    OR popular_draws < ranking_samples * 0.5
+    OR popular_draws > ranking_samples * 0.95
+    OR distinct_single_draws < 20 THEN
     RAISE EXCEPTION
-      'Sparse-ID selection is biased: distant row selected %, distinct dense rows selected %',
-      far_task_count,
-      (SELECT count(*) FROM unnest(dense_task_counts) AS samples(sample_count)
-       WHERE sample_count > 0);
+      'Ranked draw is wrong: popular %, single %, outside the top-200 pool %, distinct single %',
+      popular_draws, single_draws, outside_pool_draws, distinct_single_draws;
   END IF;
 
+  -- Excluded profiles (the contributor's recent skips) are never returned.
+  FOR sample_index IN 1..100 LOOP
+    SELECT * INTO sampled_claim
+    FROM public.claim_gamification_task(
+      'enrich_voice_actor', owner_id,
+      (SELECT array_agg('enrich_voice_actor:' || excluded.id::TEXT) FROM unnest(popular_ids) AS excluded(id))
+    );
+    IF (sampled_claim.task->>'id')::BIGINT = ANY (popular_ids) THEN
+      RAISE EXCEPTION 'An excluded profile was served';
+    END IF;
+    DELETE FROM public.gamification_task_locks WHERE claim_id = sampled_claim.claim_id;
+  END LOOP;
+
+  INSERT INTO public.studios (name)
+  VALUES ('Ranking mix studio')
+  RETURNING id INTO rank_studio_id;
+
+  -- Uncredited actors are only served once no credited actor is left.
+  UPDATE public.studios
+  SET logo_url = 'x', country = 'x', city = 'x', website_url = 'x'
+  WHERE id = rank_studio_id;
   UPDATE public.voice_actors
   SET profile_picture = 'https://example.test/completed.jpg',
       nationality = 'Test',
       date_of_birth = DATE '2000-01-01',
-      bio = 'Completed after sparse-ID fairness test'
-  WHERE id BETWEEN sparse_base AND sparse_base + 30
-     OR id = sparse_far_id;
-
-  FOR seed_index IN 0..1000 LOOP
-    PERFORM setseed(seed_index::DOUBLE PRECISION / 1000);
-    random_value := random();
-    IF random_value < 0.5 AND voice_first_seed IS NULL THEN
-      voice_first_seed := seed_index::DOUBLE PRECISION / 1000;
-    ELSIF random_value >= 0.5 AND studio_first_seed IS NULL THEN
-      studio_first_seed := seed_index::DOUBLE PRECISION / 1000;
-    END IF;
-    EXIT WHEN voice_first_seed IS NOT NULL AND studio_first_seed IS NOT NULL;
-  END LOOP;
-  IF voice_first_seed IS NULL OR studio_first_seed IS NULL THEN
-    RAISE EXCEPTION 'Could not establish both deterministic randomized category orders';
+      bio = 'Completed after the ranked draw'
+  WHERE id = ANY (popular_ids) OR id = ANY (single_ids);
+  SELECT * INTO sampled_claim
+  FROM public.claim_gamification_task('enrich_voice_actor', owner_id);
+  IF (sampled_claim.task->>'id')::BIGINT IS NULL
+    OR NOT ((sampled_claim.task->>'id')::BIGINT = ANY (uncredited_ids)) THEN
+    RAISE EXCEPTION 'Uncredited actors were not served last: %', sampled_claim.task;
   END IF;
+  DELETE FROM public.gamification_task_locks WHERE claim_id = sampled_claim.claim_id;
+  UPDATE public.voice_actors
+  SET profile_picture = 'https://example.test/completed.jpg',
+      nationality = 'Test',
+      date_of_birth = DATE '2000-01-01',
+      bio = 'Completed after the ranked draw'
+  WHERE id = ANY (uncredited_ids);
 
   INSERT INTO public.voice_actors (firstname, lastname)
   VALUES ('Atomic claim fixture A', 'Test'), ('Atomic claim fixture B', 'Test'),
@@ -182,9 +217,9 @@ BEGIN
   SELECT * INTO second_claim
   FROM public.claim_gamification_task('enrich_voice_actor', other_user_id);
   SELECT * INTO skipped_claim
-  FROM public.skip_gamification_task_retry_safe('any', other_user_id, second_claim.claim_id);
+  FROM public.skip_gamification_task_retry_safe('enrich_voice_actor', other_user_id, second_claim.claim_id);
   SELECT * INTO recovered_skip_claim
-  FROM public.skip_gamification_task_retry_safe('any', other_user_id, second_claim.claim_id);
+  FROM public.skip_gamification_task_retry_safe('enrich_voice_actor', other_user_id, second_claim.claim_id);
 
   IF first_claim.claim_id IS NULL OR second_claim.claim_id IS NULL
     OR first_claim.task->>'id' = second_claim.task->>'id'
@@ -224,15 +259,13 @@ BEGIN
   VALUES ('Atomic claim fallback studio')
   RETURNING id INTO studio_id;
 
-  -- With voice-actor tasks already active, force the random order to try
-  -- voice actors first and verify that `any` falls through to studios.
-  PERFORM setseed(voice_first_seed);
+  -- With voice-actor tasks already active, the studio is the only one left to claim.
   SELECT * INTO studio_fallback_claim
-  FROM public.claim_gamification_task('any', owner_id);
+  FROM public.claim_gamification_task('enrich_studio', owner_id);
   IF studio_fallback_claim.task->>'id' IS DISTINCT FROM studio_id::TEXT
     OR studio_fallback_claim.category <> 'enrich_studio'
     OR studio_fallback_claim.claim_id IS NULL THEN
-    RAISE EXCEPTION '`any` did not fall back from active voice actors to the available studio';
+    RAISE EXCEPTION 'The available studio was not claimed while voice actors were active';
   END IF;
 
   INSERT INTO public.voice_actors (firstname, lastname)
@@ -240,7 +273,7 @@ BEGIN
   RETURNING id INTO actor_fallback_id;
 
   -- Explicit studio requests must stay within that category even when an
-  -- actor can be claimed; `any` with studio-first order must then fall through.
+  -- actor can be claimed.
   SELECT * INTO explicit_studio_empty
   FROM public.claim_gamification_task('enrich_studio', owner_id);
   IF explicit_studio_empty.task IS NOT NULL OR explicit_studio_empty.claim_id IS NOT NULL
@@ -248,21 +281,20 @@ BEGIN
     RAISE EXCEPTION 'An explicit studio request escaped into another category';
   END IF;
 
-  PERFORM setseed(studio_first_seed);
   SELECT * INTO actor_fallback_claim
-  FROM public.claim_gamification_task('any', other_user_id);
+  FROM public.claim_gamification_task('enrich_voice_actor', other_user_id);
   IF actor_fallback_claim.task->>'id' IS DISTINCT FROM actor_fallback_id::TEXT
     OR actor_fallback_claim.category <> 'enrich_voice_actor'
     OR actor_fallback_claim.claim_id IS NULL THEN
-    RAISE EXCEPTION '`any` did not fall back from the active studio to the available voice actor';
+    RAISE EXCEPTION 'The available voice actor was not claimed while the studio was active';
   END IF;
 
   SELECT * INTO any_empty_claim
-  FROM public.claim_gamification_task('any', owner_id);
+  FROM public.claim_gamification_task('enrich_voice_actor', owner_id);
   IF any_empty_claim.task IS NOT NULL OR any_empty_claim.claim_id IS NOT NULL
     OR any_empty_claim.expires_at IS NOT NULL
-    OR any_empty_claim.category NOT IN ('enrich_voice_actor', 'enrich_studio') THEN
-    RAISE EXCEPTION '`any` did not return no-task after both categories had only active claims';
+    OR any_empty_claim.category <> 'enrich_voice_actor' THEN
+    RAISE EXCEPTION 'A category with only active claims did not return no-task';
   END IF;
 
   INSERT INTO public.voice_actors (firstname, lastname)

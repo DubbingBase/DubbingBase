@@ -1,80 +1,103 @@
 <template>
   <div class="min-h-screen theme-bg theme-text py-12 px-4 sm:px-6 lg:px-8 font-sans">
-    <div class="max-w-5xl mx-auto space-y-12">
-      <!-- Header Section -->
-      <div class="text-center space-y-4">
-        <h1
-          class="text-4xl md:text-5xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400 animate-pulse-slow"
-        >
+    <div class="max-w-3xl mx-auto space-y-6">
+      <header class="space-y-2 pb-2">
+        <h1 class="text-3xl md:text-4xl font-bold tracking-tight theme-text">
           {{ $t("contribute.title") }}
         </h1>
-        <p class="text-lg md:text-xl theme-text-muted max-w-2xl mx-auto">
+        <p class="text-base md:text-lg theme-text-muted">
           {{ $t("contribute.description") }}
         </p>
-      </div>
+      </header>
 
-      <!-- Stats / Rank Section -->
-      <div
-        class="theme-surface backdrop-blur-md rounded-2xl p-6 border theme-border shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 transition-transform hover:scale-[1.01]"
-      >
-        <div class="flex items-center gap-4">
-          <div
-            class="w-16 h-16 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-2xl font-bold text-white shadow-lg"
-          >
-            {{ $t("contribute.lv") }}
-          </div>
-          <div>
-            <h2 class="text-2xl font-bold text-white">
-              {{ $t("contribute.bronzeContributor") }}
-            </h2>
-            <p class="theme-text-muted">
-              {{ $t("contribute.currentScore") }}
-              <span class="theme-status-success-text font-mono font-semibold">{{
-                $t("contribute.pts1250")
+      <section class="theme-surface rounded-2xl border theme-border-subtle p-6 sm:p-8 space-y-6">
+        <h2 class="text-sm font-semibold uppercase tracking-wider theme-text-muted">
+          {{ $t("contribute.yourProgress") }}
+        </h2>
+        <NuxtLink
+          v-if="!userId"
+          :to="loginLocation"
+          class="theme-primary-text underline theme-focus"
+        >
+          {{ $t("contribute.signInForProgress") }}
+        </NuxtLink>
+        <template v-else>
+          <div class="flex items-center justify-between gap-4">
+            <div class="flex min-w-0 items-center gap-4">
+              <span
+                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border theme-border-subtle theme-surface-muted theme-text-muted text-lg font-bold uppercase"
+                aria-hidden="true"
+              >
+                {{ initial }}
+              </span>
+              <div class="min-w-0 space-y-1">
+                <NuxtLink
+                  :to="localePath('/profile')"
+                  class="block truncate font-semibold theme-text hover:underline theme-focus"
+                >
+                  {{ displayName || $t("nav.profile") }}
+                </NuxtLink>
+                <p
+                  v-if="score !== null && scoreStatus !== 'error'"
+                  class="inline-flex items-center rounded-full border theme-border px-2.5 py-0.5 text-xs font-semibold theme-primary-text"
+                >
+                  {{
+                    $t(isSilver ? "contribute.silverContributor" : "contribute.bronzeContributor")
+                  }}
+                </p>
+              </div>
+            </div>
+            <p v-if="score !== null && scoreStatus !== 'error'" class="shrink-0 text-right">
+              <span class="block text-xs theme-text-muted">{{
+                $t("contribute.currentScore")
               }}</span>
+              <strong class="text-3xl font-bold theme-text tabular-nums">{{
+                $t("contribute.points", { points: n(score) })
+              }}</strong>
             </p>
           </div>
-        </div>
-        <div class="w-full md:w-1/2">
-          <div class="flex justify-between text-sm mb-2 theme-text-muted">
-            <span>{{ $t("contribute.progressToSilver") }}</span>
-            <span>{{ $t("contribute.pts2000") }}</span>
-          </div>
-          <div class="w-full theme-surface-muted rounded-full h-3 overflow-hidden">
-            <div
-              class="bg-gradient-to-r from-blue-500 to-purple-500 h-3 rounded-full"
-              style="width: 62%"
-            ></div>
-          </div>
-        </div>
-      </div>
+          <p v-if="scoreStatus === 'error'" class="theme-text-muted">
+            {{ $t("contribute.scoreUnavailable") }}
+            <button type="button" class="underline theme-focus" @click="refreshScore()">
+              {{ $t("contribute.tryAgain") }}
+            </button>
+          </p>
+          <p v-else-if="score === null" class="theme-text-muted" role="status">
+            {{ $t("common.loading") }}
+          </p>
+          <label v-else-if="!isSilver" class="block space-y-2">
+            <span class="flex justify-between gap-3 text-sm theme-text-muted">
+              <span>{{ $t("contribute.progressToSilver") }}</span>
+              <span class="tabular-nums">{{
+                $t("contribute.points", { points: n(silverThreshold) })
+              }}</span>
+            </span>
+            <progress :value="score" :max="silverThreshold" class="contribution-progress" />
+            <span class="block text-sm theme-text-muted tabular-nums">
+              {{ $t("contribute.pointsToSilver", { points: n(silverThreshold - score) }) }}
+            </span>
+          </label>
+        </template>
+      </section>
 
-      <!-- Start Contributing CTA -->
-      <div
-        class="flex flex-col items-center justify-center space-y-6 py-12 theme-surface rounded-3xl border theme-border shadow-2xl relative overflow-hidden"
+      <section
+        class="theme-surface rounded-2xl border theme-border-subtle p-6 sm:p-8 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between"
       >
-        <div
-          class="absolute inset-0 pointer-events-none bg-gradient-to-br from-blue-500/5 to-purple-500/5"
-        ></div>
-        <h3 class="text-3xl font-bold text-white text-center relative z-10">
-          {{ $t("contribute.readyToHelp") }}
-        </h3>
-        <p class="theme-text-muted text-center max-w-lg relative z-10 text-lg">
-          {{ $t("contribute.readyToHelpDescription") }}
-        </p>
+        <div class="space-y-1">
+          <h2 class="text-xl font-semibold theme-text">{{ $t("contribute.readyToHelp") }}</h2>
+          <p class="theme-text-muted">{{ $t("contribute.readyToHelpDescription") }}</p>
+        </div>
         <NuxtLink
           :to="localePath('/contribute/task/play')"
-          class="group relative mt-4 px-10 py-5 bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl font-bold text-xl text-white shadow-[0_0_40px_rgba(59,130,246,0.4)] hover:shadow-[0_0_60px_rgba(168,85,247,0.6)] hover:-translate-y-1 transition-all overflow-hidden flex items-center gap-3"
+          class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-6 py-3 font-bold theme-primary-bg theme-hover-primary-bg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-color-focus)]"
         >
-          <div
-            class="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300"
-          ></div>
-          <span class="relative z-10">{{ $t("contribute.startContributing") }}</span>
+          <span>{{ $t("contribute.startContributing") }}</span>
           <svg
-            class="w-6 h-6 relative z-10 group-hover:translate-x-1 transition-transform"
+            class="h-5 w-5"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
+            aria-hidden="true"
           >
             <path
               stroke-linecap="round"
@@ -84,49 +107,56 @@
             />
           </svg>
         </NuxtLink>
-      </div>
+      </section>
 
-      <!-- Live Activity Ticker -->
-      <div
-        class="theme-surface-raised rounded-xl p-4 border theme-border overflow-hidden relative h-16 flex items-center"
-      >
-        <div
-          class="absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[var(--app-color-surface)] to-transparent z-10"
-        ></div>
-        <div
-          class="absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--app-color-surface)] to-transparent z-10"
-        ></div>
-        <div
-          class="flex animate-[ticker_20s_linear_infinite] whitespace-nowrap gap-8 text-sm theme-text-muted"
-        >
-          <span
-            v-for="activity in recentActivities"
-            :key="activity.id"
-            class="flex items-center gap-2"
+      <section class="theme-surface rounded-2xl border theme-border-subtle p-6 sm:p-8 space-y-4">
+        <h2 class="text-sm font-semibold uppercase tracking-wider theme-text-muted">
+          {{ $t("contribute.communityActivity") }}
+        </h2>
+        <p v-if="activityStatus === 'error'" class="theme-text-muted">
+          {{ $t("contribute.activityUnavailable") }}
+          <button type="button" class="underline theme-focus" @click="refreshActivity()">
+            {{ $t("contribute.tryAgain") }}
+          </button>
+        </p>
+        <p v-else-if="activityStatus === 'pending'" class="theme-text-muted" role="status">
+          {{ $t("common.loading") }}
+        </p>
+        <ul v-else-if="recentActivity?.length" class="divide-y theme-divide">
+          <li
+            v-for="entry in recentActivity"
+            :key="entry.id"
+            class="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
           >
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <b>{{ activity.user_name }}</b
-            >{{
-              $t("contribute.activityFor", {
-                action: activity.action.replace(/_/g, " "),
-                name: activity.entity_name,
-                pts: activity.points_awarded,
-              })
-            }}</span
-          >
-          <span v-if="recentActivities.length === 0" class="theme-text-muted">{{
-            $t("contribute.noRecentActivities")
-          }}</span>
-        </div>
-      </div>
+            <div class="min-w-0 break-words">
+              {{
+                $t("contribute.activityEntry", { user: entry.user_name, entity: entry.entity_name })
+              }}
+              <time
+                v-if="entry.created_at"
+                :datetime="entry.created_at"
+                class="block text-sm theme-text-muted"
+              >
+                {{ d(new Date(entry.created_at), { dateStyle: "medium", timeZone: "UTC" }) }}
+              </time>
+            </div>
+            <span class="theme-status-success-text font-semibold tabular-nums">
+              {{ $t("profile.pointsAwarded", { pts: n(entry.points_awarded) }) }}
+            </span>
+          </li>
+        </ul>
+        <p v-else class="theme-text-muted">{{ $t("contribute.noRecentActivities") }}</p>
+      </section>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { readPath } from "@app/shared-logic";
+
 const localePath = useLocalePath();
-const supabase = useSupabaseClient();
-const { t } = useI18n();
+const route = useRoute();
+const { t, n, d } = useI18n();
 
 useHead({
   title: computed(() => t("seo.contributePageTitle")),
@@ -138,33 +168,74 @@ useHead({
   ],
 });
 
-const { data: recentActivitiesData } = await useAsyncData(
-  "recent-contributions",
-  async () => {
-    const { data, error } = await supabase.rpc("get_recent_contributions", {
-      limit_param: 10,
-    });
-    if (error) return [];
-    return data || [];
-  },
-  {
-    getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
-  },
-);
+const user = useSupabaseUser();
+const userId = computed(() => user.value?.sub);
+const loginLocation = computed(() => ({
+  path: localePath("/login"),
+  query: { redirect: route.fullPath },
+}));
+const displayName = computed(() => {
+  const username = readPath(user.value, "user_metadata", "username");
+  const fullName = readPath(user.value, "user_metadata", "full_name");
+  if (typeof username === "string" && username.trim()) return username.trim();
+  return typeof fullName === "string" ? fullName.trim() : "";
+});
 
-const recentActivities = computed(() => recentActivitiesData.value || []);
+const silverThreshold = 2_000;
+const initial = computed(() => (displayName.value || "?").charAt(0));
+const { fetchScore, fetchRecentActivity } = useContributionHub();
+const scoreKey = computed(() => `contribution-score:${userId.value ?? "guest"}`);
+const {
+  data: scoreResult,
+  status: scoreStatus,
+  refresh: refreshScore,
+} = useAsyncData(
+  scoreKey,
+  async () => {
+    const id = userId.value;
+    return { userId: id, score: id ? await fetchScore(id) : null };
+  },
+  { server: false, getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp) },
+);
+const score = computed(() =>
+  scoreResult.value?.userId === userId.value ? (scoreResult.value?.score ?? null) : null,
+);
+const isSilver = computed(() => score.value !== null && score.value >= silverThreshold);
+
+const {
+  data: recentActivity,
+  status: activityStatus,
+  refresh: refreshActivity,
+} = await useAsyncData("recent-contributions", fetchRecentActivity, {
+  getCachedData: (key, nuxtApp) => getHydrationCachedData(key, nuxtApp),
+});
 </script>
 
 <style scoped>
-@keyframes ticker {
-  0% {
-    transform: translateX(100%);
-  }
-  100% {
-    transform: translateX(-100%);
-  }
+/* Themed bar: the native element keeps its progressbar semantics, the paint comes from tokens. */
+.contribution-progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 9999px;
+  background-color: var(--app-color-surface-muted);
 }
-.animate-pulse-slow {
-  animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+
+.contribution-progress::-webkit-progress-bar {
+  background-color: var(--app-color-surface-muted);
+}
+
+.contribution-progress::-webkit-progress-value {
+  border-radius: 9999px;
+  background-color: var(--app-color-primary);
+  transition: width 0.6s ease;
+}
+
+.contribution-progress::-moz-progress-bar {
+  border-radius: 9999px;
+  background-color: var(--app-color-primary);
 }
 </style>
