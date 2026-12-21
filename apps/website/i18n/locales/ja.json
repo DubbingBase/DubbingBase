@@ -888,7 +888,7 @@
       "languageLine": "Wikipedia {wikipedia} → 吹き替え {dubbing}",
       "languageWikipediaOnly": "Wikipedia {wikipedia}",
       "age": {
-        "now": "たった今",
+        "now": "<1分",
         "minutes": "{count}分",
         "hours": "{count}時間",
         "days": "{count}日"

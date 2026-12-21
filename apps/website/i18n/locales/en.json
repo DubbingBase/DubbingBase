@@ -888,7 +888,7 @@
       "languageLine": "Wikipedia {wikipedia} → dubbing {dubbing}",
       "languageWikipediaOnly": "Wikipedia {wikipedia}",
       "age": {
-        "now": "just now",
+        "now": "<1 min",
         "minutes": "{count} min",
         "hours": "{count} h",
         "days": "{count} d"

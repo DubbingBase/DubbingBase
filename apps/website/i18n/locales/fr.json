@@ -887,7 +887,7 @@
       "languageLine": "Wikipédia {wikipedia} → doublage {dubbing}",
       "languageWikipediaOnly": "Wikipédia {wikipedia}",
       "age": {
-        "now": "à l'instant",
+        "now": "<1 min",
         "minutes": "{count} min",
         "hours": "{count} h",
         "days": "{count} j"
