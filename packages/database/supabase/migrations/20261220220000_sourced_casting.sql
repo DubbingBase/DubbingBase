@@ -23,11 +23,43 @@ ALTER TABLE public.api_tokens ADD CONSTRAINT api_tokens_trusted_project_check CH
 -- only be invoked by the application; there is no direct authenticated-client grant.
 CREATE TABLE private.casting_contributions (
   actor uuid NOT NULL, request_id uuid NOT NULL, project_id bigint NOT NULL, work_id bigint NOT NULL,
-  audit_id uuid REFERENCES public.audit_logs(id), body jsonb NOT NULL,
+  role_key text, audit_id uuid REFERENCES public.audit_logs(id), body jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(actor,request_id)
 );
 CREATE INDEX casting_contributions_quota ON private.casting_contributions(actor,created_at);
 REVOKE ALL ON private.casting_contributions FROM PUBLIC, anon, authenticated, service_role;
+-- Keep normal editorial identities (including original-performer distinctions)
+-- intact except where a sourced contribution has explicitly claimed a label.
+CREATE INDEX casting_contributions_role ON private.casting_contributions(project_id,role_key,work_id) WHERE role_key IS NOT NULL;
+CREATE FUNCTION private.casting_role_lock(project bigint, performer bigint, role_key text)
+RETURNS bigint LANGUAGE sql IMMUTABLE STRICT SET search_path = '' AS $$
+  SELECT hashtextextended('sourced-casting-role:'||project||':'||performer||':'||role_key,0)
+$$;
+CREATE FUNCTION private.guard_sourced_casting_role() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE role_key_ text := public.work_role_identity_key(NULL,public.character_name(NEW));
+BEGIN
+  IF role_key_ IS NULL OR NEW.voice_actor_id IS NULL THEN RETURN NEW; END IF;
+  IF TG_OP='UPDATE' AND NEW.dubbing_project_id IS NOT DISTINCT FROM OLD.dubbing_project_id
+    AND NEW.voice_actor_id IS NOT DISTINCT FROM OLD.voice_actor_id
+    AND role_key_ IS NOT DISTINCT FROM public.work_role_identity_key(NULL,public.character_name(OLD)) THEN RETURN NEW; END IF;
+  -- Ordinary writers share a lock. A sourced decision exclusively reserves
+  -- this label for its transaction. Never wait here while holding a work row.
+  IF NOT pg_try_advisory_xact_lock_shared(private.casting_role_lock(NEW.dubbing_project_id,NEW.voice_actor_id,role_key_)) THEN
+    RAISE EXCEPTION 'Role is being edited' USING ERRCODE='PT409';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM private.casting_contributions c JOIN public.work w ON w.id=c.work_id
+    WHERE c.project_id=NEW.dubbing_project_id AND c.role_key=role_key_ AND w.id<>NEW.id
+      AND w.dubbing_project_id=c.project_id AND w.voice_actor_id=NEW.voice_actor_id
+      AND public.work_role_identity_key(NULL,public.character_name(w))=role_key_
+  ) THEN RAISE EXCEPTION 'Role matches an existing sourced credit' USING ERRCODE='PT409'; END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION private.guard_sourced_casting_role() FROM PUBLIC, anon, authenticated, service_role;
+CREATE TRIGGER guard_sourced_casting_role BEFORE INSERT OR UPDATE OF dubbing_project_id,voice_actor_id,character_label_id,game_character_id,movie_character_id,show_character_id ON public.work
+  FOR EACH ROW EXECUTE FUNCTION private.guard_sourced_casting_role();
+
 CREATE FUNCTION public.api_contribute_casting(
   p_actor uuid, p_token uuid, p_project bigint, p_request uuid, p_body jsonb, p_preview boolean
 ) RETURNS jsonb
@@ -88,20 +120,29 @@ BEGIN
     v_actor_id:=(p_body->>'voice_actor_id')::bigint;
     PERFORM 1 FROM public.voice_actors WHERE id=v_actor_id FOR KEY SHARE;
     IF NOT FOUND THEN RAISE EXCEPTION 'Voice actor not found' USING ERRCODE='P0002'; END IF;
+    IF NOT p_preview THEN
+      PERFORM pg_advisory_xact_lock(private.casting_role_lock(p_project,v_actor_id,public.work_role_identity_key(NULL,label)));
+    END IF;
     -- Never add a second role for the same actor/name just because its provider linkage differs.
     SELECT count(*),min(w.id) INTO prior_count,v_work_id FROM public.work w
       WHERE w.dubbing_project_id=p_project AND w.voice_actor_id=v_actor_id
         AND public.work_role_identity_key(NULL,public.character_name(w))=public.work_role_identity_key(NULL,label);
     IF prior_count>1 THEN RAISE EXCEPTION 'Multiple matching credits' USING ERRCODE='PT409'; END IF;
     IF prior_count=1 THEN
-      IF performance IS NOT NULL AND (SELECT w.performance FROM public.work w WHERE w.id=v_work_id) IS DISTINCT FROM performance THEN
+      -- A receipt must refer to a still-matching live row, not a row deleted
+      -- or renamed between the initial aggregate and the acknowledgment.
+      SELECT w.* INTO old_work FROM public.work w WHERE w.id=v_work_id AND w.dubbing_project_id=p_project
+        AND w.voice_actor_id=v_actor_id AND public.work_role_identity_key(NULL,public.character_name(w))=public.work_role_identity_key(NULL,label)
+        FOR SHARE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Matching credit changed' USING ERRCODE='PT409'; END IF;
+      IF performance IS NOT NULL AND old_work.performance IS DISTINCT FROM performance THEN
         RAISE EXCEPTION 'Target the existing credit for correction' USING ERRCODE='PT409';
       END IF;
       IF NOT p_preview THEN
         IF (SELECT count(*) FROM private.casting_contributions WHERE actor=p_actor AND created_at>=now()-interval '1 hour')>=25 THEN
           RAISE EXCEPTION 'Editorial quota exceeded' USING ERRCODE='PT429';
         END IF;
-        INSERT INTO private.casting_contributions(actor,request_id,project_id,work_id,body) VALUES(p_actor,p_request,p_project,v_work_id,p_body);
+        INSERT INTO private.casting_contributions(actor,request_id,project_id,work_id,role_key,body) VALUES(p_actor,p_request,p_project,v_work_id,public.work_role_identity_key(NULL,label),p_body);
       END IF;
       RETURN jsonb_build_object('action','unchanged','work_id',v_work_id,'preview',p_preview,'replayed',false);
     END IF;
@@ -115,6 +156,11 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'Credit not in this project' USING ERRCODE='P0002'; END IF;
     v_work_id:=old_work.id;
     IF old_work.updated_at IS DISTINCT FROM (p_body->>'expected_updated_at')::timestamptz THEN RAISE EXCEPTION 'Credit changed' USING ERRCODE='PT409'; END IF;
+    IF label IS NOT NULL AND NOT p_preview THEN
+      IF NOT pg_try_advisory_xact_lock(private.casting_role_lock(p_project,old_work.voice_actor_id,public.work_role_identity_key(NULL,label))) THEN
+        RAISE EXCEPTION 'Role is being edited' USING ERRCODE='PT409';
+      END IF;
+    END IF;
     IF label IS NOT NULL AND (num_nonnulls(old_work.game_character_id,old_work.movie_character_id,old_work.show_character_id)>0 OR
       EXISTS(SELECT 1 FROM public.work w WHERE w.dubbing_project_id=p_project AND w.voice_actor_id=old_work.voice_actor_id AND w.id<>v_work_id AND public.work_role_identity_key(NULL,public.character_name(w))=public.work_role_identity_key(NULL,label))) THEN
       RAISE EXCEPTION 'Role is linked or ambiguous' USING ERRCODE='PT409';
@@ -136,7 +182,7 @@ BEGIN
   IF saved.replayed THEN RAISE EXCEPTION 'Request belongs to a different workflow' USING ERRCODE='23505'; END IF;
   SELECT a.action INTO STRICT underlying_action FROM public.audit_logs a
     WHERE a.id=saved.audit_log_id AND a.user_id=p_actor AND a.request_id=p_request;
-  INSERT INTO private.casting_contributions(actor,request_id,project_id,work_id,audit_id,body) VALUES(p_actor,p_request,p_project,saved.work_id,saved.audit_log_id,p_body);
+  INSERT INTO private.casting_contributions(actor,request_id,project_id,work_id,audit_id,role_key,body) VALUES(p_actor,p_request,p_project,saved.work_id,saved.audit_log_id,public.work_role_identity_key(NULL,label),p_body);
   RETURN jsonb_build_object('action',CASE WHEN underlying_action='ensure_link' THEN 'unchanged' ELSE action END,'work_id',saved.work_id,'preview',false,'replayed',saved.replayed);
 END $$;
 REVOKE ALL ON FUNCTION public.api_contribute_casting(uuid,uuid,bigint,uuid,jsonb,boolean) FROM PUBLIC,anon,authenticated;
