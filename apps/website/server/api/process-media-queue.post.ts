@@ -37,8 +37,9 @@ import { eqMediaRef, MEDIA_FILTER_EMBED, readProperty } from "@app/shared-logic"
 import { queueMediaPath } from "../utils/notifications/queue-links";
 import { resolveInternalSecret } from "../utils/internal-secret";
 
-// Keep provider fan-out small enough to finish inside one cron cycle.
-const FAST_QUEUE_BATCH_SIZE = 3;
+// One message per request: the queue worker processes messages one after another, so provider
+// calls are never fanned out in parallel.
+const FAST_QUEUE_BATCH_SIZE = 1;
 const FAST_QUEUE_VISIBILITY_TIMEOUT_SECONDS = 180;
 // Reads (= attempts) after which a request that keeps failing is archived as failed.
 const MAX_RETRY_ATTEMPTS = 10;
@@ -157,7 +158,7 @@ function parseQueuePayload(value: Json): QueuePayload | null {
   };
 }
 
-// Dispatcher requests share a digest. A manual run owns its own digest.
+// Queue worker requests share a digest. A manual run owns its own digest.
 export default defineEventHandler(async (event) => {
   if (event.context.discordDigestScope) return handleQueueRequest(event);
   beginDiscordDigest(event);

@@ -29,6 +29,36 @@ describe("SqliteCache leases", () => {
   });
 });
 
+describe("SqliteCache owned leases", () => {
+  it("lets the holder renew while another holder waits for expiry", () => {
+    vi.useFakeTimers();
+    const cache = createCache();
+    expect(cache.claimOwnedLease("loop", "a", 10_000)).toBe(true);
+    expect(cache.claimOwnedLease("loop", "b", 10_000)).toBe(false);
+
+    vi.advanceTimersByTime(8_000);
+    expect(cache.claimOwnedLease("loop", "a", 10_000)).toBe(true);
+    vi.advanceTimersByTime(8_000);
+    expect(cache.claimOwnedLease("loop", "b", 10_000)).toBe(false);
+
+    vi.advanceTimersByTime(3_000);
+    expect(cache.claimOwnedLease("loop", "b", 10_000)).toBe(true);
+    expect(cache.claimOwnedLease("loop", "a", 10_000)).toBe(false);
+  });
+
+  it("hands over at once when the holder releases, and ignores a release by a non-holder", () => {
+    vi.useFakeTimers();
+    const cache = createCache();
+    expect(cache.claimOwnedLease("loop", "a", 60_000)).toBe(true);
+
+    cache.releaseOwnedLease("loop", "b");
+    expect(cache.claimOwnedLease("loop", "b", 60_000)).toBe(false);
+
+    cache.releaseOwnedLease("loop", "a");
+    expect(cache.claimOwnedLease("loop", "b", 60_000)).toBe(true);
+  });
+});
+
 describe("SqliteCache", () => {
   it("stores JSON values until they expire", async () => {
     vi.useFakeTimers();

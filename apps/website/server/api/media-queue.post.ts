@@ -4,7 +4,7 @@ import { useSupabaseAdmin } from "../utils/db/client";
 import { requireUser } from "../utils/auth";
 import { errorFields, sendDiscordAdminNotification } from "../utils/notifications/discord";
 import { queueMediaPath } from "../utils/notifications/queue-links";
-import { scheduleBackgroundTask } from "../utils/background";
+import { wakeMediaQueueWorker } from "../utils/media-queue-worker";
 
 // Reads an optional season/episode number. Non-numeric values are treated as absent.
 function parseOptionalInteger(value: unknown): number | undefined {
@@ -177,15 +177,8 @@ export default defineEventHandler(async (event) => {
       });
     }
 
-    // Start draining now instead of waiting for the next minute tick. runTask shares an
-    // already-running dispatcher in this isolate, so rapid manual adds do not stack up.
-    scheduleBackgroundTask(
-      event,
-      async () => {
-        await runTask("dispatcher", { context: event.context });
-      },
-      "manual-queue-kick",
-    );
+    // Start draining now instead of waiting for the worker's next idle check.
+    wakeMediaQueueWorker();
 
     return { success: true, alreadyQueued: false };
   }

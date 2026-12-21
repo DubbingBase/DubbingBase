@@ -20,7 +20,7 @@ declare module "h3" {
     publicDetailData?: PublicDetailData;
     /** User-scoped client, cached by `resolveUser`. */
     supabase?: SupabaseClient<Database>;
-    /** Groups notifications from the local queue requests in one dispatcher run. */
+    /** Groups notifications from the local queue requests in one busy period of the queue worker. */
     discordDigestScope?: object;
   }
 }

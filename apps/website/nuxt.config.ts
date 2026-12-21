@@ -137,7 +137,6 @@ export default defineNuxtConfig({
     scheduledTasks: disableScheduledTasks
       ? {}
       : {
-          "* * * * *": ["dispatcher"],
           "0 6 * * *": ["enqueue-trending-media"],
         },
   },
@@ -272,9 +271,7 @@ export default defineNuxtConfig({
     // Browser routing disables HTTP caching in Playwright. Bundle the icon library once
     // so each new page can hydrate without requesting every individual icon module.
     optimizeDeps: {
-      include: isE2E
-        ? ["lucide-vue-next", "posthog-js", "@vueuse/core", "reka-ui"]
-        : [],
+      include: isE2E ? ["lucide-vue-next", "posthog-js", "@vueuse/core", "reka-ui"] : [],
     },
     // The website never uses Supabase realtime, so production builds swap its client for a stub
     // (see src/lib/realtime-stub.ts); this keeps about 26 KB gzipped out of the entry chunk.
