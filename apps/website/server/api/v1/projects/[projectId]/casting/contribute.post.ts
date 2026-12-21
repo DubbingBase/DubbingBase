@@ -1,3 +1,4 @@
+import { getHeader } from "h3";
 import * as v from "valibot";
 import { defineApiRoute } from "../../../../../utils/api-v1/define";
 import { ApiError } from "../../../../../utils/api-v1/errors";
@@ -37,13 +38,13 @@ export const route = defineApiRoute({
     "Adds a named role for a registered voice actor on an existing dubbing project, or corrects a named credit’s performance or unlinked role label. Never changes the performer on an existing credit, shared ordering or project settings. Preview is the default; send dry_run=false to write. Preview checks targets, not a reservation. The source URL is recorded, not fetched.",
   tags: ["Credits"],
   scope: "casting:contribute",
-  idempotent: "required",
+  idempotent: "optional",
   params: v.object({ projectId: positiveId }),
   query: v.object({ dry_run: v.optional(v.picklist(["true", "false"]), "true") }),
   body,
   response: result,
   handler: async ({ event, auth, params, query, body, idempotencyKey }) => {
-    if (!idempotencyKey)
+    if (!idempotencyKey || (query.dry_run === "false" && !getHeader(event, "idempotency-key")))
       throw new ApiError(400, "invalid_request", "An Idempotency-Key is required.");
     const { data, error } = await useSupabaseAdmin(event).rpc("api_contribute_casting", {
       p_actor: auth.userId,

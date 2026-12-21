@@ -32,10 +32,11 @@ beforeEach(() => {
 });
 afterAll(() => vi.unstubAllGlobals());
 
-function request(path: string, method: string, body?: unknown): Promise<Response> {
+function request(path: string, method: string, body?: unknown, keyed = true): Promise<Response> {
   const headers: Record<string, string> = { authorization: "Bearer dbk_live_test" };
   if (body !== undefined) headers["content-type"] = "application/json";
-  if (method !== "GET") headers["idempotency-key"] = "11111111-1111-4111-8111-111111111111";
+  if (keyed && method !== "GET")
+    headers["idempotency-key"] = "11111111-1111-4111-8111-111111111111";
   return handle(
     new Request(`http://localhost${path}`, {
       method,
@@ -71,7 +72,8 @@ describe("API v1 dubbing projects", () => {
       data: { action: "add", work_id: null, preview: true, replayed: false },
       error: null,
     });
-    expect((await request(path, "POST", body)).status).toBe(200);
+    expect((await request(path, "POST", body, false)).status).toBe(200);
+    expect((await request(path + "?dry_run=false", "POST", body, false)).status).toBe(400);
     expect(routeMocks.rpc).toHaveBeenLastCalledWith(
       "api_contribute_casting",
       expect.objectContaining({

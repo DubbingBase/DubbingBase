@@ -23,7 +23,7 @@ ALTER TABLE public.api_tokens ADD CONSTRAINT api_tokens_trusted_project_check CH
 -- only be invoked by the application; there is no direct authenticated-client grant.
 CREATE TABLE private.casting_contributions (
   actor uuid NOT NULL, request_id uuid NOT NULL, project_id bigint NOT NULL, work_id bigint NOT NULL,
-  audit_id uuid NOT NULL REFERENCES public.audit_logs(id), body jsonb NOT NULL,
+  audit_id uuid REFERENCES public.audit_logs(id), body jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(actor,request_id)
 );
 CREATE INDEX casting_contributions_quota ON private.casting_contributions(actor,created_at);
@@ -56,16 +56,26 @@ BEGIN
   END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('sourced-casting:'||p_actor::text,0));
   SELECT * INTO old_request FROM private.casting_contributions a WHERE a.actor=p_actor AND a.request_id=p_request;
-  IF FOUND THEN
+  IF FOUND AND NOT p_preview THEN
     IF old_request.body IS DISTINCT FROM p_body OR
        old_request.project_id IS DISTINCT FROM p_project THEN
       RAISE EXCEPTION 'Request already used' USING ERRCODE='23505';
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.work WHERE id=old_request.work_id AND dubbing_project_id=p_project) THEN
+      RAISE EXCEPTION 'Previously acknowledged credit no longer exists' USING ERRCODE='PT409';
+    END IF;
     RETURN jsonb_build_object('action','unchanged','work_id',old_request.work_id,'preview',p_preview,'replayed',true);
   END IF;
   SELECT m.kind,m.content_id,p.language INTO media_row FROM public.dubbing_projects p JOIN public.media m ON m.id=p.media_id
-    WHERE p.id=p_project FOR SHARE OF p,m;
+    WHERE p.id=p_project;
   IF NOT FOUND THEN RAISE EXCEPTION 'Project not found' USING ERRCODE='P0002'; END IF;
+  IF NOT p_preview THEN
+    -- Share the resolver’s order: identity first, project row second.
+    PERFORM pg_advisory_xact_lock(hashtextextended(media_row.kind::text||':'||media_row.content_id::text||':'||media_row.language,0));
+    PERFORM 1 FROM public.dubbing_projects p JOIN public.media m ON m.id=p.media_id
+      WHERE p.id=p_project AND m.kind=media_row.kind AND m.content_id=media_row.content_id AND p.language=media_row.language FOR UPDATE OF p;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Project changed' USING ERRCODE='PT409'; END IF;
+  END IF;
   action:=p_body->>'operation'; performance:=p_body->>'performance'; label:=btrim(p_body->>'character_name');
   IF performance IS NOT NULL AND performance NOT IN ('dialogues','chant','dialogues & chant','bruitages','narration','ambiances','voice') THEN
     RAISE EXCEPTION 'Invalid performance' USING ERRCODE='22023';
@@ -81,11 +91,17 @@ BEGIN
     -- Never add a second role for the same actor/name just because its provider linkage differs.
     SELECT count(*),min(w.id) INTO prior_count,v_work_id FROM public.work w
       WHERE w.dubbing_project_id=p_project AND w.voice_actor_id=v_actor_id
-        AND lower(btrim(public.character_name(w)))=lower(label);
+        AND public.work_role_identity_key(NULL,public.character_name(w))=public.work_role_identity_key(NULL,label);
     IF prior_count>1 THEN RAISE EXCEPTION 'Multiple matching credits' USING ERRCODE='PT409'; END IF;
     IF prior_count=1 THEN
       IF performance IS NOT NULL AND (SELECT w.performance FROM public.work w WHERE w.id=v_work_id) IS DISTINCT FROM performance THEN
         RAISE EXCEPTION 'Target the existing credit for correction' USING ERRCODE='PT409';
+      END IF;
+      IF NOT p_preview THEN
+        IF (SELECT count(*) FROM private.casting_contributions WHERE actor=p_actor AND created_at>=now()-interval '1 hour')>=25 THEN
+          RAISE EXCEPTION 'Editorial quota exceeded' USING ERRCODE='PT429';
+        END IF;
+        INSERT INTO private.casting_contributions(actor,request_id,project_id,work_id,body) VALUES(p_actor,p_request,p_project,v_work_id,p_body);
       END IF;
       RETURN jsonb_build_object('action','unchanged','work_id',v_work_id,'preview',p_preview,'replayed',false);
     END IF;
@@ -100,7 +116,7 @@ BEGIN
     v_work_id:=old_work.id;
     IF old_work.updated_at IS DISTINCT FROM (p_body->>'expected_updated_at')::timestamptz THEN RAISE EXCEPTION 'Credit changed' USING ERRCODE='PT409'; END IF;
     IF label IS NOT NULL AND (num_nonnulls(old_work.game_character_id,old_work.movie_character_id,old_work.show_character_id)>0 OR
-      EXISTS(SELECT 1 FROM public.work w WHERE w.dubbing_project_id=p_project AND w.voice_actor_id=old_work.voice_actor_id AND w.id<>v_work_id AND lower(btrim(public.character_name(w)))=lower(label))) THEN
+      EXISTS(SELECT 1 FROM public.work w WHERE w.dubbing_project_id=p_project AND w.voice_actor_id=old_work.voice_actor_id AND w.id<>v_work_id AND public.work_role_identity_key(NULL,public.character_name(w))=public.work_role_identity_key(NULL,label))) THEN
       RAISE EXCEPTION 'Role is linked or ambiguous' USING ERRCODE='PT409';
     END IF;
   ELSE RAISE EXCEPTION 'Invalid operation' USING ERRCODE='22023'; END IF;

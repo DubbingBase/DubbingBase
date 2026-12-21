@@ -103,6 +103,16 @@ describe("evaluateRevert: cast credits", () => {
     reviewed_status: "waiting",
   };
 
+  it("preserves a credit edited after its creation", () => {
+    const subject = {
+      entity_type: "work",
+      entity_id: "9",
+      previous_value: null,
+      new_value: { updated_at: "2026-11-13T10:00:00Z" },
+    };
+    expect(evaluateRevert(subject, current)).toEqual({ ok: false, reason: "changed_since" });
+  });
+
   it("deletes a credit that an entry created", () => {
     expect(
       evaluateRevert(
@@ -110,7 +120,7 @@ describe("evaluateRevert: cast credits", () => {
           entity_type: "work",
           entity_id: "9",
           previous_value: null,
-          new_value: { performance: "voice" },
+          new_value: { performance: "voice", updated_at: current.updated_at },
         },
         current,
       ),
