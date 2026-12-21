@@ -824,7 +824,7 @@ const readInput = (event: Event): string =>
 onMounted(() => {
   mounted.value = true;
   watch(
-    [selectedCategory, () => user.value?.id],
+    [selectedCategory, () => user.value?.sub],
     (value, previous) => {
       if (value[1] !== previous?.[1]) reset();
       notice.value = null;

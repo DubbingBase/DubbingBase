@@ -200,7 +200,7 @@ const { data: auditLogsData, pending: isLoadingLogs } = await useAsyncData(
     const { data, error } = await supabase
       .from("audit_logs")
       .select("*")
-      .eq("user_id", user.value.id)
+      .eq("user_id", user.value.sub)
       .order("created_at", { ascending: false })
       .limit(10);
     if (error) return [];
