@@ -35,6 +35,7 @@ import { wikiCheckDisposition } from "../utils/wiki-check-disposition";
 import type { Database, Json } from "@app/supabase/types";
 import { eqMediaRef, MEDIA_FILTER_EMBED, readProperty } from "@app/shared-logic";
 import { queueMediaPath } from "../utils/notifications/queue-links";
+import { buildScanMetadata } from "../utils/scan-metadata";
 import { resolveInternalSecret } from "../utils/internal-secret";
 
 // One message per request: the queue worker processes messages one after another, so provider
@@ -1180,18 +1181,18 @@ async function handleQueueRequest(event: H3Event) {
                       p_dubbing_language: target.dubbingLanguage,
                       p_page_id: pageId,
                       p_section_indexes: target.sectionIndexes,
-                      p_scan_metadata: {
+                      p_scan_metadata: buildScanMetadata({
                         title: mediaTitle,
-                        wiki_id: checkResult.wikiId ?? payload.wiki_id ?? null,
-                        page_title: checkResult.pageTitle ?? payload.page_title ?? null,
-                        revision_id: checkResult.revisionId ?? null,
-                        section_headings: target.sectionIndexes.map(
+                        wikiId: checkResult.wikiId ?? payload.wiki_id,
+                        pageTitle: checkResult.pageTitle ?? payload.page_title,
+                        revisionId: checkResult.revisionId,
+                        sectionHeadings: target.sectionIndexes.map(
                           (index) =>
                             sectionCandidates.find((candidate) => candidate.index === index)
                               ?.heading ?? "",
                         ),
-                        poster_path: payload.poster_path ?? null,
-                      },
+                        posterPath: payload.poster_path,
+                      }),
                       p_season_number: payload.season_number ?? undefined,
                       p_episode_number: payload.episode_number ?? undefined,
                       p_is_manual: payload.is_manual ?? false,

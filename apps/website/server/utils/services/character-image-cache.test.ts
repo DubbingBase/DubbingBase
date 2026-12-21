@@ -30,6 +30,7 @@ let tvdbStatus = 200;
 let wikidataClaims: Record<string, unknown> = {};
 let characters: unknown[] = [];
 let malformed = false;
+let wikidataItem: "claims" | "deleted" = "claims";
 const requests: URL[] = [];
 
 beforeEach(() => {
@@ -44,6 +45,7 @@ beforeEach(() => {
   wikidataClaims = {};
   characters = [];
   malformed = false;
+  wikidataItem = "claims";
   vi.stubGlobal("useRuntimeConfig", () => ({ tvdbApiKey: "fixture", tmdbApiKey: "fixture" }));
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -53,13 +55,18 @@ beforeEach(() => {
       const url = new URL(String(input));
       requests.push(url);
       const wikidata = url.hostname === "www.wikidata.org";
-      const status = wikidata ? wikidataStatus : tvdbStatus;
+      const status = wikidata ? wikidataStatus : url.pathname.endsWith("/login") ? 200 : tvdbStatus;
       const body = malformed
         ? { error: { code: "maxlag" } }
         : wikidata
-          ? url.searchParams.get("action") === "wbgetclaims"
-            ? { claims: wikidataClaims }
-            : { entities: { Q42: { claims: {} } } }
+          ? {
+              entities: {
+                [url.searchParams.get("ids") ?? "Q42"]:
+                  wikidataItem === "deleted"
+                    ? { id: "Q42", missing: "" }
+                    : { id: "Q42", claims: wikidataClaims },
+              },
+            }
           : url.pathname.endsWith("/login")
             ? { data: { token: "fixture-token" } }
             : { data: { characters } };
@@ -269,6 +276,49 @@ describe("character image persistent cache and failures", () => {
       expect(writes).toHaveLength(0);
     },
   );
+
+  it("asks Wikidata for the item with redirects followed, so a merged item still maps", async () => {
+    wikidataClaims = { P12196: [{ mainsnak: { datavalue: { value: "123" } } }] };
+    characters = [portrait];
+    expect(
+      await service().getCharacterProfilePictures("movie", 40, async () => media),
+    ).toMatchObject({ tvdbId: 123, characters: [expect.objectContaining(portrait)] });
+    const [request] = requests.filter((url) => url.hostname === "www.wikidata.org");
+    expect(request?.searchParams.get("action")).toBe("wbgetentities");
+    expect(request?.searchParams.get("ids")).toBe("Q42");
+    expect(request?.searchParams.get("redirects")).toBe("yes");
+  });
+
+  it("treats a deleted Wikidata item as a verified miss and does not ask again", async () => {
+    wikidataItem = "deleted";
+    for (let i = 0; i < 3; i++) {
+      expect(await service().getCharacterProfilePictures("movie", 41, async () => media)).toEqual({
+        characters: [],
+        tvdbId: null,
+      });
+    }
+    expect(count("www.wikidata.org")).toBe(1);
+    expect(writes.find(({ key }) => key.includes("characters-mapped"))?.ttl).toBe(604_800);
+  });
+
+  it("remembers a TVDB id that TVDB does not know instead of asking again on every visit", async () => {
+    tvdbStatus = 404;
+    for (const type of ["movie", "tv"] as const) {
+      for (let i = 0; i < 3; i++) {
+        expect(
+          await service().getCharacterProfilePictures(type, 42, async () => ({
+            external_ids: { tvdb_id: 999 },
+          })),
+        ).toEqual({ characters: [], tvdbId: null });
+      }
+    }
+    // One TVDB lookup per media type, then the cached miss for seven days.
+    expect(count("api4.thetvdb.com", "/v4/movies/999/extended")).toBe(1);
+    expect(count("api4.thetvdb.com", "/v4/series/999/extended")).toBe(1);
+    expect(
+      writes.filter(({ key }) => key.includes("characters-mapped")).map(({ ttl }) => ttl),
+    ).toEqual([604_800, 604_800]);
+  });
 
   it.each(["wikidata", "tvdb", "malformed", "timeout"])(
     "does not persist %s failures as negatives",
