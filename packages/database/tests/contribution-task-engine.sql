@@ -278,7 +278,7 @@ BEGIN
     RAISE EXCEPTION 'A split vote was not escalated to the admins';
   END IF;
 
-  -- Without a registered admin account a decision is stored but not applied.
+  -- The consensus never applies a review itself: the decision is stored and an admin resolves it.
   claim := pg_temp.claim_for('review_wikipedia_credit', review_3::TEXT, u1);
   SELECT * INTO result FROM public.submit_contribution_task(claim, u1,
     jsonb_build_object('answer', 'not-a-role'));
@@ -292,27 +292,25 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.contribution_decisions
     WHERE category = 'review_wikipedia_credit' AND entity_id = review_3::TEXT
-      AND outcome = 'none' AND NOT applied AND note LIKE 'No admin account%'
+      AND outcome = 'none' AND NOT applied AND note LIKE 'Waiting for an administrator%'
   ) THEN
-    RAISE EXCEPTION 'A decision without an admin account was applied or lost';
+    RAISE EXCEPTION 'A review decision was applied by the consensus or lost';
   END IF;
 
-  -- With a registered admin account the existing admin function applies the consensus.
-  INSERT INTO private.contribution_consensus_actor (user_id) VALUES (admin_id);
+  -- Agreeing votes pay the voters but leave the review open for an administrator, even when a
+  -- voter is an admin: nothing is written to the catalog on an admin's behalf.
   claim := pg_temp.claim_for('review_wikipedia_credit', review_1::TEXT, u2);
   PERFORM * FROM public.submit_contribution_task(claim, u2, jsonb_build_object('answer', role_1::TEXT));
   claim := pg_temp.claim_for('review_wikipedia_credit', review_1::TEXT, u3);
   PERFORM * FROM public.submit_contribution_task(claim, u3, jsonb_build_object('answer', role_1::TEXT));
   claim := pg_temp.claim_for('review_wikipedia_credit', review_1::TEXT, u4);
   SELECT * INTO result FROM public.submit_contribution_task(claim, u4, jsonb_build_object('answer', role_1::TEXT));
-  IF result.result_decision <> 'decided' OR result.result_points <> 5
-    OR NOT EXISTS (SELECT 1 FROM public.wikipedia_credit_review WHERE id = review_1 AND resolved_at IS NOT NULL
-      AND resolved_by = admin_id)
+  IF result.result_decision <> 'decided' OR result.result_points <> 5 OR result.result_applied IS NOT FALSE
+    OR EXISTS (SELECT 1 FROM public.wikipedia_credit_review WHERE id = review_1 AND resolved_at IS NOT NULL)
     OR NOT EXISTS (SELECT 1 FROM public.contribution_decisions
-      WHERE category = 'review_wikipedia_credit' AND entity_id = review_1::TEXT AND applied) THEN
-    RAISE EXCEPTION 'Three agreeing votes did not publish the credit: % / %', result,
-      (SELECT note FROM public.contribution_decisions
-        WHERE category = 'review_wikipedia_credit' AND entity_id = review_1::TEXT);
+      WHERE category = 'review_wikipedia_credit' AND entity_id = review_1::TEXT AND NOT applied
+        AND outcome = role_1::TEXT) THEN
+    RAISE EXCEPTION 'Three agreeing votes applied the review or did not pay the voters: %', result;
   END IF;
 
   -- ===== revert from the audit log =====
