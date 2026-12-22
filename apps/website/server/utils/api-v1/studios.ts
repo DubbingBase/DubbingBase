@@ -23,3 +23,45 @@ export const StudioRecord = v.object({
 });
 
 export const Studio = StudioRecord;
+
+const nullableText = (max: number) =>
+  v.nullable(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(max)));
+
+/** An absolute http(s) URL without credentials, like the website's studio editor accepts. */
+const httpUrl = v.nullable(
+  v.pipe(
+    v.string(),
+    v.trim(),
+    v.maxLength(2048),
+    v.check((value) => {
+      try {
+        const url = new URL(value);
+        return (
+          (url.protocol === "http:" || url.protocol === "https:") &&
+          url.username === "" &&
+          url.password === ""
+        );
+      } catch {
+        return false;
+      }
+    }, "must be an absolute http(s) URL"),
+  ),
+);
+
+/** Omitted fields stay out of the object, so the database leaves them empty. */
+export const StudioBody = v.strictObject({
+  name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200)),
+  description: v.optional(nullableText(10_000)),
+  country: v.optional(nullableText(100)),
+  city: v.optional(nullableText(200)),
+  website_url: v.optional(httpUrl),
+  logo_url: v.optional(httpUrl),
+  social_media_links: v.optional(
+    v.strictObject({
+      twitter: v.optional(httpUrl),
+      instagram: v.optional(httpUrl),
+      tiktok: v.optional(httpUrl),
+      facebook: v.optional(httpUrl),
+    }),
+  ),
+});
