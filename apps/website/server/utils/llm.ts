@@ -3,6 +3,12 @@ import { asString } from "./narrow";
 import { z } from "zod";
 import { isRecord, readPath } from "@app/shared-logic";
 import { getErrorMessage } from "./error-message";
+import {
+  fetchMediaRequest,
+  isRetryableMediaRequestError,
+  isRetryableMediaRequestStatus,
+  RetryableMediaRequestError,
+} from "./retryable-request";
 
 function getGeminiModelChain(): string[] {
   const config = useRuntimeConfig();
@@ -196,6 +202,7 @@ async function runWithFallbacks<T>(executions: LlmExecution<T>[]): Promise<LlmRe
     throw new Error("LLM API Rate Limited (429) - all models quota exhausted (cached 0 remaining)");
   }
   const failures: { name: string; msg: string }[] = [];
+  let hasTransientFailure = false;
   for (const exec of executions) {
     // skip models we know are exhausted (0 remaining) to avoid wasted calls, unless cache stale
     const cached = quotaRemainingCache.get(exec.name);
@@ -213,6 +220,7 @@ async function runWithFallbacks<T>(executions: LlmExecution<T>[]): Promise<LlmRe
     } catch (error) {
       const msg = getErrorMessage(error);
       console.warn(`[LLM] ${exec.name} failed: ${msg}`);
+      if (isRetryableMediaRequestError(error)) hasTransientFailure = true;
       // cache 0 remaining if rate limited, so next call skips this model
       if (isRateLimitError(error))
         updateQuotaCache(exec.name, {
@@ -228,6 +236,11 @@ async function runWithFallbacks<T>(executions: LlmExecution<T>[]): Promise<LlmRe
   const finalIsRateLimit = isRateLimit || (anyRateLimit && failures.length === executions.length);
   const prefix = finalIsRateLimit ? "LLM API Rate Limited (429) - " : "All LLM fallbacks failed - ";
   const detail = failures.map(({ name, msg }) => `* ${name}: ${msg}`).join(" | ");
+  // An overloaded or unreachable model recovers: let the queue retry instead of archiving.
+  // Rate limits stay plain errors so the queue applies its longer quota delay.
+  if (hasTransientFailure && !finalIsRateLimit) {
+    throw new RetryableMediaRequestError(`${prefix}${detail}`);
+  }
   throw new Error(`${prefix}${detail}`);
 }
 
@@ -265,7 +278,7 @@ export async function llmGenerateObject<T extends z.ZodType>(
   const geminiExecs: LlmExecution<z.infer<T>>[] = geminiModels.map((model) => ({
     name: `Gemini (${model})`,
     fn: async () => {
-      const response = await fetch(
+      const response = await fetchMediaRequest(
         `${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent`,
         {
           method: "POST",
@@ -287,9 +300,10 @@ export async function llmGenerateObject<T extends z.ZodType>(
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
         const detail = readPath(body, "error", "message");
-        throw new Error(
-          `${response.status} ${typeof detail === "string" ? detail : response.statusText}`,
-        );
+        const message = `${response.status} ${typeof detail === "string" ? detail : response.statusText}`;
+        throw isRetryableMediaRequestStatus(response.status)
+          ? new RetryableMediaRequestError(message)
+          : new Error(message);
       }
       const parts = readPath(body, "candidates", "0", "content", "parts");
       const text = Array.isArray(parts)
