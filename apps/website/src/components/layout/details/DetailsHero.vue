@@ -50,16 +50,21 @@
     <div
       class="absolute bottom-0 left-0 w-full p-4 sm:p-6 md:p-8 flex flex-col md:flex-row gap-4 md:gap-6 items-start md:items-end"
     >
+      <StudioLogo
+        v-if="imageAspectRatio === 'logo'"
+        :src="imageUrl ?? undefined"
+        :alt="title"
+        loading="eager"
+        class="relative z-10 w-24 sm:w-32 md:w-48 text-6xl shadow-xl"
+      />
       <div
+        v-else
         :class="[
           imageAspectRatio === 'poster'
             ? 'w-24 sm:w-32 md:w-48 object-cover rounded-lg shadow-xl shrink-0 overflow-hidden'
             : '',
           imageAspectRatio === 'profile'
             ? 'w-24 sm:w-32 md:w-48 rounded-lg overflow-hidden shadow-xl aspect-[2/3] theme-surface-raised theme-input border theme-border-subtle shrink-0'
-            : '',
-          imageAspectRatio === 'logo'
-            ? 'w-24 h-24 sm:w-32 sm:h-32 md:w-48 md:h-48 rounded-xl shadow-xl theme-surface-muted flex items-center justify-center overflow-hidden shrink-0 relative z-10'
             : '',
         ]"
       >
@@ -81,10 +86,7 @@
               ? (resolveMediaImage(imageUrl, { tmdbSize: 'w92' }) ?? undefined)
               : imageUrl
           "
-          :class="[
-            'w-full h-full',
-            imageAspectRatio === 'logo' ? 'object-contain p-4' : 'object-cover',
-          ]"
+          class="w-full h-full object-cover"
           :alt="title"
           format="webp"
         />
@@ -108,6 +110,7 @@
 </template>
 
 <script setup lang="ts">
+import StudioLogo from "~/components/studio/StudioLogo.vue";
 import { resolveMediaImage, getTmdbImagePath } from "@app/shared-logic";
 const props = defineProps<{
   title?: string;

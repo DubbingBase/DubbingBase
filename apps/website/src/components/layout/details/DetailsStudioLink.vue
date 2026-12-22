@@ -4,19 +4,11 @@
     hover="primary"
     :title="$t('details.dubbingStudio')"
   >
-    <div
-      class="w-6 h-6 rounded flex items-center justify-center overflow-hidden shrink-0 theme-surface-muted"
-    >
-      <img
-        v-if="studio.logo_url"
-        :src="mediaImage(studio.logo_url, { storageBucket: 'studio_logos' })"
-        :alt="studio.name ?? ''"
-        class="w-full h-full object-contain p-0.5"
-      />
-      <span v-else class="font-bold text-xs theme-text-muted">{{
-        studio.name?.charAt(0) || ""
-      }}</span>
-    </div>
+    <StudioLogo
+      :src="mediaImage(studio.logo_url, { storageBucket: 'studio_logos' })"
+      :alt="studio.name ?? ''"
+      class="w-6 text-xs"
+    />
     <span
       class="font-medium text-sm theme-hover-primary-text transition-colors truncate max-w-[120px]"
       >{{ studio.name }}</span
@@ -26,6 +18,7 @@
 </template>
 
 <script setup lang="ts">
+import StudioLogo from "~/components/studio/StudioLogo.vue";
 import DetailsActionButton from "./DetailsActionButton.vue";
 import { useMediaImage } from "~/composables/useMediaImage";
 

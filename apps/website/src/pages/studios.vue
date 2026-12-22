@@ -77,20 +77,11 @@
       >
         <template #default="{ item: studio }">
           <NuxtLink :to="localePath('/studio/' + studio.id)" class="group cursor-pointer block">
-            <div
-              class="relative w-full aspect-square rounded-xl overflow-hidden mb-3 theme-surface-muted flex items-center justify-center shadow-md transition-transform duration-300 group-hover:-translate-y-1 group-hover:shadow-xl"
-            >
-              <img
-                v-if="studio.logo_url"
-                :src="mediaImage(studio.logo_url, { storageBucket: 'studio_logos' })"
-                :alt="studio.name"
-                decoding="async"
-                class="object-contain w-full h-full p-4 transition duration-500 bg-white"
-              />
-              <span v-else class="text-4xl font-bold theme-text-muted">{{
-                studio.name?.charAt(0) || ""
-              }}</span>
-            </div>
+            <StudioLogo
+              :src="mediaImage(studio.logo_url, { storageBucket: 'studio_logos' })"
+              :alt="studio.name"
+              class="w-full mb-3 text-4xl shadow-md transition-transform duration-300 group-hover:-translate-y-1 group-hover:shadow-xl"
+            />
             <h3
               class="font-semibold text-sm md:text-base theme-text line-clamp-2 theme-hover-primary-text transition-colors"
             >
@@ -113,6 +104,7 @@
 </template>
 
 <script setup lang="ts">
+import StudioLogo from "~/components/studio/StudioLogo.vue";
 import { disablePublicPageCache } from "../utils/public-page-cache";
 import { absoluteUrl, collectionPageNodes, jsonLdScript } from "../utils/structured-data";
 import { ref, computed } from "vue";
