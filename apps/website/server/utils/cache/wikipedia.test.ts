@@ -81,7 +81,7 @@ describe("Wikipedia cache policies", () => {
       async () =>
         new Response(
           JSON.stringify({
-            parse: { tocdata: { sections: [{}, { line: "Cast" }] } },
+            parse: { tocdata: { sections: [{}, { index: "1", line: 5 }] } },
           }),
         ),
     );
@@ -287,5 +287,82 @@ describe("extractAvailableLanguages", () => {
     const result = await cache.getPageSections(1, "pt");
     expect(JSON.stringify(result)).toContain("Dublagem");
     expect(JSON.stringify(result)).not.toContain("Referências");
+  });
+
+  function stubSections(body: unknown) {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify(body)));
+    return new WikipediaCache(new SimpleCache(() => null));
+  }
+
+  it("treats a page without any heading (tocdata: null, formatversion=2) as an empty list", async () => {
+    // Real shape returned for redirect pages and heading-less stubs, e.g. es "Dragon Ball (anime)"
+    // and tr "Galactica 1980" when queried by the redirect's page id.
+    const cache = stubSections({
+      parse: { title: "Stub", pageid: 1547881, revid: 139835846, tocdata: null, showtoc: false },
+    });
+
+    await expect(cache.getPageSections(1547881, "es")).resolves.toEqual({
+      parse: { revid: 139835846, tocdata: { sections: [] } },
+    });
+  });
+
+  it("still rejects a parse result that has neither sections nor a revision", async () => {
+    const cache = stubSections({ parse: { tocdata: null } });
+    // No revision: not a trusted parse result, so no empty list is invented.
+    const result = await cache.getPageSections(1, "es");
+    expect(result.parse?.tocdata).toBeUndefined();
+  });
+
+  it("returns no parse payload for MediaWiki error responses so callers raise an explicit error", async () => {
+    const cache = stubSections({
+      error: { code: "missingtitle", info: "The page you specified doesn't exist." },
+    });
+
+    await expect(cache.getPageSections(404, "pt")).resolves.toEqual({});
+  });
+
+  it("skips malformed sections but keeps the valid ones", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const cache = stubSections({
+      parse: {
+        revid: 9,
+        tocdata: {
+          sections: [
+            { index: "1", line: "Sinopse" },
+            { index: "2", line: 42 },
+            { index: "abc", line: "Elenco" },
+            { index: "", line: "Vazio" },
+            { index: null, line: "Nulo" },
+            "not an object",
+            { index: "3", line: "Dublagem" },
+          ],
+        },
+      },
+    });
+
+    const result = await cache.getPageSections(1, "pt");
+    expect(result.parse?.tocdata?.sections).toEqual([
+      { index: 1, line: "Sinopse" },
+      { index: 3, line: "Dublagem" },
+    ]);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("ignored 5 malformed section(s) out of 7"),
+      expect.any(String),
+    );
+    warn.mockRestore();
+  });
+
+  it("requests redirect targets when resolving a page id", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ query: { pages: { "4866776": { pageid: 4866776 } } } })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const cache = new WikipediaCache(new SimpleCache(() => null));
+
+    await expect(cache.getWikipediaPageInfo("Ramayana: Part 1", "id")).resolves.toMatchObject({
+      query: { pages: { "4866776": { pageid: 4866776 } } },
+    });
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("redirects=1");
   });
 });
