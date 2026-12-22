@@ -3,11 +3,24 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = extensions, public;
 
-SELECT plan(9);
+SELECT plan(11);
 
 INSERT INTO public.companies (id, name) OVERRIDING SYSTEM VALUE VALUES (900001, 'Seeded Maker');
 INSERT INTO public.media (id, kind, content_id) OVERRIDING SYSTEM VALUE VALUES (900001, 'toy', 900001);
 INSERT INTO public.media_companies (media_id, company_id) VALUES (900001, 900001);
+
+INSERT INTO public.media (id, kind, content_id) OVERRIDING SYSTEM VALUE VALUES (900002, 'toy', 900002);
+INSERT INTO public.dubbing_projects (id, language, media_id) OVERRIDING SYSTEM VALUE
+VALUES (900001, 'fr-FR', 900001), (900002, 'fr-FR', 900002);
+
+SELECT is(
+  private.task_json('assign_project_studio', '900001', FALSE),
+  NULL::jsonb, 'a media with a maker is not offered for studio assignment'
+);
+SELECT isnt(
+  private.task_json('assign_project_studio', '900002', FALSE),
+  NULL::jsonb, 'a media without one still is'
+);
 
 SELECT throws_ok(
   $$INSERT INTO public.companies (name, website_url) VALUES ('Bad', 'javascript:alert(1)')$$,

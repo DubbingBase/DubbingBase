@@ -88,6 +88,398 @@ CREATE TRIGGER touch_company_updated_at
   BEFORE UPDATE ON public.companies
   FOR EACH ROW EXECUTE FUNCTION public.touch_company_updated_at();
 
+-- A media with a known maker is not offered for studio assignment: without this, VTech's toy, now
+-- without a studio, would invite a contributor to enter its maker as the dubbing studio again.
+-- Both functions are otherwise unchanged from 20261221093000.
+CREATE OR REPLACE FUNCTION private.task_pool(
+  p_category TEXT,
+  p_user_id UUID,
+  p_excluded TEXT[]
+)
+RETURNS TEXT[]
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  pool TEXT[];
+  sample_start BIGINT;
+BEGIN
+  IF p_category = 'enrich_voice_actor' THEN
+    SELECT array_agg(p.id::TEXT ORDER BY - ln(random()) / p.weight) INTO pool
+    FROM (
+      SELECT va.id, GREATEST(COALESCE(works.work_count, 0), 1)::DOUBLE PRECISION AS weight
+      FROM public.voice_actors AS va
+      LEFT JOIN (
+        SELECT w.voice_actor_id, count(*) AS work_count
+        FROM public.work AS w WHERE w.voice_actor_id IS NOT NULL GROUP BY w.voice_actor_id
+      ) AS works ON works.voice_actor_id = va.id
+      WHERE (va.profile_picture IS NULL OR va.nationality IS NULL
+          OR va.date_of_birth IS NULL OR va.bio IS NULL)
+        AND NOT ((p_category || ':' || va.id::TEXT) = ANY (p_excluded))
+        AND NOT EXISTS (
+          SELECT 1 FROM public.gamification_task_locks AS l
+          WHERE l.category = p_category AND l.entity_id = va.id::TEXT
+            AND l.expires_at > clock_timestamp())
+      ORDER BY COALESCE(works.work_count, 0) DESC, va.id
+      LIMIT 200
+    ) AS p;
+
+  ELSIF p_category = 'enrich_studio' THEN
+    SELECT array_agg(p.id::TEXT ORDER BY random()) INTO pool
+    FROM (
+      SELECT s.id FROM public.studios AS s
+      WHERE (s.logo_url IS NULL OR s.country IS NULL OR s.city IS NULL OR s.website_url IS NULL)
+        AND NOT ((p_category || ':' || s.id::TEXT) = ANY (p_excluded))
+        AND NOT EXISTS (
+          SELECT 1 FROM public.gamification_task_locks AS l
+          WHERE l.category = p_category AND l.entity_id = s.id::TEXT
+            AND l.expires_at > clock_timestamp())
+      ORDER BY random() LIMIT 200
+    ) AS p;
+
+  ELSIF p_category = 'assign_project_studio' THEN
+    SELECT array_agg(p.id::TEXT ORDER BY - ln(random()) / p.weight) INTO pool
+    FROM (
+      SELECT dp.id, GREATEST(COALESCE(works.work_count, 0), 1)::DOUBLE PRECISION AS weight
+      FROM public.dubbing_projects AS dp
+      LEFT JOIN (
+        SELECT w.dubbing_project_id, count(*) AS work_count
+        FROM public.work AS w GROUP BY w.dubbing_project_id
+      ) AS works ON works.dubbing_project_id = dp.id
+      WHERE dp.studio_id IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM public.media_companies AS maker WHERE maker.media_id = dp.media_id)
+        AND NOT ((p_category || ':' || dp.id::TEXT) = ANY (p_excluded))
+        AND NOT EXISTS (
+          SELECT 1 FROM public.gamification_task_locks AS l
+          WHERE l.category = p_category AND l.entity_id = dp.id::TEXT
+            AND l.expires_at > clock_timestamp())
+      ORDER BY COALESCE(works.work_count, 0) DESC, dp.id
+      LIMIT 200
+    ) AS p;
+
+  ELSIF p_category = 'localize_character' THEN
+    SELECT array_agg(p.id::TEXT ORDER BY - ln(random()) / p.weight) INTO pool
+    FROM (
+      SELECT c.id, GREATEST(COALESCE(links.link_count, 0), 1)::DOUBLE PRECISION AS weight
+      FROM public.characters AS c
+      LEFT JOIN (
+        SELECT linked.character_id, count(*) AS link_count
+        FROM (
+          SELECT character_id FROM public.movie_characters
+          UNION ALL SELECT character_id FROM public.show_characters
+          UNION ALL SELECT character_id FROM public.game_characters
+        ) AS linked
+        WHERE linked.character_id IS NOT NULL GROUP BY linked.character_id
+      ) AS links ON links.character_id = c.id
+      WHERE (c.localized_names IS NULL OR c.localized_names = '{}'::JSONB)
+        AND NOT ((p_category || ':' || c.id::TEXT) = ANY (p_excluded))
+        AND NOT EXISTS (
+          SELECT 1 FROM public.gamification_task_locks AS l
+          WHERE l.category = p_category AND l.entity_id = c.id::TEXT
+            AND l.expires_at > clock_timestamp())
+      ORDER BY COALESCE(links.link_count, 0) DESC, c.id
+      LIMIT 200
+    ) AS p;
+
+  ELSIF p_category = 'match_external_id' THEN
+    SELECT array_agg(p.id::TEXT ORDER BY - ln(random()) / p.weight) INTO pool
+    FROM (
+      SELECT va.id, GREATEST(COALESCE(works.work_count, 0), 1)::DOUBLE PRECISION AS weight
+      FROM public.voice_actors AS va
+      LEFT JOIN (
+        SELECT w.voice_actor_id, count(*) AS work_count
+        FROM public.work AS w WHERE w.voice_actor_id IS NOT NULL GROUP BY w.voice_actor_id
+      ) AS works ON works.voice_actor_id = va.id
+      WHERE va.tmdb_id IS NULL AND va.wikidata_id IS NULL
+        AND NOT ((p_category || ':' || va.id::TEXT) = ANY (p_excluded))
+        AND NOT EXISTS (
+          SELECT 1 FROM public.gamification_task_locks AS l
+          WHERE l.category = p_category AND l.entity_id = va.id::TEXT
+            AND l.expires_at > clock_timestamp())
+      ORDER BY COALESCE(works.work_count, 0) DESC, va.id
+      LIMIT 200
+    ) AS p;
+
+  ELSIF p_category = 'review_wikipedia_credit' THEN
+    SELECT array_agg(p.id::TEXT ORDER BY random()) INTO pool
+    FROM (
+      SELECT r.id FROM public.wikipedia_credit_review AS r
+      WHERE r.resolved_at IS NULL
+        AND NOT ((p_category || ':' || r.id::TEXT) = ANY (p_excluded))
+        AND NOT EXISTS (
+          SELECT 1 FROM public.contribution_decisions AS d
+          WHERE d.category = p_category AND d.entity_id = r.id::TEXT)
+        AND NOT EXISTS (
+          SELECT 1 FROM public.contribution_votes AS v
+          WHERE v.category = p_category AND v.entity_id = r.id::TEXT AND v.user_id = p_user_id)
+        AND NOT EXISTS (
+          SELECT 1 FROM public.gamification_task_locks AS l
+          WHERE l.category = p_category AND l.entity_id = r.id::TEXT
+            AND l.expires_at > clock_timestamp())
+      ORDER BY random() LIMIT 200
+    ) AS p;
+
+  ELSIF p_category = 'confirm_work_credit' THEN
+    -- 124k rows wait for review: start from a random primary key instead of sorting them all.
+    SELECT floor(random() * COALESCE(max(w.id), 1))::BIGINT INTO sample_start FROM public.work AS w;
+    SELECT array_agg(p.id::TEXT ORDER BY random()) INTO pool
+    FROM (
+      SELECT w.id FROM public.work AS w
+      WHERE w.reviewed_status = 'waiting' AND w.voice_actor_id IS NOT NULL
+        AND COALESCE(w.movie_character_id, w.show_character_id, w.game_character_id) IS NOT NULL
+        AND w.id >= sample_start
+        AND NOT ((p_category || ':' || w.id::TEXT) = ANY (p_excluded))
+        AND NOT EXISTS (
+          SELECT 1 FROM public.contribution_decisions AS d
+          WHERE d.category = p_category AND d.entity_id = w.id::TEXT)
+        AND NOT EXISTS (
+          SELECT 1 FROM public.contribution_votes AS v
+          WHERE v.category = p_category AND v.entity_id = w.id::TEXT AND v.user_id = p_user_id)
+        AND NOT EXISTS (
+          SELECT 1 FROM public.gamification_task_locks AS l
+          WHERE l.category = p_category AND l.entity_id = w.id::TEXT
+            AND l.expires_at > clock_timestamp())
+      ORDER BY w.id LIMIT 200
+    ) AS p;
+    IF pool IS NULL THEN
+      SELECT array_agg(p.id::TEXT ORDER BY random()) INTO pool
+      FROM (
+        SELECT w.id FROM public.work AS w
+        WHERE w.reviewed_status = 'waiting' AND w.voice_actor_id IS NOT NULL
+        AND COALESCE(w.movie_character_id, w.show_character_id, w.game_character_id) IS NOT NULL
+          AND w.id < sample_start
+          AND NOT ((p_category || ':' || w.id::TEXT) = ANY (p_excluded))
+          AND NOT EXISTS (
+            SELECT 1 FROM public.contribution_decisions AS d
+            WHERE d.category = p_category AND d.entity_id = w.id::TEXT)
+          AND NOT EXISTS (
+            SELECT 1 FROM public.contribution_votes AS v
+            WHERE v.category = p_category AND v.entity_id = w.id::TEXT AND v.user_id = p_user_id)
+          AND NOT EXISTS (
+            SELECT 1 FROM public.gamification_task_locks AS l
+            WHERE l.category = p_category AND l.entity_id = w.id::TEXT
+              AND l.expires_at > clock_timestamp())
+        ORDER BY w.id LIMIT 200
+      ) AS p;
+    END IF;
+
+  ELSIF p_category = 'report_duplicate_actor' THEN
+    -- Profiles that only differ by case or accents, as 'smaller_id:larger_id'.
+    SELECT array_agg(p.pair_id ORDER BY random()) INTO pool
+    FROM (
+      SELECT pairs.pair_id
+      FROM (
+        SELECT g.ids[i]::TEXT || ':' || g.ids[j]::TEXT AS pair_id
+        FROM (
+          SELECT array_agg(va.id ORDER BY va.id) AS ids
+          FROM public.voice_actors AS va
+          GROUP BY public.unaccent(lower(btrim(va.firstname) || ' ' || btrim(va.lastname)))
+          HAVING count(*) > 1
+        ) AS g
+        CROSS JOIN LATERAL generate_subscripts(g.ids, 1) AS i
+        CROSS JOIN LATERAL generate_subscripts(g.ids, 1) AS j
+        WHERE i < j
+      ) AS pairs
+      WHERE NOT ((p_category || ':' || pairs.pair_id) = ANY (p_excluded))
+        AND NOT EXISTS (
+          SELECT 1 FROM public.contribution_decisions AS d
+          WHERE d.category = p_category AND d.entity_id = pairs.pair_id)
+        AND NOT EXISTS (
+          SELECT 1 FROM public.contribution_votes AS v
+          WHERE v.category = p_category AND v.entity_id = pairs.pair_id AND v.user_id = p_user_id)
+        AND NOT EXISTS (
+          SELECT 1 FROM public.gamification_task_locks AS l
+          WHERE l.category = p_category AND l.entity_id = pairs.pair_id
+            AND l.expires_at > clock_timestamp())
+      ORDER BY random() LIMIT 200
+    ) AS p;
+
+  ELSIF p_category = 'confirm_external_id' THEN
+    SELECT array_agg(p.id::TEXT ORDER BY random()) INTO pool
+    FROM (
+      SELECT pr.id FROM public.contribution_external_id_proposals AS pr
+      WHERE pr.proposed_by <> p_user_id
+        AND NOT ((p_category || ':' || pr.id::TEXT) = ANY (p_excluded))
+        AND NOT EXISTS (
+          SELECT 1 FROM public.contribution_decisions AS d
+          WHERE d.category = p_category AND d.entity_id = pr.id::TEXT)
+        AND NOT EXISTS (
+          SELECT 1 FROM public.contribution_votes AS v
+          WHERE v.category = p_category AND v.entity_id = pr.id::TEXT AND v.user_id = p_user_id)
+        AND NOT EXISTS (
+          SELECT 1 FROM public.gamification_task_locks AS l
+          WHERE l.category = p_category AND l.entity_id = pr.id::TEXT
+            AND l.expires_at > clock_timestamp())
+      ORDER BY random() LIMIT 200
+    ) AS p;
+  END IF;
+
+  RETURN pool;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION private.task_json(p_category TEXT, p_entity_id TEXT, p_lock BOOLEAN)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  numeric_id BIGINT;
+  uuid_id UUID;
+  task JSONB;
+BEGIN
+  IF p_category IN ('enrich_voice_actor', 'enrich_studio', 'assign_project_studio',
+      'match_external_id', 'review_wikipedia_credit', 'confirm_work_credit',
+      'confirm_external_id') THEN
+    IF p_entity_id !~ '^[1-9][0-9]{0,18}$'
+      OR p_entity_id::NUMERIC > 9223372036854775807::NUMERIC THEN
+      RETURN NULL;
+    END IF;
+    numeric_id := p_entity_id::BIGINT;
+  ELSIF p_category = 'localize_character' THEN
+    IF p_entity_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+      RETURN NULL;
+    END IF;
+    uuid_id := p_entity_id::UUID;
+  END IF;
+
+  IF p_category = 'enrich_voice_actor' THEN
+    IF p_lock THEN
+      SELECT to_jsonb(va) INTO task FROM public.voice_actors AS va
+      WHERE va.id = numeric_id
+        AND (va.profile_picture IS NULL OR va.nationality IS NULL
+          OR va.date_of_birth IS NULL OR va.bio IS NULL)
+      FOR UPDATE OF va SKIP LOCKED;
+    ELSE
+      SELECT to_jsonb(va) INTO task FROM public.voice_actors AS va
+      WHERE va.id = numeric_id
+        AND (va.profile_picture IS NULL OR va.nationality IS NULL
+          OR va.date_of_birth IS NULL OR va.bio IS NULL);
+    END IF;
+
+  ELSIF p_category = 'enrich_studio' THEN
+    IF p_lock THEN
+      SELECT to_jsonb(s) INTO task FROM public.studios AS s
+      WHERE s.id = numeric_id
+        AND (s.logo_url IS NULL OR s.country IS NULL OR s.city IS NULL OR s.website_url IS NULL)
+      FOR UPDATE OF s SKIP LOCKED;
+    ELSE
+      SELECT to_jsonb(s) INTO task FROM public.studios AS s
+      WHERE s.id = numeric_id
+        AND (s.logo_url IS NULL OR s.country IS NULL OR s.city IS NULL OR s.website_url IS NULL);
+    END IF;
+
+  ELSIF p_category = 'assign_project_studio' THEN
+    SELECT jsonb_build_object(
+      'id', dp.id, 'language', dp.language, 'media_kind', m.kind,
+      'media_content_id', m.content_id,
+      'work_count', (SELECT count(*) FROM public.work AS w WHERE w.dubbing_project_id = dp.id))
+    INTO task
+    FROM public.dubbing_projects AS dp
+    JOIN public.media AS m ON m.id = dp.media_id
+    WHERE dp.id = numeric_id AND dp.studio_id IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM public.media_companies AS maker WHERE maker.media_id = dp.media_id);
+
+  ELSIF p_category = 'localize_character' THEN
+    SELECT jsonb_build_object(
+      'id', c.id, 'name', c.name,
+      'appearances', COALESCE((
+        SELECT jsonb_agg(jsonb_build_object('media_kind', a.kind, 'media_content_id', a.content_id))
+        FROM (
+          SELECT m.kind, m.content_id
+          FROM (
+            SELECT media_id FROM public.movie_characters WHERE character_id = c.id
+            UNION ALL SELECT media_id FROM public.show_characters WHERE character_id = c.id
+            UNION ALL SELECT media_id FROM public.game_characters WHERE character_id = c.id
+          ) AS linked
+          JOIN public.media AS m ON m.id = linked.media_id
+          LIMIT 3
+        ) AS a), '[]'::JSONB))
+    INTO task
+    FROM public.characters AS c
+    WHERE c.id = uuid_id AND (c.localized_names IS NULL OR c.localized_names = '{}'::JSONB);
+
+  ELSIF p_category = 'match_external_id' THEN
+    SELECT jsonb_build_object('id', va.id, 'firstname', va.firstname, 'lastname', va.lastname,
+      'work_count', (SELECT count(*) FROM public.work AS w WHERE w.voice_actor_id = va.id))
+    INTO task
+    FROM public.voice_actors AS va
+    WHERE va.id = numeric_id AND va.tmdb_id IS NULL AND va.wikidata_id IS NULL;
+
+  ELSIF p_category = 'review_wikipedia_credit' THEN
+    SELECT jsonb_build_object(
+      'id', r.id, 'content_type', r.content_type, 'content_id', r.content_id,
+      'language', r.language, 'evidence', r.evidence,
+      'roles', COALESCE((
+        SELECT jsonb_agg(jsonb_build_object('id', roles.id, 'name', roles.name) ORDER BY roles.name)
+        FROM (
+          SELECT mc.id, mc.name FROM public.movie_characters AS mc
+          WHERE r.content_type = 'movie' AND mc.media_id = m.id
+          UNION ALL
+          SELECT sc.id, sc.name FROM public.show_characters AS sc
+          WHERE r.content_type = 'tv' AND sc.media_id = m.id
+          UNION ALL
+          SELECT gc.id, gc.name FROM public.game_characters AS gc
+          WHERE r.content_type = 'video_game' AND gc.media_id = m.id
+          LIMIT 100
+        ) AS roles), '[]'::JSONB))
+    INTO task
+    FROM public.wikipedia_credit_review AS r
+    LEFT JOIN public.media AS m ON m.kind = r.content_type AND m.content_id = r.content_id
+    WHERE r.id = numeric_id AND r.resolved_at IS NULL;
+
+  ELSIF p_category = 'confirm_work_credit' THEN
+    SELECT jsonb_build_object(
+      'id', w.id, 'language', dp.language, 'media_kind', m.kind, 'media_content_id', m.content_id,
+      'actor', jsonb_build_object('id', va.id, 'firstname', va.firstname, 'lastname', va.lastname),
+      'role', COALESCE(mc.name, sc.name, gc.name))
+    INTO task
+    FROM public.work AS w
+    JOIN public.voice_actors AS va ON va.id = w.voice_actor_id
+    JOIN public.dubbing_projects AS dp ON dp.id = w.dubbing_project_id
+    JOIN public.media AS m ON m.id = dp.media_id
+    LEFT JOIN public.movie_characters AS mc ON mc.id = w.movie_character_id
+    LEFT JOIN public.show_characters AS sc ON sc.id = w.show_character_id
+    LEFT JOIN public.game_characters AS gc ON gc.id = w.game_character_id
+    WHERE w.id = numeric_id AND w.reviewed_status = 'waiting'
+      AND COALESCE(w.movie_character_id, w.show_character_id, w.game_character_id) IS NOT NULL;
+
+  ELSIF p_category = 'report_duplicate_actor' THEN
+    IF p_entity_id !~ '^[1-9][0-9]{0,17}:[1-9][0-9]{0,17}$' THEN
+      RETURN NULL;
+    END IF;
+    SELECT jsonb_build_object('id', p_entity_id, 'actors', jsonb_agg(
+      jsonb_build_object('id', va.id, 'firstname', va.firstname, 'lastname', va.lastname,
+        'tmdb_id', va.tmdb_id, 'wikidata_id', va.wikidata_id, 'nationality', va.nationality,
+        'date_of_birth', va.date_of_birth,
+        'work_count', (SELECT count(*) FROM public.work AS w WHERE w.voice_actor_id = va.id))
+      ORDER BY va.id))
+    INTO task
+    FROM public.voice_actors AS va
+    WHERE va.id IN (split_part(p_entity_id, ':', 1)::BIGINT, split_part(p_entity_id, ':', 2)::BIGINT)
+    HAVING count(*) = 2;
+
+  ELSIF p_category = 'confirm_external_id' THEN
+    SELECT jsonb_build_object(
+      'id', pr.id, 'field', pr.field, 'value', pr.value, 'found_name', pr.found_name,
+      'actor', jsonb_build_object('id', va.id, 'firstname', va.firstname, 'lastname', va.lastname))
+    INTO task
+    FROM public.contribution_external_id_proposals AS pr
+    JOIN public.voice_actors AS va ON va.id = pr.voice_actor_id
+    WHERE pr.id = numeric_id
+      AND NOT EXISTS (
+        SELECT 1 FROM public.contribution_decisions AS d
+        WHERE d.category = p_category AND d.entity_id = pr.id::TEXT);
+  END IF;
+
+  RETURN task;
+END;
+$$;
+
 -- Move VTech out of the studios. Does nothing once it has moved, or where it never existed.
 DO $$
 DECLARE
