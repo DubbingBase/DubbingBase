@@ -15,10 +15,10 @@ CREATE FUNCTION public.controlled_set_studio_logo(
   p_actor_id UUID,
   p_studio_id BIGINT,
   p_new_path TEXT,
-  p_expected_previous TEXT,
-  p_author TEXT,
-  p_source_url TEXT,
-  p_license TEXT
+  p_expected_previous TEXT DEFAULT NULL,
+  p_author TEXT DEFAULT NULL,
+  p_source_url TEXT DEFAULT NULL,
+  p_license TEXT DEFAULT NULL
 )
 RETURNS TABLE(previous_logo TEXT, audit_log_id UUID)
 LANGUAGE plpgsql

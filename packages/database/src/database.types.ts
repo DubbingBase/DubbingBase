@@ -1748,9 +1748,9 @@ export type Database = {
       controlled_set_studio_logo: {
         Args: {
           p_actor_id: string;
-          p_author: string;
+          p_author?: string;
           p_expected_previous?: string;
-          p_license: string;
+          p_license?: string;
           p_new_path: string;
           p_source_url?: string;
           p_studio_id: number;
