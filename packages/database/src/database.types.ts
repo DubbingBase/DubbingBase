@@ -1602,6 +1602,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      api_update_studio: {
+        Args: { p_actor_id: string; p_request_id: string; p_studio_id: number; p_updates: Json };
+        Returns: Json;
+      };
       apply_extracted_credits: {
         Args: {
           p_content_id: number;

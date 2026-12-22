@@ -65,3 +65,17 @@ export const StudioBody = v.strictObject({
     }),
   ),
 });
+
+/** The whole studio, as an update returns it. */
+export const StudioDetail = v.object({
+  ...StudioRecord.entries,
+  description: v.nullable(v.string()),
+  logo_url: v.nullable(v.string()),
+  social_media_links: v.nullable(v.record(v.string(), v.unknown())),
+});
+
+/** A partial `StudioBody`: only the fields sent are changed. */
+export const StudioUpdate = v.pipe(
+  v.strictObject({ ...StudioBody.entries, name: v.optional(StudioBody.entries.name) }),
+  v.check((updates) => Object.keys(updates).length > 0, "send at least one field"),
+);
