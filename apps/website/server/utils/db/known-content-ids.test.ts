@@ -101,6 +101,19 @@ describe("known content ids", () => {
     await expect(invalidateKnownContentIds()).resolves.toBeUndefined();
   });
 
+  it("keeps the shared snapshot for an hour", async () => {
+    const getOrFetch = vi.spyOn(cache, "getOrFetch");
+
+    await isKnownMedia("movie", 550);
+
+    expect(getOrFetch).toHaveBeenCalledWith(
+      expect.anything(),
+      "known-content-ids-v1",
+      expect.any(Function),
+      { cachePolicy: "persistent", ttl: 3600 },
+    );
+  });
+
   it("drops a load that another process invalidated while it ran", async () => {
     vi.spyOn(cache, "read").mockResolvedValue(Date.now());
     const del = vi.spyOn(cache, "del");

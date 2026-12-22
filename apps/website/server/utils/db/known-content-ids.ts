@@ -10,7 +10,7 @@ import { useSupabaseAdmin } from "./client";
  * random. Almost every crawled id has no row here, yet each one used to cost a (logged) Supabase request that
  * returned nothing. A compact snapshot of the ids that DO have data lets the page queries answer "no data" for
  * the rest without a database call. The snapshot is built by one RPC, shared across processes through the server cache for a
- * quarter of an hour, and kept in isolate memory for a few seconds.
+ * an hour, and kept in isolate memory for a few seconds.
  *
  * Every helper here fails open: if the snapshot cannot be loaded or looks wrong, the caller runs its normal
  * query, so an outage of this cache can never hide real data.
@@ -24,7 +24,7 @@ const INVALIDATED_AT_KEY = "known-content-ids-invalidated-at";
  * counts against Supabase egress. Writes through the website and its API invalidate it (see
  * `noteContentWrite`); only writes made directly in the database wait for this to expire.
  */
-const SNAPSHOT_TTL_SECONDS = 15 * 60;
+const SNAPSHOT_TTL_SECONDS = 60 * 60;
 /** Shortest gap between two invalidations triggered by `noteContentWrite`. */
 const WRITE_INVALIDATION_GAP_MS = 2 * 60 * 1000;
 /** Lifetime of the per-isolate copy, so isolates pick up an invalidation quickly. */
