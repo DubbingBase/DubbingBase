@@ -1493,6 +1493,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      api_create_studio: {
+        Args: { p_actor_id: string; p_request_id: string; p_updates: Json };
+        Returns: Json;
+      };
       api_create_trusted_dubbing_project: {
         Args: {
           p_actor_id: string;
