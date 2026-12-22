@@ -133,6 +133,7 @@ async function authorize(
       "WWW-Authenticate": 'Bearer realm="DubbingBase API"',
     });
   }
+  event.context.apiTokenVerified = true;
   if (legacyScope && principal.scopes.includes(legacyScope)) return principal;
   const missing = (typeof required === "string" ? [required] : required).filter(
     (scope) => !principal.scopes.includes(scope),

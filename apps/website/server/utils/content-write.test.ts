@@ -5,7 +5,7 @@ const write = {
   method: "POST",
   pathname: "/api/v1/movie/550/credits",
   status: 200,
-  anonymous: false,
+  authenticated: true,
 };
 
 describe("mayAddContent", () => {
@@ -17,10 +17,11 @@ describe("mayAddContent", () => {
   it.each([
     { method: "GET" },
     { status: 400 },
-    { anonymous: true },
+    { authenticated: false },
     { pathname: "/movie/550" },
     { pathname: "/api/process-media-queue" },
     { pathname: "/api/media-queue" },
+    { pathname: "/api/save-dubbing-project" },
   ])("ignores %o", (change) => {
     expect(mayAddContent({ ...write, ...change })).toBe(false);
   });

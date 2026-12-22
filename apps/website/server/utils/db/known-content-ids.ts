@@ -17,6 +17,8 @@ import { useSupabaseAdmin } from "./client";
  */
 
 const SNAPSHOT_KEY = "known-content-ids-v1";
+/** Time of the last invalidation, shared so that every server process sees it. */
+const INVALIDATED_AT_KEY = "known-content-ids-invalidated-at";
 /**
  * Lifetime of the shared copy. The snapshot holds every known id, so each reload is a large response that
  * counts against Supabase egress. Writes through the website and its API invalidate it (see
@@ -108,6 +110,7 @@ async function deleteSharedSnapshot(): Promise<void> {
 
 /** Never rejects: any failure means "unavailable", and callers then query the database. */
 async function loadSnapshot(startedGeneration: number): Promise<KnownContentIds | null> {
+  const startedAt = Date.now();
   try {
     const raw = await useCache().getOrFetch(snapshotNamespace, SNAPSHOT_KEY, fetchSnapshot, {
       cachePolicy: "persistent",
@@ -117,7 +120,9 @@ async function loadSnapshot(startedGeneration: number): Promise<KnownContentIds 
     const snapshot = parseSnapshot(raw);
     const value = snapshot ? toKnownContentIds(snapshot) : null;
 
-    if (generation !== startedGeneration) {
+    // Another process may have invalidated while this one was loading.
+    const invalidatedAt = await useCache().read<number>(INVALIDATED_AT_KEY);
+    if (generation !== startedGeneration || (invalidatedAt ?? 0) >= startedAt) {
       // A write invalidated the snapshot while this load ran, so the result may predate that write. Do not
       // keep it, remove it from KV where this load may just have stored it, and let callers query the database.
       await deleteSharedSnapshot();
@@ -179,6 +184,12 @@ export async function invalidateKnownContentIds(): Promise<void> {
   memory = null;
   loading = null;
   snapshotNamespace = createCacheNamespace<KnownContentIdsSnapshot>();
+  // Stamp before deleting: a load that stores after the delete then sees the stamp.
+  try {
+    await useCache().set(INVALIDATED_AT_KEY, lastInvalidatedAt, SNAPSHOT_TTL_SECONDS);
+  } catch (error) {
+    console.warn("[KnownContentIds] Could not record the invalidation.", error);
+  }
   await deleteSharedSnapshot();
 }
 

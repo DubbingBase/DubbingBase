@@ -101,6 +101,15 @@ describe("known content ids", () => {
     await expect(invalidateKnownContentIds()).resolves.toBeUndefined();
   });
 
+  it("drops a load that another process invalidated while it ran", async () => {
+    vi.spyOn(cache, "read").mockResolvedValue(Date.now());
+    const del = vi.spyOn(cache, "del");
+
+    // Unavailable means fail open, and nothing stays in the shared cache.
+    expect(await isKnownMedia("movie", 999_999)).toBe(true);
+    expect(del).toHaveBeenCalledTimes(1);
+  });
+
   it("shares one trailing invalidation between writes that follow each other", async () => {
     const del = vi.spyOn(cache, "del");
     vi.advanceTimersByTime(3 * 60_000);

@@ -14,6 +14,8 @@ declare module "h3" {
     supabaseAdmin?: SupabaseClient<Database>;
     /** Authenticated user, cached by `resolveUser`. */
     user?: User;
+    /** Set once an API v1 bearer token has been verified. */
+    apiTokenVerified?: boolean;
     /** Prevents a public SSR route with degraded provider data from entering shared cache. */
     disablePublicPageCache?: boolean;
     /** Page projections used to classify public detail HTML after SSR. */
