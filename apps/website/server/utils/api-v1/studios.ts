@@ -68,7 +68,12 @@ export const StudioBody = v.strictObject({
   ),
 });
 
-/** The whole studio, as an update returns it. */
+export const STUDIO_DETAIL_COLUMNS = [
+  ...STUDIO_FIELDS,
+  ...(["description", "logo_url", "social_media_links"] as const satisfies (keyof StudioRow)[]),
+].join(", ");
+
+/** The whole studio, as a read or an update returns it. */
 export const StudioDetail = v.object({
   ...StudioRecord.entries,
   description: v.nullable(v.string()),
