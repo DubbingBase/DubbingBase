@@ -405,8 +405,17 @@ export interface ToyMetadataSaveResponse {
 
 export type ToyDubbingProject = MediaDubbingProject;
 
+/** A company that creates or manufactures a media; not a dubbing studio. */
+export interface MediaCompany {
+  id: number;
+  name: string;
+  logo_url: string | null;
+  website_url: string | null;
+}
+
 export interface ToyResponse {
   toy: Toy | null;
+  companies: MediaCompany[];
   dubbingProjects: ToyDubbingProject[];
   votes: WorkVotes;
 }

@@ -1,6 +1,7 @@
 import { useToyClient } from "../../utils";
 import {
   getDubbingProjects,
+  getMediaCompanies,
   getMediaPageDubbingProjectSummaries,
   getToyPageDubbingProjects,
 } from "../../utils/db/queries";
@@ -19,7 +20,7 @@ export default defineEventHandler(async (event): Promise<ToyResponse> => {
   }
   const toyClient = useToyClient();
   const projection = getQuery(event).projection;
-  const [toy, dbData] = await Promise.all([
+  const [toy, dbData, companies] = await Promise.all([
     toyClient.getToy(toyId),
 
     // DB: dubbing projects
@@ -28,6 +29,7 @@ export default defineEventHandler(async (event): Promise<ToyResponse> => {
       : projection === "media-page"
         ? getToyPageDubbingProjects(toyId)
         : getDubbingProjects(toyId, "toy"),
+    getMediaCompanies("toy", toyId),
   ]);
 
   if (!toy) throw createError({ statusCode: 404, statusMessage: "Toy not found" });
@@ -35,6 +37,7 @@ export default defineEventHandler(async (event): Promise<ToyResponse> => {
 
   const baseData = {
     toy,
+    companies,
     dubbingProjects,
     votes: {},
   };

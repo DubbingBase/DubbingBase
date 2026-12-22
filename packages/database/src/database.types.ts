@@ -149,6 +149,46 @@ export type Database = {
         };
         Relationships: [];
       };
+      companies: {
+        Row: {
+          city: string | null;
+          country: string | null;
+          created_at: string;
+          description: string | null;
+          id: number;
+          logo_url: string | null;
+          name: string;
+          social_media_links: Json | null;
+          updated_at: string;
+          website_url: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          city?: string | null;
+          country?: string | null;
+          created_at?: string;
+          description?: string | null;
+          id?: number;
+          logo_url?: string | null;
+          name: string;
+          social_media_links?: Json | null;
+          updated_at?: string;
+          website_url?: string | null;
+        };
+        Update: {
+          city?: string | null;
+          country?: string | null;
+          created_at?: string;
+          description?: string | null;
+          id?: number;
+          logo_url?: string | null;
+          name?: string;
+          social_media_links?: Json | null;
+          updated_at?: string;
+          website_url?: string | null;
+        };
+        Relationships: [];
+      };
       contribution_decisions: {
         Row: {
           applied: boolean;
@@ -637,6 +677,40 @@ export type Database = {
           wikidata_qid?: string | null;
         };
         Relationships: [];
+      };
+      media_companies: {
+        Row: {
+          company_id: number;
+          created_at: string;
+          media_id: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: number;
+          created_at?: string;
+          media_id: number;
+        };
+        Update: {
+          company_id?: number;
+          created_at?: string;
+          media_id?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "media_companies_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "media_companies_media_id_fkey";
+            columns: ["media_id"];
+            isOneToOne: false;
+            referencedRelation: "media";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       media_role_labels: {
         Row: {

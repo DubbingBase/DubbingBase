@@ -485,6 +485,7 @@
     "as": "として",
     "noDubbingProjects": "吹き替えプロジェクトが見つかりません",
     "dubbingStudio": "吹き替えスタジオ",
+    "maker": "メーカー",
     "seasons": "シーズン",
     "episodes": "エピソード",
     "season": "シーズン {num}",
@@ -1859,13 +1860,13 @@
     "associateActors": "声優をオブジェクトのキャラクターやナレーションに関連付けます。",
     "toyStoryteller": "おもちゃ / ストーリーテラー",
     "artisticDirection": "芸術監督",
-    "manufacturerStudio": "メーカーとスタジオ",
+    "manufacturerStudio": "スタジオとスタッフ",
     "toyId": "オブジェクトID（数値）*",
     "objectInfo": "オブジェクト情報",
     "mixing": "編集 / ミキシング",
     "productName": "商品名 / ストーリー *",
     "recording": "録音",
-    "studioManufacturer": "スタジオ / メーカー",
+    "studioManufacturer": "吹き替えスタジオ",
     "voiceNarrators": "声とナレーター"
   },
   "podcastEditor": {

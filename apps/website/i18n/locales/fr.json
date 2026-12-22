@@ -484,6 +484,7 @@
     "as": "en tant que",
     "noDubbingProjects": "Aucun projet de doublage trouvé",
     "dubbingStudio": "Studio de doublage",
+    "maker": "Fabricant",
     "seasons": "Saisons",
     "episodes": "Épisodes",
     "season": "Saison {num}",
@@ -1859,13 +1860,13 @@
     "associateActors": "Associez les comédiens aux personnages ou à la narration de l’objet.",
     "toyStoryteller": "Conteuse / jouet",
     "artisticDirection": "Direction artistique",
-    "manufacturerStudio": "Fabricant et studio",
+    "manufacturerStudio": "Studio et équipe",
     "toyId": "ID objet (numérique) *",
     "objectInfo": "Informations objet",
     "mixing": "Montage / mixage",
     "productName": "Nom du produit / histoire *",
     "recording": "Prise de son",
-    "studioManufacturer": "Studio / fabricant",
+    "studioManufacturer": "Studio de doublage",
     "voiceNarrators": "Voix et narrateurs"
   },
   "podcastEditor": {

@@ -1432,7 +1432,11 @@ export default defineEventHandler(async (event) => {
         ],
       },
     ];
-    return send(event, JSON.stringify({ toy, dubbingProjects, votes: {} }), "application/json");
+    return send(
+      event,
+      JSON.stringify({ toy, companies: [], dubbingProjects, votes: {} }),
+      "application/json",
+    );
   }
 
   // 1. Voice Actor Detail

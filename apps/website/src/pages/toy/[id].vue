@@ -27,6 +27,8 @@
       </template>
 
       <template #actions-right>
+        <DetailsCompanyLink v-for="company in companies" :key="company.id" :company="company" />
+
         <DetailsStudioLink
           v-if="activeDubProject?.studio_data"
           :studio="activeDubProject.studio_data"
@@ -114,6 +116,7 @@ import MediaSkeleton from "../../components/MediaSkeleton.vue";
 import MediaDetailsLayout from "../../components/layout/MediaDetailsLayout.vue";
 import DetailsDubTabs from "../../components/layout/details/DetailsDubTabs.vue";
 import DetailsStudioLink from "../../components/layout/details/DetailsStudioLink.vue";
+import DetailsCompanyLink from "../../components/layout/details/DetailsCompanyLink.vue";
 import DetailsEditLink from "../../components/layout/details/DetailsEditLink.vue";
 import DetailsReportButton from "../../components/layout/details/DetailsReportButton.vue";
 import DetailsMetaChip from "../../components/layout/details/DetailsMetaChip.vue";
@@ -155,6 +158,7 @@ if (import.meta.server && error.value) throw error.value;
 setPublicDetailData({ media: data.value });
 
 const toy = computed<Toy | null>(() => data.value?.toy || null);
+const companies = computed(() => data.value?.companies ?? []);
 const dubbingProjects = computed<DetailCollectionProject[]>(
   () => data.value?.dubbingProjects || [],
 );

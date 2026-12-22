@@ -10,6 +10,7 @@ import {
   type MediaDetailVoiceActor,
   type MovieDetailResponse,
   type ToyDubbingProject,
+  type MediaKind,
 } from "@app/shared-logic";
 
 function omitMedia<T extends { media: unknown }>({ media: _media, ...rest }: T): Omit<T, "media"> {
@@ -248,6 +249,19 @@ async function loadAdvertisementPageDubbingProjects(contentId: number) {
       person: member.person ?? null,
     })),
   }));
+}
+
+/** The companies that create or manufacture a media, by name. */
+export async function getMediaCompanies(kind: MediaKind, contentId: number) {
+  const { data, error } = await eqMediaRef(
+    useSupabaseAdmin()
+      .from("media_companies")
+      .select(`company:companies!inner(id, name, logo_url, website_url), ${MEDIA_FILTER_EMBED}`),
+    kind,
+    contentId,
+  );
+  if (error) throw error;
+  return (data ?? []).map((row) => row.company).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export const getAdvertisementPageDubbingProjects = cachePublicData(
