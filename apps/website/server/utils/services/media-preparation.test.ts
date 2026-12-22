@@ -178,7 +178,7 @@ describe("checkMediaDubbingSections", () => {
               }
             : url.includes("action=query")
               ? { query: { pages: { "1": { pageid: 1 } } } }
-              : { parse: { tocdata: { sections: [{}, { line: "Cast" }] } } };
+              : { parse: { tocdata: { sections: [{}, { index: "1", line: 5 }] } } };
         return new Response(JSON.stringify(body), {
           status: 200,
           headers: { "content-type": "application/json" },
@@ -198,6 +198,47 @@ describe("checkMediaDubbingSections", () => {
         ok: false,
         error: expect.stringContaining("invalid section list"),
         retryable: false,
+      }),
+    );
+  });
+  it("scans a Wikipedia page without any heading (tocdata null) as having no candidate sections", async () => {
+    vi.stubGlobal("useRuntimeConfig", () => ({ tmdbApiKey: "test-key" }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        const body = url.includes("api.themoviedb.org")
+          ? { title: "Example", external_ids: { wikidata_id: "Q42" } }
+          : url.includes("wikidata.org/w/api.php")
+            ? {
+                entities: {
+                  Q42: { sitelinks: { enwiki: { title: "Example" } } },
+                },
+              }
+            : url.includes("action=query")
+              ? { query: { pages: { "1": { pageid: 1 } } } }
+              : {
+                  parse: { title: "Example", pageid: 1, revid: 77, tocdata: null, showtoc: false },
+                };
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }),
+    );
+
+    await expect(
+      checkMediaDubbingSections({
+        tmdbId: 42,
+        type: "movie",
+        wikipediaLanguage: "en",
+        cache: new SimpleCache(() => null),
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        ok: true,
+        revisionId: 77,
+        sectionIndexes: [],
       }),
     );
   });

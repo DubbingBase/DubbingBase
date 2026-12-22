@@ -90,57 +90,68 @@ function parseWikipediaPageInfo(value: unknown): WikipediaPageInfoResponse {
   return { query: { pages } };
 }
 
+const INVALID_SECTION_LIST_ERROR = "Wikipedia returned an invalid section list response";
+
+/**
+ * Parse one section list. A single malformed entry must never fail the whole scan, so entries
+ * that cannot be used are skipped and logged. Entries Wikipedia expects us to ignore (template
+ * transclusions such as "T-1", parser-generated headings without an index such as the Portuguese
+ * references list) are skipped silently. If every entry is malformed the response shape itself is
+ * wrong, which stays an explicit error.
+ */
+function parseSectionList(value: unknown): WikipediaSection[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const parsed: WikipediaSection[] = [];
+  const skipped: unknown[] = [];
+  for (const section of value) {
+    if (!isJsonObject(section)) {
+      skipped.push(section);
+      continue;
+    }
+    const { index, line } = section;
+    if (typeof index === "string" && /^T-\d+$/.test(index)) continue;
+    if (typeof line === "string" && index === undefined) continue;
+    const numericIndex =
+      typeof index === "number"
+        ? index
+        : typeof index === "string" && index.trim() !== ""
+          ? Number(index)
+          : Number.NaN;
+    if (typeof line !== "string" || !Number.isInteger(numericIndex)) {
+      skipped.push(section);
+      continue;
+    }
+    parsed.push({ index: numericIndex, line });
+  }
+  if (skipped.length > 0) {
+    if (parsed.length === 0 && skipped.length === value.length) {
+      throw new Error(INVALID_SECTION_LIST_ERROR);
+    }
+    console.warn(
+      `[wikipedia] ignored ${skipped.length} malformed section(s) out of ${value.length}`,
+      JSON.stringify(skipped.slice(0, 3)),
+    );
+  }
+  return parsed;
+}
+
 function parseWikipediaSections(value: unknown): WikipediaSectionsResponse {
   const root = isJsonObject(value) ? value : {};
   if (!isJsonObject(root.parse)) return {};
   const parse = root.parse;
-  const parseSections = (value: unknown): WikipediaSection[] | undefined => {
-    if (!Array.isArray(value)) return undefined;
-    const parsed: WikipediaSection[] = [];
-    for (const section of value) {
-      // Sections transcluded from templates carry indexes like "T-1". They cannot be
-      // fetched by index, so they are not candidates rather than a malformed response.
-      if (
-        isJsonObject(section) &&
-        typeof section.index === "string" &&
-        /^T-\d+$/.test(section.index)
-      ) {
-        continue;
-      }
-      // Sections the parser generates itself, such as the references list the Portuguese
-      // Wikipedia adds for <references />, carry a heading but no index. They cannot be
-      // fetched by index either, so they are skipped too.
-      if (
-        isJsonObject(section) &&
-        typeof section.line === "string" &&
-        section.index === undefined
-      ) {
-        continue;
-      }
-      if (
-        !isJsonObject(section) ||
-        typeof section.line !== "string" ||
-        (typeof section.index !== "number" && typeof section.index !== "string") ||
-        (typeof section.index === "string" && section.index.trim() === "")
-      ) {
-        throw new Error("Wikipedia returned an invalid section list response");
-      }
-      const index = typeof section.index === "number" ? section.index : Number(section.index);
-      if (!Number.isInteger(index)) {
-        throw new Error("Wikipedia returned an invalid section list response");
-      }
-      parsed.push({ index, line: section.line });
-    }
-    return parsed;
-  };
-  const tocdata = isJsonObject(parse.tocdata) ? parse.tocdata : undefined;
-  const sections = parseSections(parse.sections);
   const revid =
     typeof parse.revid === "number" && Number.isSafeInteger(parse.revid) ? parse.revid : undefined;
+  const sections = parseSectionList(parse.sections);
+  // A real parse result for a page without any heading (stub, redirect page, ...) reports
+  // "tocdata": null. That is an empty section list, not a malformed response. Without a
+  // revision the parse result is not trusted, so the missing list still surfaces as an error.
+  let tocSections: WikipediaSection[] | undefined;
+  if (isJsonObject(parse.tocdata)) tocSections = parseSectionList(parse.tocdata.sections);
+  else if (parse.tocdata === null && revid !== undefined) tocSections = [];
   return {
     parse: {
       ...(revid !== undefined ? { revid } : {}),
-      ...(tocdata ? { tocdata: { sections: parseSections(tocdata.sections) } } : {}),
+      ...(tocSections ? { tocdata: { sections: tocSections } } : {}),
       ...(sections ? { sections } : {}),
     },
   };
@@ -190,7 +201,7 @@ const getWikipediaPageSectionAsWikitext = (
   `https://${lang}.wikipedia.org/w/api.php?action=parse&format=json&${revisionId ? `oldid=${revisionId}` : `pageid=${pageId}`}&prop=wikitext&formatversion=2&section=${sectionId}`;
 
 const getWikipediaPage = (title: string, language: string) =>
-  `https://${language}.wikipedia.org/w/api.php?action=query&prop=pageprops&format=json&titles=${encodeURIComponent(title)}`;
+  `https://${language}.wikipedia.org/w/api.php?action=query&prop=pageprops&format=json&redirects=1&titles=${encodeURIComponent(title)}`;
 
 const getImageFromFilename = (filename: string, lang: string) =>
   `https://${lang}.wikipedia.org/w/api.php?action=query&titles=File:${encodeURIComponent(filename)}&prop=imageinfo&iiprop=url&format=json`;
