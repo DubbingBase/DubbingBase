@@ -15,7 +15,12 @@ vi.mock("../index", () => ({
   useCache: () => cache,
 }));
 
-import { invalidateKnownContentIds, isKnownActor, isKnownMedia } from "./known-content-ids";
+import {
+  invalidateKnownContentIds,
+  isKnownActor,
+  isKnownMedia,
+  noteContentWrite,
+} from "./known-content-ids";
 
 const SNAPSHOT = {
   media: { movie: [550, 603], tv: [550], video_game: [1020] },
@@ -94,6 +99,21 @@ describe("known content ids", () => {
     vi.spyOn(cache, "del").mockRejectedValue(new Error("KV unavailable"));
 
     await expect(invalidateKnownContentIds()).resolves.toBeUndefined();
+  });
+
+  it("shares one trailing invalidation between writes that follow each other", async () => {
+    const del = vi.spyOn(cache, "del");
+    vi.advanceTimersByTime(3 * 60_000);
+
+    await noteContentWrite();
+    expect(del).toHaveBeenCalledTimes(1);
+
+    await noteContentWrite();
+    await noteContentWrite();
+    expect(del).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(del).toHaveBeenCalledTimes(2);
   });
 
   describe("invalidation while a load is in flight", () => {

@@ -11,6 +11,11 @@ export interface MediaQueueWorkerTuning {
   paceMs: number;
   /** How long to wait before looking again when no queue has work. A wake cuts it short. */
   idleMs: number;
+  /**
+   * Longest idle wait. The wait doubles from `idleMs` while the queues stay empty: every check is
+   * a logged Supabase request, so an idle server should ask rarely.
+   */
+  idleMaxMs: number;
   /** How long a queue that failed, or reported ready but popped nothing, is left alone. */
   parkMs: number;
   /** First and last wait after a failed or slow readiness check; doubles in between. */
@@ -25,6 +30,7 @@ export interface MediaQueueWorkerTuning {
 export const defaultMediaQueueWorkerTuning: MediaQueueWorkerTuning = {
   paceMs: 300,
   idleMs: 15_000,
+  idleMaxMs: 60_000,
   parkMs: 30_000,
   backoffMinMs: 5_000,
   backoffMaxMs: 60_000,
@@ -100,6 +106,11 @@ export function createMediaQueueWorker(
       sleepingIdle = idle;
     });
 
+  /** Consecutive readiness checks that found nothing to do. */
+  let idleStreak = 0;
+  const idleDelayMs = () =>
+    Math.min(tuning.idleMaxMs, tuning.idleMs * 2 ** Math.min(idleStreak, 10));
+
   let failureStreak = 0;
   const backoffMs = () =>
     Math.min(tuning.backoffMaxMs, tuning.backoffMinMs * 2 ** Math.min(failureStreak - 1, 10));
@@ -109,10 +120,10 @@ export function createMediaQueueWorker(
       console.error("[MediaQueueWorker] Digest flush failed.", error);
     });
 
-  const runOneWithHeartbeat = async (queue: MediaQueueName) => {
+  const withHeartbeat = async <T>(work: () => Promise<T>) => {
     const heartbeat = setInterval(() => deps.holdLease(), tuning.heartbeatMs);
     try {
-      return await deps.runOne(queue);
+      return await work();
     } finally {
       clearInterval(heartbeat);
     }
@@ -158,14 +169,18 @@ export function createMediaQueueWorker(
     if (next === undefined) {
       // Work is waiting only on a rate-limited provider: look again when its pause ends.
       const waits = due.map(blockedMs).filter((ms) => ms > 0);
-      const wait = waits.length > 0 ? Math.max(1_000, Math.min(...waits)) : tuning.idleMs;
-      await sleep(slow ? backoffMs() : Math.min(wait, tuning.idleMs), !slow);
+      const idle = idleDelayMs();
+      const wait = waits.length > 0 ? Math.max(1_000, Math.min(...waits)) : idle;
+      idleStreak++;
+      // A long idle wait can outlast the lease, so keep renewing it while asleep.
+      await withHeartbeat(() => sleep(slow ? backoffMs() : Math.min(wait, idle), !slow));
       return;
     }
+    idleStreak = 0;
 
     // One digest per message, so each media item gets its own Discord notification.
     deps.beginDigest();
-    const result = await runOneWithHeartbeat(next);
+    const result = await withHeartbeat(() => deps.runOne(next));
     await flushDigest();
     if (!result.ok || result.processed === 0) {
       // Ready but nothing poppable (an exhausted LLM quota, a message another process holds),
@@ -194,6 +209,7 @@ export function createMediaQueueWorker(
       loop ??= run();
     },
     wake() {
+      idleStreak = 0;
       if (sleepingIdle) cancelSleep?.();
     },
     async stop() {
