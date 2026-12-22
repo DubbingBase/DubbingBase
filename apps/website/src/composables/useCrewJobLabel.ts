@@ -17,6 +17,7 @@ const CREW_JOB_KEYS: Readonly<Record<number, string>> = {
   10: "crewJobs.translation",
   11: "crewJobs.detection",
   12: "crewJobs.calligraphy",
+  13: "crewJobs.subtitles",
 };
 
 export function useCrewJobLabel() {

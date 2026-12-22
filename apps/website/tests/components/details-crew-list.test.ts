@@ -47,4 +47,13 @@ describe("DetailsCrewList", () => {
     expect(list.find('a[href="/voice-actor/1000"]').exists()).toBe(true);
     expect(list.find('a[href="/voice-actor/1001"]').exists()).toBe(false);
   });
+
+  it("labels the subtitles job from its catalog id in the visitor's locale", async () => {
+    const [member] = crew(1);
+    const list = await mountSuspended(DetailsCrewList, {
+      props: { crew: [{ ...member!, job: { id: 13, name: "Sous-titres" } }] },
+    });
+
+    expect(list.text()).toContain("Subtitles");
+  });
 });
