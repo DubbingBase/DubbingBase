@@ -508,7 +508,7 @@
                               class="group/studio text-app-text-muted hover:text-app-primary inline-flex min-w-0 items-center gap-1.5 text-xs transition-colors"
                               :title="$t('details.dubbingStudio')"
                             >
-                              <img
+                              <StudioLogo
                                 v-if="tile.credit.studio.logoUrl"
                                 :src="
                                   mediaImage(tile.credit.studio.logoUrl, {
@@ -516,9 +516,7 @@
                                   })
                                 "
                                 :alt="tile.credit.studio.name ?? ''"
-                                class="size-4 shrink-0 object-contain"
-                                loading="lazy"
-                                decoding="async"
+                                class="w-4"
                               />
                               <span class="truncate">{{ tile.credit.studio.name }}</span>
                             </NuxtLink>
@@ -561,6 +559,7 @@
 </template>
 
 <script setup lang="ts">
+import StudioLogo from "~/components/studio/StudioLogo.vue";
 import {
   absoluteUrl,
   breadcrumbList,

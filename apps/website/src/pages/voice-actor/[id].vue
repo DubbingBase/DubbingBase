@@ -144,26 +144,11 @@
                 :to="localePath(`/studio/${studio.id}`)"
                 class="flex items-center gap-3 theme-surface border theme-border-subtle theme-border rounded-xl p-3 theme-hover-primary-border transition-colors shadow-sm"
               >
-                <div
-                  v-if="studio.logo_url"
-                  class="w-10 h-10 bg-white rounded-lg flex items-center justify-center p-1 shrink-0 overflow-hidden"
-                >
-                  <NuxtImg
-                    :src="mediaImage(studio.logo_url, { storageBucket: 'studio_logos' })"
-                    :alt="studio.name"
-                    decoding="async"
-                    loading="lazy"
-                    class="max-w-full max-h-full object-contain"
-                  />
-                </div>
-                <div
-                  v-else
-                  class="w-10 h-10 theme-surface-raised theme-surface-muted rounded-lg flex items-center justify-center shrink-0"
-                >
-                  <span class="theme-text-muted font-bold">{{
-                    studio.name?.charAt(0)?.toUpperCase() || ""
-                  }}</span>
-                </div>
+                <StudioLogo
+                  :src="mediaImage(studio.logo_url, { storageBucket: 'studio_logos' })"
+                  :alt="studio.name"
+                  class="w-10"
+                />
                 <span class="font-semibold theme-text">{{ studio.name }}</span>
               </NuxtLink>
             </div>
@@ -646,6 +631,7 @@
 </template>
 
 <script setup lang="ts">
+import StudioLogo from "~/components/studio/StudioLogo.vue";
 import { setPublicDetailData } from "../../utils/public-page-cache";
 import PersonDetailsLayout from "../../components/layout/PersonDetailsLayout.vue";
 import {
