@@ -1,0 +1,12 @@
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+BEGIN;
+SELECT plan(4);
+SELECT ok(NOT has_function_privilege('anon','public.get_top_contributors(integer)','execute'), 'anonymous visitors cannot read contributor metadata');
+SELECT ok(NOT has_function_privilege('authenticated','public.get_top_contributors(integer)','execute'), 'signed-in users cannot read contributor metadata');
+SET LOCAL ROLE anon;
+SELECT throws_ok('SELECT * FROM public.get_top_contributors(1)', '42501', NULL, 'an anonymous call is refused');
+RESET ROLE;
+SET LOCAL ROLE service_role;
+SELECT lives_ok('SELECT * FROM public.get_top_contributors(1)', 'the server can still call it');
+SELECT * FROM finish();
+ROLLBACK;

@@ -13,7 +13,6 @@ function getMetadataString(metadata: Json, key: string): string | undefined {
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
   const limit = Number(query.limit) || 10;
-  const homeProjection = query.projection === "home";
 
   if (typeof limit !== "number" || limit < 1 || limit > 100) {
     throw createError({
@@ -25,8 +24,7 @@ export default defineEventHandler(async (event) => {
   try {
     const results = await getTopContributors(limit);
 
-    if (!homeProjection) return results;
-
+    // The route is public: account metadata can hold personal data, so only expose these two fields.
     return results.map((contributor) => ({
       ...contributor,
       raw_user_meta_data: {
