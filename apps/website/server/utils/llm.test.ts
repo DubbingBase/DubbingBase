@@ -98,4 +98,44 @@ describe("llmGenerateObject", () => {
       /All LLM fallbacks failed/,
     );
   });
+
+  it("marks an overloaded model chain as retryable", async () => {
+    fetchMock.mockImplementation(async () =>
+      geminiResponse({ error: { message: "high demand" } }, { status: 503 }),
+    );
+
+    await expect(llmGenerateObject("prompt", schema, { model: "m4" })).rejects.toMatchObject({
+      name: "RetryableMediaRequestError",
+      message: expect.stringContaining("All LLM fallbacks failed - * Gemini (m4): 503"),
+    });
+  });
+
+  it("marks a network failure as retryable", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+
+    await expect(llmGenerateObject("prompt", schema, { model: "m5" })).rejects.toMatchObject({
+      name: "RetryableMediaRequestError",
+    });
+  });
+
+  it("keeps a rejected request permanent", async () => {
+    fetchMock.mockResolvedValueOnce(
+      geminiResponse({ error: { message: "invalid argument" } }, { status: 400 }),
+    );
+
+    await expect(llmGenerateObject("prompt", schema, { model: "m6" })).rejects.toMatchObject({
+      name: "Error",
+    });
+  });
+
+  it("leaves a rate limit to the quota delay rather than the short retry", async () => {
+    fetchMock.mockResolvedValueOnce(
+      geminiResponse({ error: { message: "quota exceeded" } }, { status: 429 }),
+    );
+
+    await expect(llmGenerateObject("prompt", schema, { model: "m7" })).rejects.toMatchObject({
+      name: "Error",
+      message: expect.stringContaining("LLM API Rate Limited (429)"),
+    });
+  });
 });
