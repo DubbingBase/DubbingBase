@@ -16,7 +16,8 @@ export const route = defineApiRoute({
   summary: "Create a studio",
   description:
     "Creates a dubbing studio, then use its `studio_id` with `PATCH /projects/{projectId}`. " +
-    "Only `name` is required; `description`, `country`, `city`, `website_url`, `logo_url` (http or https URLs, the logo is not uploaded) and `social_media_links` (`twitter`, `instagram`, `tiktok`, `facebook`) are optional and left empty when omitted. " +
+    "Only `name` is required; `description`, `country`, `city`, `website_url` (an http or https URL) and `social_media_links` (`twitter`, `instagram`, `tiktok`, `facebook`) are optional and left empty when omitted. " +
+    "A logo is not a field here: upload it afterwards with `POST /studios/{id}/logo`. " +
     "Search with `GET /studios?q=` first: a name that matches an existing studio (ignoring case, accents and hyphens) is refused with `409 duplicate_candidate` and the matches, and cannot be forced. " +
     "Retrying with the same Idempotency-Key returns the original creation.",
   tags: ["Projects"],

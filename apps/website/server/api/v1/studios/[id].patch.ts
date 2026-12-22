@@ -19,7 +19,7 @@ export const route = defineApiRoute({
     "Changes only the fields you send, among those of `POST /studios`; send at least one. `null` empties a field (`name` cannot be emptied). " +
     "`social_media_links` is merged: networks you omit are kept, and `null` empties one network. " +
     "A new name that matches another studio (ignoring case, accents and hyphens) is refused with `409 duplicate_candidate` and the matches, and cannot be forced. " +
-    "Prefer `POST /studios/{id}/logo` for logos; `logo_url` here is stored as given, not uploaded. " +
+    "`logo_url` cannot be set here: upload the logo with `POST /studios/{id}/logo`. " +
     "Sending the stored values writes nothing (`changed` is false). Retrying with the same Idempotency-Key does not apply the update twice and returns the studio as it is now. " +
     "The response holds the whole studio.",
   tags: ["Projects"],

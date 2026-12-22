@@ -48,14 +48,16 @@ const httpUrl = v.nullable(
   ),
 );
 
-/** Omitted fields stay out of the object, so the database leaves them empty. */
+/**
+ * Omitted fields stay out of the object, so the database leaves them empty. There is no `logo_url`:
+ * a logo is only uploaded, with its credit, through `POST /studios/{id}/logo`.
+ */
 export const StudioBody = v.strictObject({
   name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200)),
   description: v.optional(nullableText(10_000)),
   country: v.optional(nullableText(100)),
   city: v.optional(nullableText(200)),
   website_url: v.optional(httpUrl),
-  logo_url: v.optional(httpUrl),
   social_media_links: v.optional(
     v.strictObject({
       twitter: v.optional(httpUrl),

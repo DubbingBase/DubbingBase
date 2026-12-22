@@ -114,6 +114,7 @@ it.each([
   [{ name: null }],
   [{ name: " " }],
   [{ unknown: 1 }],
+  [{ logo_url: "https://example.com/x.png" }],
   [{ website_url: "javascript:alert(1)" }],
   [{ social_media_links: { myspace: "https://example.com" } }],
 ])("rejects %j before calling the database", async (body) => {
