@@ -36,7 +36,7 @@ async function request(path: string): Promise<Response> {
 }
 
 describe("top contributor response projection", () => {
-  it("keeps the full metadata in the default response", async () => {
+  it.each(["/", "/?projection=home"])("only exposes the pseudo and avatar on %s", async (path) => {
     mocks.getTopContributors.mockResolvedValue([
       {
         user_id: "user-1",
@@ -44,42 +44,13 @@ describe("top contributor response projection", () => {
         raw_user_meta_data: {
           username: "Ada",
           avatar_url: "ada.jpg",
+          email: "ada@example.com",
           biography: "Full biography",
         },
       },
     ]);
 
-    const response = await request("/");
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual([
-      {
-        user_id: "user-1",
-        score: 12,
-        raw_user_meta_data: {
-          username: "Ada",
-          avatar_url: "ada.jpg",
-          biography: "Full biography",
-        },
-      },
-    ]);
-    expect(mocks.getTopContributors).toHaveBeenCalledWith(10);
-  });
-
-  it("returns only the metadata used by the homepage card", async () => {
-    mocks.getTopContributors.mockResolvedValue([
-      {
-        user_id: "user-1",
-        score: 12,
-        raw_user_meta_data: {
-          username: "Ada",
-          avatar_url: "ada.jpg",
-          biography: "Full biography",
-        },
-      },
-    ]);
-
-    const response = await request("/?projection=home");
+    const response = await request(path);
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([
@@ -89,5 +60,6 @@ describe("top contributor response projection", () => {
         raw_user_meta_data: { username: "Ada", avatar_url: "ada.jpg" },
       },
     ]);
+    expect(mocks.getTopContributors).toHaveBeenCalledWith(10);
   });
 });

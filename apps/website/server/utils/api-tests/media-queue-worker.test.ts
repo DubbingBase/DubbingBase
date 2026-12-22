@@ -15,6 +15,7 @@ const tuning: MediaQueueWorkerTuning = {
   ...defaultMediaQueueWorkerTuning,
   paceMs: 100,
   idleMs: 1_000,
+  idleMaxMs: 1_000,
   parkMs: 5_000,
   backoffMinMs: 2_000,
   backoffMaxMs: 8_000,
@@ -84,6 +85,25 @@ describe("createMediaQueueWorker", () => {
     expect(h.calls.getReady).toBe(4);
     expect(h.ran).toEqual([]);
     expect(h.calls.beginDigest).toBe(0);
+    await worker.stop();
+  });
+
+  it("asks less and less often while idle, and starts over after a wake", async () => {
+    const h = createHarness();
+    const renewals = vi.fn(() => true);
+    h.deps.holdLease = renewals;
+    const worker = createMediaQueueWorker(h.deps, { ...tuning, idleMaxMs: 4_000 });
+    worker.start();
+
+    // Checks at 0, 1, 3, 7, 11 and 15 s.
+    await vi.advanceTimersByTimeAsync(15_500);
+    expect(h.calls.getReady).toBe(6);
+    // The lease is renewed during the long waits, not only once per check.
+    expect(renewals.mock.calls.length).toBeGreaterThan(14);
+
+    worker.wake();
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(h.calls.getReady).toBe(8);
     await worker.stop();
   });
 

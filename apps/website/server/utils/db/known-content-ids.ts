@@ -9,16 +9,24 @@ import { useSupabaseAdmin } from "./client";
  * Public pages are requested by provider id (TMDB person/movie/tv, IGDB, ...), and crawlers walk those ids at
  * random. Almost every crawled id has no row here, yet each one used to cost a (logged) Supabase request that
  * returned nothing. A compact snapshot of the ids that DO have data lets the page queries answer "no data" for
- * the rest without a database call. The snapshot is built by one RPC, shared across isolates through KV for a
- * couple of minutes, and kept in isolate memory for a few seconds.
+ * the rest without a database call. The snapshot is built by one RPC, shared across processes through the server cache for a
+ * an hour, and kept in isolate memory for a few seconds.
  *
  * Every helper here fails open: if the snapshot cannot be loaded or looks wrong, the caller runs its normal
  * query, so an outage of this cache can never hide real data.
  */
 
 const SNAPSHOT_KEY = "known-content-ids-v1";
-/** Lifetime of the shared KV copy. Writes through the website's own routes invalidate it explicitly. */
-const SNAPSHOT_TTL_SECONDS = 120;
+/** Time of the last invalidation, shared so that every server process sees it. */
+const INVALIDATED_AT_KEY = "known-content-ids-invalidated-at";
+/**
+ * Lifetime of the shared copy. The snapshot holds every known id, so each reload is a large response that
+ * counts against Supabase egress. Writes through the website and its API invalidate it (see
+ * `noteContentWrite`); only writes made directly in the database wait for this to expire.
+ */
+const SNAPSHOT_TTL_SECONDS = 60 * 60;
+/** Shortest gap between two invalidations triggered by `noteContentWrite`. */
+const WRITE_INVALIDATION_GAP_MS = 2 * 60 * 1000;
 /** Lifetime of the per-isolate copy, so isolates pick up an invalidation quickly. */
 const MEMORY_TTL_MS = 30_000;
 /** After a failed load, run normal queries for this long before trying again. */
@@ -102,6 +110,7 @@ async function deleteSharedSnapshot(): Promise<void> {
 
 /** Never rejects: any failure means "unavailable", and callers then query the database. */
 async function loadSnapshot(startedGeneration: number): Promise<KnownContentIds | null> {
+  const startedAt = Date.now();
   try {
     const raw = await useCache().getOrFetch(snapshotNamespace, SNAPSHOT_KEY, fetchSnapshot, {
       cachePolicy: "persistent",
@@ -111,7 +120,9 @@ async function loadSnapshot(startedGeneration: number): Promise<KnownContentIds 
     const snapshot = parseSnapshot(raw);
     const value = snapshot ? toKnownContentIds(snapshot) : null;
 
-    if (generation !== startedGeneration) {
+    // Another process may have invalidated while this one was loading.
+    const invalidatedAt = await useCache().read<number>(INVALIDATED_AT_KEY);
+    if (generation !== startedGeneration || (invalidatedAt ?? 0) >= startedAt) {
       // A write invalidated the snapshot while this load ran, so the result may predate that write. Do not
       // keep it, remove it from KV where this load may just have stored it, and let callers query the database.
       await deleteSharedSnapshot();
@@ -157,17 +168,41 @@ export async function isKnownActor(actorId: number): Promise<boolean> {
   return known.actors.has(actorId);
 }
 
+let lastInvalidatedAt = 0;
+let pendingInvalidation: ReturnType<typeof setTimeout> | undefined;
+
 /**
  * Forget the snapshot, locally and in KV. Call it after writes that can add a media or a work, so the next
  * read rebuilds it instead of reporting the new id as unknown.
  *
  * Best effort and never throws: callers have already committed their write, so a cache failure must not turn
- * a successful save into an error. The snapshot expires on its own within a couple of minutes anyway.
+ * a successful save into an error. The snapshot expires on its own anyway.
  */
 export async function invalidateKnownContentIds(): Promise<void> {
+  lastInvalidatedAt = Date.now();
   generation += 1;
   memory = null;
   loading = null;
   snapshotNamespace = createCacheNamespace<KnownContentIdsSnapshot>();
+  // Stamp before deleting: a load that stores after the delete then sees the stamp.
+  try {
+    await useCache().set(INVALIDATED_AT_KEY, lastInvalidatedAt, SNAPSHOT_TTL_SECONDS);
+  } catch (error) {
+    console.warn("[KnownContentIds] Could not record the invalidation.", error);
+  }
   await deleteSharedSnapshot();
+}
+
+/**
+ * Invalidate after a write that may or may not add an id. A burst of writes (a bulk import) costs at most one
+ * reload per gap: the first invalidates at once, the rest share one trailing invalidation.
+ */
+export async function noteContentWrite(): Promise<void> {
+  if (pendingInvalidation) return;
+  const waitMs = lastInvalidatedAt + WRITE_INVALIDATION_GAP_MS - Date.now();
+  if (waitMs <= 0) return await invalidateKnownContentIds();
+  pendingInvalidation = setTimeout(() => {
+    pendingInvalidation = undefined;
+    void invalidateKnownContentIds();
+  }, waitMs);
 }
