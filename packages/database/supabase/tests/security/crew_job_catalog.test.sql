@@ -11,8 +11,8 @@ SELECT is(
 SELECT cmp_ok(
   pg_catalog.nextval(pg_catalog.pg_get_serial_sequence('public.jobs', 'id')),
   '>',
-  13::BIGINT,
-  'the identity sequence is ahead of the fixed ids'
+  (SELECT MAX(id) FROM public.jobs)::BIGINT,
+  'the identity sequence is ahead of the catalog ids'
 );
 
 SELECT * FROM finish();
