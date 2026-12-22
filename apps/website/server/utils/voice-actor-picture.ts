@@ -78,11 +78,10 @@ export async function removePictureBestEffort(
   supabaseAdmin: ReturnType<typeof useSupabaseAdmin>,
   path: string,
   logMessage: string,
+  bucket: "voice_actor_profile_pictures" | "studio_logos" = "voice_actor_profile_pictures",
 ): Promise<void> {
   try {
-    const { error } = await supabaseAdmin.storage
-      .from("voice_actor_profile_pictures")
-      .remove([path]);
+    const { error } = await supabaseAdmin.storage.from(bucket).remove([path]);
     if (error) console.error(logMessage);
   } catch {
     console.error(logMessage);
