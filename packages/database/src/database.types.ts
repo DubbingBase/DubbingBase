@@ -1508,6 +1508,10 @@ export type Database = {
           replayed: boolean;
         }[];
       };
+      api_create_studio: {
+        Args: { p_actor_id: string; p_request_id: string; p_updates: Json };
+        Returns: Json;
+      };
       api_create_voice_actor: {
         Args: {
           p_actor_id: string;
