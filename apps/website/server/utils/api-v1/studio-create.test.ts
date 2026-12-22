@@ -67,7 +67,6 @@ it("creates a studio with every field and sends only what was given", async () =
     country: "France",
     city: "Paris",
     website_url: "https://www.dubbingbrothers.com",
-    logo_url: "https://example.com/logo.png",
     social_media_links: { twitter: "https://x.com/dubbingbrothers", facebook: null },
   };
   const response = await post(body);
@@ -126,8 +125,8 @@ it.each([
   [{ name: "x".repeat(201) }],
   [{ name: "A", unknown: 1 }],
   [{ name: "A", website_url: "javascript:alert(1)" }],
-  [{ name: "A", logo_url: "https://user:pw@example.com/x.png" }],
-  [{ name: "A", logo_url: "ftp://example.com/x.png" }],
+  [{ name: "A", website_url: "https://user:pw@example.com" }],
+  [{ name: "A", logo_url: "https://example.com/x.png" }],
   [{ name: "A", social_media_links: { myspace: "https://example.com" } }],
   [{ name: "A", country: "x".repeat(101) }],
 ])("rejects %j before calling the database", async (body) => {
