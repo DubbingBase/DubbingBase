@@ -76,7 +76,7 @@ export function buildOpenApiSpec() {
           'To credit or correct the credit of the current photo without sending it again, send `{"author":"Jane Doe","license":"cc-by-4.0"}` to `PUT /voice-actors/{id}/picture/credit`; ' +
           "anyone may add a missing credit, changing an existing one needs an administrator or trusted account. Voice actor reads return the credit as `picture_credit`.",
         "## Maintaining project crew",
-        "Use `GET /jobs` for job IDs and `GET /voice-actors?q=` for person IDs. " +
+        "Use `GET /jobs` for job IDs, `GET /voice-actors?q=` for person IDs (crew members are people of the same table) and `GET /studios?q=` for studio IDs, which `PATCH /projects/{projectId}` takes as `studio_id`. " +
           "Use `GET /projects/{projectId}/crew` to read assignments, including names. " +
           'Send `{"assignments":[{"job_id":1,"person_id":123}]}` to `POST /projects/{projectId}/crew/sync`. ' +
           "Add `?dry_run=true` to preview the batch. Each assignment returns `create` or `unchanged` in request order. " +
