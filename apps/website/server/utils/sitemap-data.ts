@@ -45,7 +45,7 @@ async function countRows(event: H3Event, name: EntityName): Promise<number> {
     name === "voice-actors"
       ? supabase.from("voice_actors").select("id", { count: "exact", head: true })
       : name === "studios"
-        ? supabase.from("studios").select("id", { count: "exact", head: true })
+        ? supabase.from("companies").select("id", { count: "exact", head: true })
         : supabase
             .from("media")
             .select("id, dubbing_projects!inner(id)", { count: "exact", head: true })
@@ -81,7 +81,7 @@ export async function loadSitemapChunk(
   const to = from + SITEMAP_CHUNK_SIZE - 1;
 
   if (name === "voice-actors" || name === "studios") {
-    const table = name === "voice-actors" ? "voice_actors" : "studios";
+    const table = name === "voice-actors" ? "voice_actors" : "companies";
     const data = await fetchPaged(
       (start, end) =>
         supabase

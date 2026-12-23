@@ -48,7 +48,14 @@ beforeEach(() => {
   }));
   routeMocks.useSupabaseAdmin.mockImplementation(() => ({
     from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: studio, error: null }) }) }),
+      select: () => {
+        const query = {
+          eq: () => query,
+          contains: () => query,
+          maybeSingle: async () => ({ data: studio, error: null }),
+        };
+        return query;
+      },
     }),
     storage: {
       from: () => ({

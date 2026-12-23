@@ -47,7 +47,7 @@ type VoiceActorWork = Pick<
   "id" | "actor_id" | "performance" | "reviewed_status" | "status" | "voice_actor_id"
 > & {
   dubbing_projects?: ProjectMediaRef & {
-    studios?: Pick<Tables<"studios">, "id" | "name" | "logo_url"> | null;
+    studios?: Pick<Tables<"companies">, "id" | "name" | "logo_url"> | null;
   };
 };
 

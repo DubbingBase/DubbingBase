@@ -1884,7 +1884,13 @@
     "itunesCollectionId": "iTunes collection ID *",
     "technicalStudio": "Technical team & studio"
   },
+  "companyRole": {
+    "studio": "Dubbing studio",
+    "manufacturer": "Manufacturer",
+    "publisher": "Publisher"
+  },
   "studioEdit": {
+    "roles": "Roles",
     "changeLogo": "Change logo",
     "titleCreate": "Create studio",
     "saving": "Saving…",

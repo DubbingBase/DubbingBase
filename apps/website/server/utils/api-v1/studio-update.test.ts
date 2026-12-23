@@ -5,6 +5,7 @@ import update from "../../api/v1/studios/[id].patch";
 const mocks = vi.hoisted(() => ({
   authenticateApiToken: vi.fn(),
   rpc: vi.fn(),
+  studio: vi.fn(),
   notifyContributionEdit: vi.fn(),
 }));
 
@@ -12,7 +13,12 @@ vi.mock("./tokens", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./tokens")>()),
   authenticateApiToken: mocks.authenticateApiToken,
 }));
-vi.mock("../db/client", () => ({ useSupabaseAdmin: () => ({ rpc: mocks.rpc }) }));
+vi.mock("../db/client", () => ({
+  useSupabaseAdmin: () => {
+    const query = { eq: () => query, contains: () => query, maybeSingle: mocks.studio };
+    return { rpc: mocks.rpc, from: () => ({ select: () => query }) };
+  },
+}));
 vi.mock("../notifications/contribution", () => ({
   notifyContributionEdit: mocks.notifyContributionEdit,
 }));
@@ -50,6 +56,7 @@ function patch(body: unknown, id = "3", headers: Record<string, string> = {}): P
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.studio.mockResolvedValue({ data: { id: 4 }, error: null });
   mocks.authenticateApiToken.mockResolvedValue({
     tokenId: "token",
     userId: "admin",
@@ -137,4 +144,11 @@ it.each([
 ])("maps database error %s to HTTP %i", async (code, status) => {
   mocks.rpc.mockResolvedValue({ data: null, error: { code, message: "boom" } });
   expect((await patch({ city: "Paris" })).status).toBe(status);
+});
+
+it("answers 404 for a company that is not a studio, without writing", async () => {
+  mocks.studio.mockResolvedValue({ data: null, error: null });
+  const response = await patch({ city: "Lyon" });
+  expect(response.status).toBe(404);
+  expect(mocks.rpc).not.toHaveBeenCalled();
 });

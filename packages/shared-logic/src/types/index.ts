@@ -56,8 +56,12 @@ export type WorkVotes = Record<number, WorkVoteSummary>;
 export type DubbingProjectVoiceActor = Pick<VoiceActorRow, "id"> &
   Partial<Pick<VoiceActorRow, "firstname" | "lastname" | "profile_picture" | "voice_actor_name">>;
 
-export type DubbingProjectStudio = Pick<Tables<"studios">, "id" | "name"> &
-  Partial<Pick<Tables<"studios">, "logo_url">>;
+/** What a company does. A dubbing project can belong to a company of any role. */
+export const COMPANY_ROLES = ["studio", "manufacturer", "publisher"] as const;
+export type CompanyRole = (typeof COMPANY_ROLES)[number];
+
+export type DubbingProjectStudio = Pick<Tables<"companies">, "id" | "name"> &
+  Partial<Pick<Tables<"companies">, "logo_url" | "roles">>;
 
 export type DubbingProjectWork = Pick<WorkRow, "id"> &
   Partial<

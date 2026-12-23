@@ -26,8 +26,9 @@ type StudioMedia = StudioMediaSummary | TmdbMediaDetails;
 
 const loadStudioDirectory = cachePublicData("studio-directory", async () => {
   const { data, count, error } = await useSupabaseAdmin()
-    .from("studios")
+    .from("companies")
     .select("id,name,city,country,logo_url", { count: "exact" })
+    .contains("roles", ["studio"])
     .order("name")
     .range(0, 19);
   if (error) throw error;
@@ -62,8 +63,10 @@ export default defineEventHandler(async (event) => {
       const countOption = { count: countMode };
       let studiosQuery =
         query.view === "directory"
-          ? supabase.from("studios").select("id,name,city,country,logo_url", countOption)
-          : supabase.from("studios").select("*", countOption);
+          ? supabase.from("companies").select("id,name,city,country,logo_url", countOption)
+          : supabase.from("companies").select("*", countOption);
+      // The studios page and pickers; a company without the role keeps its own page.
+      studiosQuery = studiosQuery.contains("roles", ["studio"]);
 
       if (search) {
         const escapedSearch = search.replace(/[%_,()]/g, " ");
@@ -97,15 +100,15 @@ export default defineEventHandler(async (event) => {
     if (!isNaN(Number(studioId))) {
       if (studioPageProjection) {
         const { data, error } = await supabase
-          .from("studios")
-          .select("id,name,city,country,description,logo_url,website_url")
+          .from("companies")
+          .select("id,name,city,country,description,logo_url,website_url,roles")
           .eq("id", Number(studioId))
           .maybeSingle();
         if (error) throw error;
         studio = data;
       } else {
         const { data } = await supabase
-          .from("studios")
+          .from("companies")
           .select("*")
           .eq("id", Number(studioId))
           .maybeSingle();
@@ -114,15 +117,15 @@ export default defineEventHandler(async (event) => {
     } else {
       if (studioPageProjection) {
         const { data, error } = await supabase
-          .from("studios")
-          .select("id,name,city,country,description,logo_url,website_url")
+          .from("companies")
+          .select("id,name,city,country,description,logo_url,website_url,roles")
           .ilike("name", studioId)
           .maybeSingle();
         if (error) throw error;
         studio = data;
       } else {
         const { data } = await supabase
-          .from("studios")
+          .from("companies")
           .select("*")
           .ilike("name", studioId)
           .maybeSingle();
@@ -142,6 +145,7 @@ export default defineEventHandler(async (event) => {
         updated_at: null,
         website_url: null,
         social_media_links: null,
+        roles: [],
       };
     }
 

@@ -85,7 +85,7 @@ export async function upsertStudio(name: string, logo_url?: string) {
   const trimmedName = name.trim();
 
   const { data: existing, error: selectError } = await supabase
-    .from("studios")
+    .from("companies")
     .select("id")
     .ilike("name", trimmedName)
     .maybeSingle();
@@ -96,7 +96,7 @@ export async function upsertStudio(name: string, logo_url?: string) {
   }
 
   const { data, error } = await supabase
-    .from("studios")
+    .from("companies")
     .insert({
       name: trimmedName,
       logo_url,

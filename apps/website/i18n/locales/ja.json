@@ -1884,7 +1884,13 @@
     "itunesCollectionId": "iTunes コレクションID *",
     "technicalStudio": "技術チームとスタジオ"
   },
+  "companyRole": {
+    "studio": "吹き替えスタジオ",
+    "manufacturer": "メーカー",
+    "publisher": "出版・発売元"
+  },
   "studioEdit": {
+    "roles": "役割",
     "changeLogo": "ロゴを変更",
     "titleCreate": "スタジオを作成",
     "saving": "保存中…",

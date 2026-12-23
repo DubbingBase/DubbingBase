@@ -57,7 +57,7 @@ export async function loadCurrentRows(
       : null,
     idsByType.studio.size
       ? supabase
-          .from("studios")
+          .from("companies")
           .select(
             "id, updated_at, name, description, country, city, website_url, logo_url, social_media_links",
           )

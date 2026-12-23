@@ -60,7 +60,7 @@ export function useAdminLookups() {
   };
 
   const searchStudios = async (query: string): Promise<AdminLookupOption[]> => {
-    let request = supabase.from("studios").select("id, name").limit(STUDIO_LIMIT);
+    let request = supabase.from("companies").select("id, name").limit(STUDIO_LIMIT);
     if (query) request = request.ilike("name", `%${query}%`);
     const { data, error } = await request;
     if (error) throw error;
@@ -96,7 +96,7 @@ export function useAdminLookups() {
 
   const createStudio = async (name: string): Promise<AdminLookupOption> => {
     const { data, error } = await supabase
-      .from("studios")
+      .from("companies")
       .insert({ name })
       .select("id, name")
       .single();

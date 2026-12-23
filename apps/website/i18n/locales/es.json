@@ -1884,7 +1884,13 @@
     "itunesCollectionId": "ID de colección de iTunes *",
     "technicalStudio": "Equipo técnico y estudio"
   },
+  "companyRole": {
+    "studio": "Estudio de doblaje",
+    "manufacturer": "Fabricante",
+    "publisher": "Editor"
+  },
   "studioEdit": {
+    "roles": "Funciones",
     "changeLogo": "Cambiar logo",
     "titleCreate": "Crear estudio",
     "saving": "Guardando…",

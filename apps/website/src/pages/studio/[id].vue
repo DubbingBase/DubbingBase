@@ -6,8 +6,15 @@
       :image-url="mediaImage(studio.logo_url, { storageBucket: 'studio_logos' })"
       image-aspect-ratio="logo"
     >
-      <template #metadata v-if="studio.city || studio.country">
+      <template #metadata>
         <span
+          v-for="role in otherRoles"
+          :key="role"
+          class="theme-text font-semibold text-sm theme-surface-overlay backdrop-blur-md px-3 py-1 rounded-lg"
+          >{{ $t(`companyRole.${role}`) }}</span
+        >
+        <span
+          v-if="studio.city || studio.country"
           class="theme-text font-semibold text-base md:text-lg theme-surface-overlay backdrop-blur-md px-3 py-1 rounded-lg flex items-center gap-2"
         >
           <svg
@@ -333,6 +340,11 @@ const { studio, dubbedProjects, voiceActorsRoster, loading, error } = useStudioD
   [],
   initialStudioDetails.value,
 );
+// The page says what a company is when it is more than a dubbing studio.
+const otherRoles = computed(() => {
+  const roles = studio.value?.roles ?? [];
+  return roles.length === 1 && roles[0] === "studio" ? [] : roles;
+});
 
 async function onHistoryReverted(): Promise<void> {
   await refreshStudioDetails();

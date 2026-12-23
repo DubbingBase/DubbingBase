@@ -34,6 +34,13 @@ class StudioQuery implements PromiseLike<StudiosResult> {
     return this;
   }
 
+  containsFilters: [string, string[]][] = [];
+
+  contains(column: string, value: string[]): this {
+    this.containsFilters.push([column, value]);
+    return this;
+  }
+
   order(): this {
     return this;
   }
@@ -92,6 +99,7 @@ async function getStudios(query: string) {
 describe("GET /api/get-studio-details directory listing", () => {
   it("selects only fields used by the studios directory when requested", async () => {
     const { builder, response, studio } = await getStudios("?limit=20&offset=0&view=directory");
+    expect(builder.containsFilters).toEqual([["roles", ["studio"]]]);
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
@@ -104,6 +112,7 @@ describe("GET /api/get-studio-details directory listing", () => {
 
   it("keeps selecting full studio rows for existing callers by default", async () => {
     const { builder, response, studio } = await getStudios("?limit=20&offset=0");
+    expect(builder.containsFilters).toEqual([["roles", ["studio"]]]);
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({

@@ -67,9 +67,10 @@ export const route = defineApiRoute({
       if (!credit.ok) throw new ApiError(400, "invalid_request", credit.error);
       const supabase = useSupabaseAdmin(event);
       const { data: studio, error: readError } = await supabase
-        .from("studios")
+        .from("companies")
         .select("id, logo_url")
         .eq("id", params.id)
+        .contains("roles", ["studio"])
         .maybeSingle();
       if (readError) throw readError;
       if (!studio) throw new ApiError(404, "not_found", "Studio not found.");

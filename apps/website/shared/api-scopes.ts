@@ -19,6 +19,8 @@ export const API_SCOPES = [
   "characters:update",
   "studios:create",
   "studios:update",
+  "companies:create",
+  "companies:update",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -39,6 +41,7 @@ export const ADMIN_ONLY_API_SCOPES = [
   "credits:delete",
   "characters:update",
   "studios:update",
+  "companies:update",
 ] as const satisfies readonly ApiScope[];
 
 export function isAdminOnlyScope(scope: ApiScope): boolean {

@@ -34,8 +34,9 @@ export const route = defineApiRoute({
   }),
   handler: async ({ event, query }) => {
     let builder = useSupabaseAdmin(event)
-      .from("studios")
+      .from("companies")
       .select(STUDIO_COLUMNS)
+      .contains("roles", ["studio"])
       .order("id", { ascending: true })
       .limit(query.limit + 1);
     if (query.after !== undefined) builder = builder.gt("id", query.after);

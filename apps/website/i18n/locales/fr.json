@@ -1884,7 +1884,13 @@
     "itunesCollectionId": "iTunes collection ID *",
     "technicalStudio": "Équipe technique et studio"
   },
+  "companyRole": {
+    "studio": "Studio de doublage",
+    "manufacturer": "Fabricant",
+    "publisher": "Éditeur"
+  },
   "studioEdit": {
+    "roles": "Rôles",
     "changeLogo": "Changer de logo",
     "titleCreate": "Créer un studio",
     "saving": "Enregistrement…",

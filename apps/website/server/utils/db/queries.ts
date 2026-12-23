@@ -81,7 +81,7 @@ export async function getDubbingProjects(contentId: number, contentType: string)
   const { data, error } = await eqMediaRef(
     supabase.from("dubbing_projects").select(`id,
        language,
-       studio_data:studios(id, name, logo_url),
+       studio_data:companies(id, name, logo_url, roles),
        works:work(
          id,
          actor_id,
@@ -127,7 +127,7 @@ export async function getDubbingProjects(contentId: number, contentType: string)
 
 const MEDIA_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
   works:work(
     id,
     actor_id,
@@ -169,7 +169,7 @@ function pageCrew<
 
 const MEDIA_DETAIL_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
   works:work(
     id,
     actor_id,
@@ -206,7 +206,7 @@ export async function getDubbingProjectsForMediaEndpoint(
 
 const ADVERTISEMENT_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
   works:work(
     id,
     actor_id,
@@ -412,7 +412,7 @@ async function loadMediaPageDubbingProjectSummaries(contentId: number, contentTy
   const { data, error } = await eqMediaRef(
     supabase.from("dubbing_projects").select(`id,
       language,
-      studio_data:studios(id, name, logo_url),
+      studio_data:companies(id, name, logo_url, roles),
       works:work(actor_id),
       crew:dubbing_project_crew(
         id,
@@ -455,7 +455,7 @@ export const getMediaPageDubbingProjectSummaries = cachePublicData(
 
 const PODCAST_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
   works:work(
     id,
     actor_id,
@@ -505,7 +505,7 @@ export const getPodcastPageDubbingProjects = cachePublicData(
 
 const TOY_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name),
+  studio_data:companies(id, name),
   works:work(
     id,
     actor_id,
@@ -555,7 +555,7 @@ export const getToyPageDubbingProjects = cachePublicData(
 
 const GAME_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
   works:work(
     id,
     actor_id,
@@ -599,7 +599,7 @@ export const getGamePageDubbingProjects = cachePublicData(
 
 const EPISODE_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
   works:work(
     id,
     actor_id,
@@ -762,7 +762,7 @@ export const getEpisodePageProjectWorks = cachePublicData(
 
 const SEASON_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
   works:work(voice_actor:voice_actors(id))`;
 
 async function loadSeasonPageDubbingProjects(contentId: number, contentType: string) {

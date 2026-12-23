@@ -13,7 +13,7 @@ export function useDubbingProjectTabs() {
     const { data } = await eqMediaRef(
       supabase
         .from("dubbing_projects")
-        .select(`id, language, studio_id, studios(name), ${MEDIA_FILTER_EMBED}`),
+        .select(`id, language, studio_id, studios:companies(name), ${MEDIA_FILTER_EMBED}`),
       kind,
       contentId,
     );

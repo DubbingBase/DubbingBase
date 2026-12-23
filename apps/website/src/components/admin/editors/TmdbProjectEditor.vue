@@ -551,9 +551,9 @@ const saveProject = async () => {
   form.beginSave();
   try {
     let projectId = isEditMode.value ? Number(projectIdParam) : null;
-    const crew = crewState.toSaveRows().filter(
-      (row) => !trustedEditor.value || savedCrew.get(row.job_id) !== row.person_id,
-    );
+    const crew = crewState
+      .toSaveRows()
+      .filter((row) => !trustedEditor.value || savedCrew.get(row.job_id) !== row.person_id);
     const editedCast = castRows.value.filter(
       (row) => !trustedEditor.value || savedCast.get(row.key) !== JSON.stringify(row),
     );
@@ -707,7 +707,7 @@ const {
       const { data: proj, error: projectError } = await supabase
         .from("dubbing_projects")
         .select(
-          `*, studios(name), work(${EDITOR_CREDIT_SELECT}, voice_actors(firstname, lastname, profile_picture)), ${MEDIA_EMBED}`,
+          `*, studios:companies(name), work(${EDITOR_CREDIT_SELECT}, voice_actors(firstname, lastname, profile_picture)), ${MEDIA_EMBED}`,
         )
         .eq("id", projectId)
         .single();
@@ -725,7 +725,7 @@ const {
     }
 
     // Pre-fetch initial dropdown options
-    const { data: studiosData } = await supabase.from("studios").select("id, name").limit(10);
+    const { data: studiosData } = await supabase.from("companies").select("id, name").limit(10);
     const initialStudios = studiosData || [];
 
     const { data: vaData } = await supabase

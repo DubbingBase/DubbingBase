@@ -6,7 +6,7 @@ BEGIN
     SELECT 1
     FROM information_schema.columns
     WHERE table_schema = 'public'
-      AND table_name = 'studios'
+      AND table_name = 'companies'
       AND column_name = 'updated_at'
       AND is_nullable = 'NO'
       AND column_default IS NOT NULL
@@ -61,7 +61,7 @@ SET LOCAL ROLE authenticated;
 DO $$
 BEGIN
   BEGIN
-    INSERT INTO public.studios (name) VALUES ('Unauthorized direct studio write');
+    INSERT INTO public.companies (name) VALUES ('Unauthorized direct studio write');
     RAISE EXCEPTION 'non-editor unexpectedly inserted a studio directly';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -76,7 +76,7 @@ SET LOCAL ROLE anon;
 DO $$
 BEGIN
   BEGIN
-    INSERT INTO public.studios (name) VALUES ('Anonymous direct studio write');
+    INSERT INTO public.companies (name) VALUES ('Anonymous direct studio write');
     RAISE EXCEPTION 'anon unexpectedly inserted a studio directly';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -93,7 +93,7 @@ DECLARE
   v_studio_id BIGINT;
   v_audit_count INTEGER;
 BEGIN
-  INSERT INTO public.studios (name, country)
+  INSERT INTO public.companies (name, country)
   VALUES ('Audited direct editor studio', 'France')
   RETURNING id INTO v_studio_id;
 
@@ -110,7 +110,7 @@ BEGIN
     RAISE EXCEPTION 'authenticated editor insert did not persist one audit event';
   END IF;
 
-  UPDATE public.studios SET city = 'Lille' WHERE id = v_studio_id;
+  UPDATE public.companies SET city = 'Lille' WHERE id = v_studio_id;
   SELECT count(*) INTO v_audit_count
   FROM public.audit_logs
   WHERE entity_type = 'studio'
@@ -125,7 +125,7 @@ BEGIN
   END IF;
 
   BEGIN
-    UPDATE public.studios SET created_at = clock_timestamp() WHERE id = v_studio_id;
+    UPDATE public.companies SET created_at = clock_timestamp() WHERE id = v_studio_id;
     RAISE EXCEPTION 'editor unexpectedly modified protected created_at';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -139,7 +139,7 @@ RESET request.jwt.claims;
 SET LOCAL request.jwt.claim.sub = '00000000-0000-0000-0000-000000563651';
 SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000563651","role":"authenticated","app_metadata":{}}';
 SET LOCAL ROLE authenticated;
-UPDATE public.studios
+UPDATE public.companies
 SET city = 'Unauthorized overwrite'
 WHERE name = 'Audited direct editor studio';
 RESET ROLE;
@@ -147,12 +147,12 @@ RESET request.jwt.claim.sub;
 RESET request.jwt.claims;
 DO $$
 BEGIN
-  IF (SELECT city FROM public.studios WHERE name = 'Audited direct editor studio') IS DISTINCT FROM 'Lille' THEN
+  IF (SELECT city FROM public.companies WHERE name = 'Audited direct editor studio') IS DISTINCT FROM 'Lille' THEN
     RAISE EXCEPTION 'non-editor modified a studio through direct table access';
   END IF;
   IF (SELECT count(*) FROM public.audit_logs
       WHERE entity_type = 'studio' AND entity_id = (
-        SELECT id::TEXT FROM public.studios WHERE name = 'Audited direct editor studio'
+        SELECT id::TEXT FROM public.companies WHERE name = 'Audited direct editor studio'
       )) <> 2 THEN
     RAISE EXCEPTION 'unauthorized direct update created an audit event';
   END IF;
@@ -162,7 +162,7 @@ $$;
 SET LOCAL request.jwt.claim.sub = '00000000-0000-0000-0000-000000563652';
 SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000563652","role":"authenticated","app_metadata":{"role":"editor"}}';
 SET LOCAL ROLE authenticated;
-DELETE FROM public.studios WHERE name = 'Audited direct editor studio';
+DELETE FROM public.companies WHERE name = 'Audited direct editor studio';
 RESET ROLE;
 RESET request.jwt.claim.sub;
 RESET request.jwt.claims;
@@ -214,7 +214,7 @@ BEGIN
     AND audit.action = 'create'
     AND audit.changed_fields = ARRAY[
       'city', 'country', 'created_at', 'description', 'id', 'logo_url',
-      'name', 'social_media_links', 'updated_at', 'website_url'
+      'name', 'roles', 'social_media_links', 'updated_at', 'website_url'
     ]::TEXT[]
     AND audit.previous_value = '{}'::JSONB
     AND audit.new_value ->> 'city' = 'Paris'
@@ -229,7 +229,7 @@ BEGIN
   END IF;
 
   SELECT studio.updated_at INTO v_updated_at
-  FROM public.studios AS studio WHERE studio.id = v_studio_id;
+  FROM public.companies AS studio WHERE studio.id = v_studio_id;
 
   SELECT result.audit_log_id, result.replayed
   INTO v_second_audit, v_replayed
@@ -287,7 +287,7 @@ BEGIN
   END;
 
   SELECT studio.updated_at INTO v_updated_at
-  FROM public.studios AS studio WHERE studio.id = v_studio_id;
+  FROM public.companies AS studio WHERE studio.id = v_studio_id;
 
   SELECT result.audit_log_id, result.replayed
   INTO v_noop_audit_id, v_replayed
@@ -385,7 +385,7 @@ BEGIN
     RAISE EXCEPTION 'create, update, and no-op save did not each persist one audit event';
   END IF;
 
-  IF (SELECT city FROM public.studios WHERE id = v_studio_id) <> 'Lyon' THEN
+  IF (SELECT city FROM public.companies WHERE id = v_studio_id) <> 'Lyon' THEN
     RAISE EXCEPTION 'rejected request changed persisted studio state';
   END IF;
 END;
@@ -404,7 +404,7 @@ BEGIN
 END;
 $$;
 CREATE TRIGGER test_fail_studio_update
-  BEFORE UPDATE ON public.studios
+  BEFORE UPDATE ON public.companies
   FOR EACH ROW EXECUTE FUNCTION public.test_fail_studio_update();
 
 CREATE OR REPLACE FUNCTION public.test_fail_studio_audit()
@@ -431,7 +431,7 @@ DECLARE
   v_count INTEGER;
 BEGIN
   SELECT id, updated_at INTO v_studio_id, v_updated_at
-  FROM public.studios WHERE name = 'Audited community studio';
+  FROM public.companies WHERE name = 'Audited community studio';
 
   v_failed := FALSE;
   BEGIN
@@ -446,14 +446,14 @@ BEGIN
     RAISE EXCEPTION 'injected mutation failure did not fail the operation';
   END IF;
 
-  IF (SELECT city FROM public.studios WHERE id = v_studio_id) <> 'Lyon' THEN
+  IF (SELECT city FROM public.companies WHERE id = v_studio_id) <> 'Lyon' THEN
     RAISE EXCEPTION 'studio state changed after mutation failure';
   END IF;
   SELECT count(*) INTO v_count FROM public.audit_logs
   WHERE request_id = 'c4c7ecc6-0cf8-45c0-bff1-4ed173891801';
   IF v_count <> 0 THEN RAISE EXCEPTION 'mutation failure left an audit event'; END IF;
 
-  SELECT updated_at INTO v_updated_at FROM public.studios WHERE id = v_studio_id;
+  SELECT updated_at INTO v_updated_at FROM public.companies WHERE id = v_studio_id;
   v_failed := FALSE;
   BEGIN
     PERFORM * FROM public.controlled_save_studio(
@@ -467,7 +467,7 @@ BEGIN
     RAISE EXCEPTION 'injected audit failure did not fail the operation';
   END IF;
 
-  IF (SELECT city FROM public.studios WHERE id = v_studio_id) <> 'Lyon' THEN
+  IF (SELECT city FROM public.companies WHERE id = v_studio_id) <> 'Lyon' THEN
     RAISE EXCEPTION 'studio state changed after audit failure';
   END IF;
   SELECT count(*) INTO v_count FROM public.audit_logs
@@ -477,7 +477,7 @@ END;
 $$;
 RESET ROLE;
 
-DROP TRIGGER test_fail_studio_update ON public.studios;
+DROP TRIGGER test_fail_studio_update ON public.companies;
 DROP FUNCTION public.test_fail_studio_update();
 DROP TRIGGER test_fail_studio_audit ON public.audit_logs;
 DROP FUNCTION public.test_fail_studio_audit();

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   authenticateApiToken: vi.fn(),
   select: vi.fn(),
   eq: vi.fn(),
+  contains: vi.fn(),
   maybeSingle: vi.fn(),
 }));
 
@@ -47,7 +48,8 @@ beforeEach(() => {
     scopes: ["credits:read"],
   });
   mocks.select.mockReturnValue({ eq: mocks.eq });
-  mocks.eq.mockReturnValue({ maybeSingle: mocks.maybeSingle });
+  mocks.eq.mockReturnValue({ contains: mocks.contains });
+  mocks.contains.mockReturnValue({ maybeSingle: mocks.maybeSingle });
 });
 
 it("returns the whole studio", async () => {
