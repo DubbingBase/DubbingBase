@@ -51,6 +51,7 @@ function largerQuebecDub<
     id: number;
     language: string;
     studio_data: { name: string };
+    project_companies: { company: { name: string } }[];
     works: { id: number }[];
   },
 >(france: Project): Project {
@@ -58,6 +59,7 @@ function largerQuebecDub<
   quebec.id = QUEBEC_PROJECT_ID;
   quebec.language = "fr-CA";
   quebec.studio_data.name = "Studio test Québec";
+  quebec.project_companies[0].company.name = "Studio test Québec";
   quebec.works.push({ ...quebec.works[0], id: 220660 });
   return quebec;
 }

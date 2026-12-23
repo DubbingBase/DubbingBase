@@ -1460,6 +1460,9 @@ export default defineEventHandler(async (event) => {
         id: 11,
         language: "fr-FR",
         studio_data: { id: 16, name: "Lunii Studio", logo_url: null },
+        project_companies: [
+          { role: "studio", company: { id: 16, name: "Lunii Studio", logo_url: null } },
+        ],
         crew: [
           {
             id: 1,

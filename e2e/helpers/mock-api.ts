@@ -51,6 +51,7 @@ export function mockSeasonPageResponse(season: typeof MOCK_SEASON) {
         id: project.id,
         language: project.language,
         studio_data: project.studio_data || project.studios || null,
+        project_companies: project.project_companies ?? [],
         has_voice_actor: voiceActorIds.size > 0,
         voice_actor_count: voiceActorIds.size,
         work_count: works.length,
@@ -66,6 +67,7 @@ export function mockEpisodePageResponse(episode: typeof MOCK_EPISODE) {
       id: project.id,
       language: project.language,
       studio_data: project.studio_data || project.studios || null,
+      project_companies: project.project_companies ?? [],
       workCount: works.length,
       voiceActorCount: new Set(
         works.flatMap((work) => {
@@ -152,6 +154,7 @@ export async function setupMockApi(page: Page, options: MockApiOptions = {}) {
         id: project.id,
         language: project.language,
         studio_data: project.studio_data || project.studios || null,
+        project_companies: project.project_companies ?? [],
         works: (project.works || []).map((work) => {
           const actor = work.voice_actor;
           if (actor?.id) voiceActors.set(actor.id, actor);
@@ -176,6 +179,7 @@ export async function setupMockApi(page: Page, options: MockApiOptions = {}) {
           logo_url?: string | null;
         } | null;
         studios?: { id: number; name: string; logo_url?: string | null } | null;
+        project_companies?: unknown[];
         works: Array<{ voice_actor?: { id: number } | null }>;
       }>,
     ) =>
@@ -183,6 +187,7 @@ export async function setupMockApi(page: Page, options: MockApiOptions = {}) {
         id: project.id,
         language: project.language,
         studio_data: project.studio_data || project.studios || null,
+        project_companies: project.project_companies ?? [],
         has_voice_actor: project.works.some((work) => Boolean(work.voice_actor?.id)),
         voice_actor_count: new Set(
           project.works.flatMap((work) => (work.voice_actor?.id ? [work.voice_actor.id] : [])),
@@ -303,6 +308,7 @@ export async function setupMockApi(page: Page, options: MockApiOptions = {}) {
                         id: active.id,
                         language: active.language,
                         studio_data: active.studio_data,
+                        project_companies: active.project_companies ?? [],
                         workCount: active.works.length,
                         voiceActorCount: pageData.voiceActors.length,
                       },
