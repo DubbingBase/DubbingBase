@@ -7,12 +7,12 @@ INSERT INTO public.voice_actors (firstname, lastname)
 SELECT 'Atomic claim plan actor ' || actor_number::TEXT, 'Fixture'
 FROM generate_series(1, 20000) AS actor_number;
 
-INSERT INTO public.studios (name)
+INSERT INTO public.companies (name)
 SELECT 'Atomic claim plan studio ' || studio_number::TEXT
 FROM generate_series(1, 5000) AS studio_number;
 
 ANALYZE public.voice_actors;
-ANALYZE public.studios;
+ANALYZE public.companies;
 
 -- Baseline: the former random ordering must visit and sort the full eligible set.
 EXPLAIN (ANALYZE, BUFFERS, COSTS, VERBOSE, TIMING OFF, SUMMARY ON)
@@ -43,7 +43,7 @@ LIMIT 64;
 
 EXPLAIN (ANALYZE, BUFFERS, COSTS, VERBOSE, TIMING OFF, SUMMARY ON)
 SELECT pg_catalog.hashtextextended(s.id::TEXT, 0) AS candidate_hash, s.id
-FROM public.studios AS s
+FROM public.companies AS s
 WHERE (s.logo_url IS NULL OR s.country IS NULL OR s.city IS NULL
   OR s.website_url IS NULL)
   AND pg_catalog.hashtextextended(s.id::TEXT, 0) >= 0

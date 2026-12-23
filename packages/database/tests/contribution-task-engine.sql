@@ -69,7 +69,7 @@ BEGIN
   INSERT INTO public.dubbing_projects (language, media_id) VALUES ('fr-FR', media_r) RETURNING id INTO project_r;
 
   -- ===== assign_project_studio =====
-  INSERT INTO public.studios (name) VALUES ('Engine Test Studio Á') RETURNING id INTO studio_known;
+  INSERT INTO public.companies (name) VALUES ('Engine Test Studio Á') RETURNING id INTO studio_known;
   claim := pg_temp.claim_for('assign_project_studio', project_a::TEXT, u1);
   SELECT * INTO result FROM public.submit_contribution_task(claim, u1,
     '{"studio_id": 1, "studio_name": "x"}'::JSONB);
@@ -80,13 +80,13 @@ BEGIN
     '{"studio_name": "engine test studio a"}'::JSONB);
   IF result.result_status <> 'submitted' OR result.result_points <> 5
     OR (SELECT studio_id FROM public.dubbing_projects WHERE id = project_a) IS DISTINCT FROM studio_known
-    OR (SELECT count(*) FROM public.studios WHERE public.unaccent(lower(name)) = 'engine test studio a') <> 1 THEN
+    OR (SELECT count(*) FROM public.companies WHERE public.unaccent(lower(name)) = 'engine test studio a') <> 1 THEN
     RAISE EXCEPTION 'A studio name differing only by case or accents was not reused: %', result;
   END IF;
   claim := pg_temp.claim_for('assign_project_studio', project_b::TEXT, u1);
   SELECT * INTO result FROM public.submit_contribution_task(claim, u1,
     '{"studio_name": "Engine Brand New Studio"}'::JSONB);
-  SELECT id INTO studio_new FROM public.studios WHERE name = 'Engine Brand New Studio';
+  SELECT id INTO studio_new FROM public.companies WHERE name = 'Engine Brand New Studio';
   IF result.result_status <> 'submitted' OR result.result_points <> 15 OR studio_new IS NULL
     OR (SELECT studio_id FROM public.dubbing_projects WHERE id = project_b) IS DISTINCT FROM studio_new
     OR pg_temp.points_of(u1) <> 20 THEN

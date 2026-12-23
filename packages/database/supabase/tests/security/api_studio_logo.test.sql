@@ -11,9 +11,9 @@ INSERT INTO auth.users (
   ('ffffffff-ffff-4fff-8fff-fffffffffff2', 'authenticated', 'authenticated',
    'studio-logo-user@example.test', '', '{"role":"user"}'::JSONB, '{}'::JSONB, now());
 
-INSERT INTO public.studios (id, name) OVERRIDING SYSTEM VALUE
+INSERT INTO public.companies (id, name) OVERRIDING SYSTEM VALUE
 VALUES (991001, 'Logo Fresh'), (991002, 'Logo Existing');
-UPDATE public.studios SET logo_url = '991002/11111111-1111-4111-8111-111111111111.png' WHERE id = 991002;
+UPDATE public.companies SET logo_url = '991002/11111111-1111-4111-8111-111111111111.png' WHERE id = 991002;
 
 -- A first logo with its credit, by a plain contributor.
 SELECT lives_ok(
@@ -24,7 +24,7 @@ SELECT lives_ok(
   'a contributor adds a first logo with its credit'
 );
 SELECT is(
-  (SELECT logo_url FROM public.studios WHERE id = 991001),
+  (SELECT logo_url FROM public.companies WHERE id = 991001),
   '991001/22222222-2222-4222-8222-222222222222.png', 'the studio now points at the stored file'
 );
 SELECT results_eq(

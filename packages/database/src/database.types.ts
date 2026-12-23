@@ -404,13 +404,6 @@ export type Database = {
             referencedRelation: "companies";
             referencedColumns: ["id"];
           },
-          {
-            foreignKeyName: "dubbing_projects_studio_id_fkey";
-            columns: ["studio_id"];
-            isOneToOne: false;
-            referencedRelation: "studios";
-            referencedColumns: ["id"];
-          },
         ];
       };
       game_cast_order_entries: {
@@ -841,13 +834,6 @@ export type Database = {
             columns: ["company_id"];
             isOneToOne: false;
             referencedRelation: "companies";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "project_companies_company_id_fkey";
-            columns: ["company_id"];
-            isOneToOne: false;
-            referencedRelation: "studios";
             referencedColumns: ["id"];
           },
           {
@@ -1425,49 +1411,7 @@ export type Database = {
       };
     };
     Views: {
-      studios: {
-        Row: {
-          city: string | null;
-          country: string | null;
-          created_at: string | null;
-          description: string | null;
-          id: number;
-          logo_url: string | null;
-          name: string;
-          roles: string[];
-          social_media_links: Json | null;
-          updated_at: string;
-          website_url: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          city?: string | null;
-          country?: string | null;
-          created_at?: string | null;
-          description?: string | null;
-          id?: number | null;
-          logo_url?: string | null;
-          name?: string | null;
-          roles?: string[] | null;
-          social_media_links?: Json | null;
-          updated_at?: string | null;
-          website_url?: string | null;
-        };
-        Update: {
-          city?: string | null;
-          country?: string | null;
-          created_at?: string | null;
-          description?: string | null;
-          id?: number | null;
-          logo_url?: string | null;
-          name?: string | null;
-          roles?: string[] | null;
-          social_media_links?: Json | null;
-          updated_at?: string | null;
-          website_url?: string | null;
-        };
-        Relationships: [];
-      };
+      [_ in never]: never;
     };
     Functions: {
       admin_dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json };

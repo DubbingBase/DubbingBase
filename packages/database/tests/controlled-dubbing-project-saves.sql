@@ -18,7 +18,7 @@ INSERT INTO public.jobs (id, name) VALUES
   (4, 'Editing'), (5, 'Mixing'), (6, 'Project Manager'), (7, 'Creative Supervision')
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO public.studios (name) VALUES ('Project Save Fixture');
+INSERT INTO public.companies (name) VALUES ('Project Save Fixture');
 
 SET LOCAL ROLE anon;
 DO $$
@@ -238,7 +238,7 @@ BEGIN
     v_admin, v_update_request, v_project_id, v_initial_updated_at,
     jsonb_build_object(
       'content_id', 563651911, 'content_type', 'movie', 'language', 'fr-CA',
-      'studio_id', (SELECT studio.id FROM public.studios AS studio WHERE studio.name = 'Project Save Fixture'),
+      'studio_id', (SELECT studio.id FROM public.companies AS studio WHERE studio.name = 'Project Save Fixture'),
       'status', 'validated'
     ),
     jsonb_build_array(
@@ -277,7 +277,7 @@ BEGIN
     SELECT 1 FROM public.dubbing_projects AS project
     WHERE project.id = v_project_id AND project.language = 'fr-CA'
       AND project.status = 'validated'
-      AND project.studio_id = (SELECT studio.id FROM public.studios AS studio WHERE studio.name = 'Project Save Fixture')
+      AND project.studio_id = (SELECT studio.id FROM public.companies AS studio WHERE studio.name = 'Project Save Fixture')
   ) OR NOT EXISTS (
     SELECT 1 FROM public.dubbing_project_crew AS crew
     WHERE crew.dubbing_project_id = v_project_id AND crew.job_id = 1 AND crew.person_id = 563651002
