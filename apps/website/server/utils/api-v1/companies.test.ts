@@ -55,7 +55,7 @@ it("creates a company with its roles", async () => {
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ company_id: 9, replayed: false });
   expect(mocks.rpc).toHaveBeenCalledWith(
-    "api_create_company",
+    "api_create_studio",
     expect.objectContaining({ p_updates: { name: "VTech", roles: ["manufacturer"] } }),
   );
 });

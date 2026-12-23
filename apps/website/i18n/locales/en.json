@@ -110,6 +110,7 @@
       "failed": "Could not revert this change."
     },
     "fields": {
+      "roles": "Roles",
       "firstname": "First name",
       "lastname": "Last name",
       "bio": "Biography",

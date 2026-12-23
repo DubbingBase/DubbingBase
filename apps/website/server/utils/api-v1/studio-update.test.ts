@@ -112,7 +112,7 @@ it("refuses another studio's name with 409 duplicate_candidate", async () => {
   expect(response.status).toBe(409);
   const payload = await response.json();
   expect(payload.error.code).toBe("duplicate_candidate");
-  expect(payload.error.duplicates).toEqual([{ ...match, path: "/api/v1/studios/2" }]);
+  expect(payload.error.duplicates).toEqual([{ ...match, path: "/api/v1/companies/2" }]);
   expect(mocks.notifyContributionEdit).not.toHaveBeenCalled();
 });
 

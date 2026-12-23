@@ -82,7 +82,7 @@ export const route = defineApiRoute({
         {
           duplicates: result.duplicates.map((studio) => ({
             ...studio,
-            path: `/api/v1/studios/${studio.id}`,
+            path: `/api/v1/companies/${studio.id}`,
           })),
         },
       );

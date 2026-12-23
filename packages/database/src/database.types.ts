@@ -1483,10 +1483,6 @@ export type Database = {
         };
         Returns: Json;
       };
-      api_create_company: {
-        Args: { p_actor_id: string; p_request_id: string; p_updates: Json };
-        Returns: Json;
-      };
       api_create_dubbing_project: {
         Args: {
           p_actor_id: string;
@@ -1622,10 +1618,6 @@ export type Database = {
       };
       api_sync_dubbing_project_crew: {
         Args: { p_actor_id: string; p_assignments: Json; p_dry_run: boolean; p_project_id: number };
-        Returns: Json;
-      };
-      api_update_company: {
-        Args: { p_actor_id: string; p_company_id: number; p_request_id: string; p_updates: Json };
         Returns: Json;
       };
       api_update_dubbing_project: {
@@ -1808,10 +1800,6 @@ export type Database = {
           p_request_id: string;
         };
         Returns: Json;
-      };
-      controlled_set_company_roles: {
-        Args: { p_actor_id: string; p_company_id: number; p_roles: string[] };
-        Returns: boolean;
       };
       controlled_set_studio_logo: {
         Args: {

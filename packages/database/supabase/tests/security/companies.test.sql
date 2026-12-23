@@ -3,7 +3,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = extensions, public;
 
-SELECT plan(16);
+SELECT plan(18);
 
 INSERT INTO auth.users (id, email, raw_app_meta_data) VALUES
   ('90000000-0000-4000-8000-000000000001', 'company-admin@example.test', '{"role":"admin"}'),
@@ -50,31 +50,34 @@ SELECT results_eq(
     SELECT count(*) FROM changed$$,
   $$VALUES (0::bigint)$$, 'row security still applies through the old name'
 );
+SET LOCAL request.jwt.claims = '{"role":"authenticated","app_metadata":{"role":"editor"}}';
 SELECT throws_ok(
-  $$SELECT public.controlled_set_company_roles(
-    '90000000-0000-4000-8000-000000000002', 900001, ARRAY['publisher'])$$,
-  '42501', NULL, 'accounts cannot call the role function themselves'
+  $$UPDATE public.companies SET roles = ARRAY['publisher'] WHERE id = 900001$$,
+  '42501', NULL, 'even an editor cannot write roles directly'
 );
 
 RESET ROLE;
 SELECT throws_ok(
-  $$SELECT public.controlled_set_company_roles(
-    '90000000-0000-4000-8000-000000000002', 900001, ARRAY['publisher'])$$,
+  $$SELECT * FROM public.controlled_save_studio(
+    '90000000-0000-4000-8000-000000000002', 900001,
+    (SELECT updated_at FROM public.companies WHERE id = 900001),
+    '90000000-0000-4000-8000-000000000008', '{"roles":["publisher"]}')$$,
   '42501', NULL, 'an ordinary account cannot change roles'
 );
 SELECT is(
-  public.controlled_set_company_roles(
-    '90000000-0000-4000-8000-000000000001', 900001, ARRAY['studio', 'publisher', 'studio']),
-  TRUE, 'an administrator changes roles'
+  public.api_update_studio(
+    '90000000-0000-4000-8000-000000000001', 900001, '90000000-0000-4000-8000-000000000009',
+    '{"roles":["studio","publisher","studio"]}') -> 'record' -> 'roles',
+  '["publisher", "studio"]'::jsonb, 'an administrator changes roles, without duplicates'
 );
 SELECT results_eq(
   $$SELECT new_value -> 'roles' FROM public.audit_logs
     WHERE entity_type = 'studio' AND entity_id = '900001'$$,
-  $$VALUES ('["publisher", "studio"]'::jsonb)$$, 'the change is audited once, without duplicates'
+  $$VALUES ('["publisher", "studio"]'::jsonb)$$, 'the change is audited once'
 );
 
 SELECT is(
-  public.api_create_company(
+  public.api_create_studio(
     '90000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-00000000000a',
     '{"name":"New Publisher","roles":["publisher"]}') ->> 'created',
   'true', 'the API creates a company'
@@ -84,16 +87,26 @@ SELECT results_eq(
   $$VALUES (ARRAY['publisher'])$$, 'with the roles sent'
 );
 SELECT is(
-  public.api_create_company(
+  public.api_create_studio(
     '90000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-00000000000b',
     '{"name":"seeded maker","roles":["studio"]}') ->> 'created',
   'false', 'one company per name, whatever its roles'
 );
 SELECT is(
-  public.api_update_company(
-    '90000000-0000-4000-8000-000000000001', 900002, '90000000-0000-4000-8000-00000000000c',
-    '{"city":"Lyon","roles":["manufacturer","publisher"]}') -> 'record' -> 'roles',
-  '["manufacturer", "publisher"]'::jsonb, 'the API updates fields and roles together'
+  public.api_update_studio(
+    '90000000-0000-4000-8000-000000000001', 900001, '90000000-0000-4000-8000-000000000009',
+    '{"roles":["publisher","studio"]}') ->> 'replayed',
+  'true', 'a retried roles-only update is replayed'
+);
+SELECT throws_ok(
+  $$SELECT public.api_update_studio(
+    '90000000-0000-4000-8000-000000000001', 900001, '90000000-0000-4000-8000-000000000009',
+    '{"roles":["manufacturer"]}')$$,
+  '23505', NULL, 'the same key cannot carry other roles'
+);
+SELECT is(
+  private.task_json('enrich_studio', '900002', FALSE),
+  NULL::jsonb, 'a company that is not a studio gets no studio completion task'
 );
 SELECT is(
   private.task_json('assign_project_studio',

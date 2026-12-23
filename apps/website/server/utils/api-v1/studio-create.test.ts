@@ -105,7 +105,7 @@ it("refuses a name that exists with 409 duplicate_candidate and the matches", as
   expect(response.status).toBe(409);
   const payload = await response.json();
   expect(payload.error.code).toBe("duplicate_candidate");
-  expect(payload.error.duplicates).toEqual([{ ...match, path: "/api/v1/studios/3" }]);
+  expect(payload.error.duplicates).toEqual([{ ...match, path: "/api/v1/companies/3" }]);
   expect(mocks.notifyContributionEdit).not.toHaveBeenCalled();
 });
 

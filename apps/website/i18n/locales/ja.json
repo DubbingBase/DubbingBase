@@ -110,6 +110,7 @@
       "failed": "この変更を元に戻せませんでした。"
     },
     "fields": {
+      "roles": "役割",
       "firstname": "名",
       "lastname": "姓",
       "bio": "経歴",

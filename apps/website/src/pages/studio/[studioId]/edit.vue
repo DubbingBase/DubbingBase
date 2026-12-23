@@ -351,10 +351,10 @@ const saveStudio = async () => {
         city: form.value.city.trim() || null,
         website_url: form.value.website_url.trim() || null,
         ...(shouldUpdateLogo ? { logo_url: finalLogoUrl } : {}),
+        ...(rolesChanged ? { roles: selectedRoles.value } : {}),
       },
       expectedUpdatedAt: initialStudio.value?.updated_at ?? null,
       requestId,
-      ...(rolesChanged ? { roles: selectedRoles.value } : {}),
     };
 
     const result = await $fetch<{ studioId: number }>("/api/save-studio", {

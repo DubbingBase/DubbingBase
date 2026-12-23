@@ -110,6 +110,7 @@
       "failed": "No se pudo revertir este cambio."
     },
     "fields": {
+      "roles": "Funciones",
       "firstname": "Nombre",
       "lastname": "Apellido",
       "bio": "Biografía",

@@ -381,7 +381,7 @@ watch(
   async (query) => {
     const current = ++studioSearch;
     try {
-      const options = await searchStudios(query.trim());
+      const options = await searchStudios(query.trim(), { studiosOnly: true });
       if (current === studioSearch) studios.value = options;
     } catch {
       if (current === studioSearch) studios.value = [];

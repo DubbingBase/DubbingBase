@@ -2,7 +2,7 @@ import type { Json } from "@app/supabase";
 import { defineUserHandler } from "../utils/auth-handlers";
 import { notifyContributionEdit } from "../utils/notifications/contribution";
 import { useSupabaseAdmin } from "../utils/db/client";
-import { COMPANY_ROLES, isRecord, type CompanyRole } from "@app/shared-logic";
+import { COMPANY_ROLES, isRecord } from "@app/shared-logic";
 
 const editableFields = new Set([
   "name",
@@ -12,6 +12,7 @@ const editableFields = new Set([
   "website_url",
   "logo_url",
   "social_media_links",
+  "roles",
 ]);
 const socialMediaFields = new Set(["twitter", "instagram", "tiktok", "facebook"]);
 
@@ -75,6 +76,11 @@ function parseUpdates(value: unknown): Record<string, Json> {
       updates.country = parseNullableText(rawValue, 100);
     } else if (field === "city") {
       updates.city = parseNullableText(rawValue, 200);
+    } else if (field === "roles") {
+      if (!Array.isArray(rawValue) || rawValue.length === 0) return invalidRequest();
+      updates.roles = rawValue.map(
+        (entry) => COMPANY_ROLES.find((role) => role === entry) ?? invalidRequest(),
+      );
     } else if (field === "website_url" || field === "logo_url") {
       const url = parseNullableText(rawValue, 2048);
       updates[field] = url === null ? null : parseHttpUrl(url, field);
@@ -90,12 +96,6 @@ function parseUpdates(value: unknown): Record<string, Json> {
     }
   }
   return updates;
-}
-
-function parseRoles(value: unknown): CompanyRole[] | null {
-  if (value === undefined) return null;
-  if (!Array.isArray(value) || value.length === 0) return invalidRequest();
-  return value.map((entry) => COMPANY_ROLES.find((role) => role === entry) ?? invalidRequest());
 }
 
 function parseRequestId(value: unknown): string {
@@ -120,12 +120,6 @@ export default defineUserHandler(async (event, user) => {
   const studioId = parseStudioId(body.id);
   const updates = parseUpdates(body.updates);
   const requestId = parseRequestId(body.requestId);
-  const roles = parseRoles(body.roles);
-  // Checked before anything is written; the database checks the account's live role again.
-  const role: unknown = user.app_metadata?.role;
-  if (roles && role !== "admin" && role !== "editor") {
-    throw createError({ statusCode: 403, message: "You cannot change company roles" });
-  }
   const expectedUpdatedAt =
     studioId === null ? null : parseExpectedUpdatedAt(body.expectedUpdatedAt);
 
@@ -163,25 +157,6 @@ export default defineUserHandler(async (event, user) => {
   const result = data?.[0];
   if (!result) {
     throw createError({ statusCode: 500, message: "Failed to save studio" });
-  }
-
-  if (roles) {
-    // Setting roles is idempotent, so a retry after a failure here completes the save.
-    const { error: rolesError } = await useSupabaseAdmin(event).rpc(
-      "controlled_set_company_roles",
-      {
-        p_actor_id: user.id,
-        p_company_id: result.studio_id,
-        p_roles: roles,
-      },
-    );
-    if (rolesError) {
-      console.error("Failed to save company roles", { code: rolesError.code });
-      throw createError({
-        statusCode: rolesError.code === "42501" ? 403 : 500,
-        message: "Saved, but the roles could not be changed",
-      });
-    }
   }
 
   if (!result.replayed) {

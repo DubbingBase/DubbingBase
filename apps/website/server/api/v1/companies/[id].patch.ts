@@ -41,10 +41,10 @@ export const route = defineApiRoute({
     if (idempotencyKey === null)
       throw new ApiError(500, "internal_error", "Internal server error.");
     const { data, error } = await (event.context.supabaseAdmin || useSupabaseAdmin(event)).rpc(
-      "api_update_company",
+      "api_update_studio",
       {
         p_actor_id: auth.userId,
-        p_company_id: params.id,
+        p_studio_id: params.id,
         p_request_id: idempotencyKey,
         p_updates: body,
       },
@@ -62,7 +62,7 @@ export const route = defineApiRoute({
         case "40P01":
           throw new ApiError(409, "conflict", "The company changed or the key was reused.");
         default:
-          console.error("api_update_company failed", errorCode(error));
+          console.error("api_update_studio failed", errorCode(error));
           throw new ApiError(500, "internal_error", "Internal server error.");
       }
     }

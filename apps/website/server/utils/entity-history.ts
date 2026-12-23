@@ -72,6 +72,7 @@ const fieldMeta: Record<FieldKind, Record<string, FieldMeta>> = {
     website_url: { importance: "normal", type: "link" },
     logo_url: { importance: "high", type: "image" },
     social_media_links: { importance: "normal", type: "link" },
+    roles: { importance: "high", type: "text" },
   },
   work: {
     character_name: { importance: "high", type: "text" },
@@ -101,6 +102,9 @@ export function displayValue(value: Json): string | null {
   if (value === null || value === "") return null;
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value) && value.every((entry) => typeof entry === "string")) {
+    return value.join(", ");
+  }
   return JSON.stringify(value);
 }
 

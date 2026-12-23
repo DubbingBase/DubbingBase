@@ -59,8 +59,13 @@ export function useAdminLookups() {
     return voiceActorLabels.get(id) || `VA #${id}`;
   };
 
-  const searchStudios = async (query: string): Promise<AdminLookupOption[]> => {
+  // A project can belong to any company; `studiosOnly` is for questions about dubbing studios.
+  const searchStudios = async (
+    query: string,
+    { studiosOnly = false }: { studiosOnly?: boolean } = {},
+  ): Promise<AdminLookupOption[]> => {
     let request = supabase.from("companies").select("id, name").limit(STUDIO_LIMIT);
+    if (studiosOnly) request = request.contains("roles", ["studio"]);
     if (query) request = request.ilike("name", `%${query}%`);
     const { data, error } = await request;
     if (error) throw error;

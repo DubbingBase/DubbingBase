@@ -109,6 +109,7 @@
       "failed": "Impossible d’annuler cette modification."
     },
     "fields": {
+      "roles": "Rôles",
       "firstname": "Prénom",
       "lastname": "Nom",
       "bio": "Biographie",

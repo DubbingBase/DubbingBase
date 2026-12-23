@@ -59,7 +59,7 @@ export async function loadCurrentRows(
       ? supabase
           .from("companies")
           .select(
-            "id, updated_at, name, description, country, city, website_url, logo_url, social_media_links",
+            "id, updated_at, name, description, country, city, website_url, logo_url, social_media_links, roles",
           )
           .in("id", numericIds(idsByType.studio.values()))
       : null,
