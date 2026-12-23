@@ -34,7 +34,7 @@ incomplete_task_count="$(psql_local <<'SQL'
 SELECT
   (SELECT count(*) FROM public.voice_actors
     WHERE profile_picture IS NULL OR nationality IS NULL OR date_of_birth IS NULL OR bio IS NULL)
-  + (SELECT count(*) FROM public.studios
+  + (SELECT count(*) FROM public.companies
     WHERE logo_url IS NULL OR country IS NULL OR city IS NULL OR website_url IS NULL);
 SQL
 )"

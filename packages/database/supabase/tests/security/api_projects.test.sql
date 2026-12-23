@@ -24,7 +24,7 @@ VALUES (
   '{"role":"admin"}'::JSONB,
   '{}'::JSONB
 );
-INSERT INTO public.studios (id, name) OVERRIDING SYSTEM VALUE
+INSERT INTO public.companies (id, name) OVERRIDING SYSTEM VALUE
 VALUES (991100, 'API project test studio');
 
 SET LOCAL ROLE service_role;

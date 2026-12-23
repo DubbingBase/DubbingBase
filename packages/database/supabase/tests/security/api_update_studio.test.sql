@@ -11,7 +11,7 @@ INSERT INTO auth.users (
   ('dddddddd-dddd-4ddd-8ddd-ddddddddddd2', 'authenticated', 'authenticated',
    'api-studio-edit-user@example.test', '', '{"role":"user","trusted":true}'::JSONB, '{}'::JSONB, now());
 
-INSERT INTO public.studios (id, name, country, social_media_links) OVERRIDING SYSTEM VALUE VALUES
+INSERT INTO public.companies (id, name, country, social_media_links) OVERRIDING SYSTEM VALUE VALUES
   (990011, 'Studio Anatole Test', 'France', '{"twitter":"https://x.com/anatole"}'::JSONB),
   (990012, 'Société Étoilée Test', NULL, NULL);
 
@@ -44,7 +44,7 @@ SELECT is(
 );
 SELECT results_eq(
   $$SELECT name, country, city, social_media_links ->> 'twitter', social_media_links ->> 'instagram'
-    FROM public.studios WHERE id = 990011$$,
+    FROM public.companies WHERE id = 990011$$,
   $$VALUES ('Studio Anatole Test'::TEXT, 'France'::TEXT, 'Paris'::TEXT, 'https://x.com/anatole'::TEXT,
             'https://instagram.com/anatole'::TEXT)$$,
   'omitted fields and other social links are kept'
@@ -71,7 +71,7 @@ SELECT is(
   -> 'duplicates' -> 0 ->> 'id', '990012', 'a rename onto another studio returns it'
 );
 SELECT results_eq(
-  $$SELECT name, city FROM public.studios WHERE id = 990011$$,
+  $$SELECT name, city FROM public.companies WHERE id = 990011$$,
   $$VALUES ('Studio Anatole Test'::TEXT, 'Paris'::TEXT)$$,
   'and writes nothing'
 );

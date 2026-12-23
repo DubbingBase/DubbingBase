@@ -90,7 +90,7 @@ BEGIN
       bio = COALESCE(bio, 'Completed before ranking test')
   WHERE profile_picture IS NULL OR nationality IS NULL
     OR date_of_birth IS NULL OR bio IS NULL;
-  UPDATE public.studios
+  UPDATE public.companies
   SET logo_url = COALESCE(logo_url, 'https://example.test/completed.png'),
       country = COALESCE(country, 'Test'),
       city = COALESCE(city, 'Test'),
@@ -176,12 +176,12 @@ BEGIN
     DELETE FROM public.gamification_task_locks WHERE claim_id = sampled_claim.claim_id;
   END LOOP;
 
-  INSERT INTO public.studios (name)
+  INSERT INTO public.companies (name)
   VALUES ('Ranking mix studio')
   RETURNING id INTO rank_studio_id;
 
   -- Uncredited actors are only served once no credited actor is left.
-  UPDATE public.studios
+  UPDATE public.companies
   SET logo_url = 'x', country = 'x', city = 'x', website_url = 'x'
   WHERE id = rank_studio_id;
   UPDATE public.voice_actors
@@ -255,7 +255,7 @@ BEGIN
     RAISE EXCEPTION 'No-task result did not retain a concrete category and null claim fields';
   END IF;
 
-  INSERT INTO public.studios (name)
+  INSERT INTO public.companies (name)
   VALUES ('Atomic claim fallback studio')
   RETURNING id INTO studio_id;
 

@@ -1,6 +1,6 @@
 -- Run only against an isolated local database after applying all migrations.
 -- Regression: the website claims and submits tasks as service_role, which has no
--- write privilege on public.studios (20261015124627). Everything rolls back.
+-- write privilege on public.companies (20261015124627). Everything rolls back.
 \set ON_ERROR_STOP on
 BEGIN;
 
@@ -13,12 +13,12 @@ DECLARE
   saved_city TEXT;
 BEGIN
   INSERT INTO auth.users (id) VALUES (owner_id);
-  INSERT INTO public.studios (name)
+  INSERT INTO public.companies (name)
   VALUES ('Service role claim regression studio')
   RETURNING id INTO studio_id;
 
   -- Make this studio the only candidate so the claim is deterministic.
-  UPDATE public.studios SET country = COALESCE(country, 'Testland'), city = COALESCE(city, 'Testville'),
+  UPDATE public.companies SET country = COALESCE(country, 'Testland'), city = COALESCE(city, 'Testville'),
       logo_url = COALESCE(logo_url, 'x'), website_url = COALESCE(website_url, 'x')
   WHERE id <> studio_id AND (logo_url IS NULL OR country IS NULL OR city IS NULL OR website_url IS NULL);
 
@@ -40,7 +40,7 @@ BEGIN
   END IF;
 
   RESET ROLE;
-  SELECT city INTO saved_city FROM public.studios WHERE id = studio_id;
+  SELECT city INTO saved_city FROM public.companies WHERE id = studio_id;
   IF saved_city IS DISTINCT FROM 'Paris' THEN
     RAISE EXCEPTION 'studio contribution was not saved';
   END IF;

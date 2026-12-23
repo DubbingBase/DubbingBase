@@ -224,7 +224,7 @@ BEGIN
   SELECT id INTO update_actor_id FROM public.voice_actors WHERE firstname = 'Atomic submission update failure';
   SELECT id INTO retry_actor_id FROM public.voice_actors WHERE firstname = 'Atomic submission retry';
 
-  IF EXISTS (SELECT 1 FROM public.studios WHERE id = relationship_actor_id) THEN
+  IF EXISTS (SELECT 1 FROM public.companies WHERE id = relationship_actor_id) THEN
     RAISE EXCEPTION 'relationship fixture requires no studio with the voice actor id';
   END IF;
 

@@ -3,7 +3,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = extensions, public;
 
-SELECT plan(35);
+SELECT plan(33);
 
 INSERT INTO auth.users (id, email, raw_app_meta_data) VALUES
   ('90000000-0000-4000-8000-000000000001', 'company-admin@example.test', '{"role":"admin"}'),
@@ -32,24 +32,9 @@ SELECT lives_ok(
   'a project can belong to a company that is not a studio'
 );
 
-SET LOCAL ROLE anon;
-SELECT results_eq(
-  $$SELECT name FROM public.studios WHERE id = 900002$$,
-  $$VALUES ('Seeded Maker'::text)$$, 'the old name still reads every company'
-);
-SELECT throws_ok(
-  $$INSERT INTO public.studios (name) VALUES ('Anonymous')$$,
-  '42501', NULL, 'the old name grants anonymous visitors no write'
-);
+SELECT hasnt_view('public', 'studios', 'the temporary studios view is gone');
 
-RESET ROLE;
 SET LOCAL ROLE authenticated;
-SET LOCAL request.jwt.claims = '{"role":"authenticated","app_metadata":{}}';
-SELECT results_eq(
-  $$WITH changed AS (UPDATE public.studios SET city = 'Nowhere' WHERE id = 900001 RETURNING 1)
-    SELECT count(*) FROM changed$$,
-  $$VALUES (0::bigint)$$, 'row security still applies through the old name'
-);
 SET LOCAL request.jwt.claims = '{"role":"authenticated","app_metadata":{"role":"editor"}}';
 SELECT throws_ok(
   $$UPDATE public.companies SET roles = ARRAY['publisher'] WHERE id = 900001$$,

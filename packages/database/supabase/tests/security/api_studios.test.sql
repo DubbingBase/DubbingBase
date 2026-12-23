@@ -11,7 +11,7 @@ INSERT INTO auth.users (
   ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2', 'authenticated', 'authenticated',
    'api-studio-user@example.test', '', '{"role":"user","trusted":true}'::JSONB, '{}'::JSONB, now());
 
-INSERT INTO public.studios (id, name) OVERRIDING SYSTEM VALUE VALUES (990001, 'Société Étoilée');
+INSERT INTO public.companies (id, name) OVERRIDING SYSTEM VALUE VALUES (990001, 'Société Étoilée');
 
 -- Only an administrator creates studios through the API.
 SELECT throws_ok(
@@ -19,7 +19,7 @@ SELECT throws_ok(
     '10000000-0000-4000-8000-000000000001', '{"name":"Nope"}'::JSONB)$$,
   '42501', NULL, 'a non-admin cannot create a studio'
 );
-SELECT is((SELECT count(*) FROM public.studios WHERE name = 'Nope'), 0::BIGINT, 'and nothing was written');
+SELECT is((SELECT count(*) FROM public.companies WHERE name = 'Nope'), 0::BIGINT, 'and nothing was written');
 
 -- Invalid input is refused.
 SELECT throws_ok(
@@ -44,7 +44,7 @@ SELECT is(
 );
 SELECT results_eq(
   $$SELECT name, country, city, website_url, logo_url, social_media_links ->> 'twitter'
-    FROM public.studios WHERE name = 'Studio Lab'$$,
+    FROM public.companies WHERE name = 'Studio Lab'$$,
   $$VALUES ('Studio Lab'::TEXT, 'France'::TEXT, 'Paris'::TEXT, 'https://lab.example.test'::TEXT,
             'https://lab.example.test/logo.png'::TEXT, 'https://x.com/lab'::TEXT)$$,
   'every field is stored, the name trimmed'
@@ -64,7 +64,7 @@ SELECT is(
       "description":"A studio","social_media_links":{"twitter":"https://x.com/lab"}}'::JSONB)
   ->> 'replayed')::BOOLEAN, TRUE, 'the same request id replays instead of refusing a duplicate'
 );
-SELECT is((SELECT count(*) FROM public.studios WHERE name = 'Studio Lab'), 1::BIGINT, 'and creates nothing more');
+SELECT is((SELECT count(*) FROM public.companies WHERE name = 'Studio Lab'), 1::BIGINT, 'and creates nothing more');
 
 -- A taken name, ignoring case, accents, hyphens and spacing, returns the matches.
 SELECT is(
@@ -77,7 +77,7 @@ SELECT is(
     '10000000-0000-4000-8000-000000000006', '{"name":"STUDIO-LAB"}'::JSONB) -> 'duplicates' -> 0 ->> 'name'),
   'Studio Lab', 'the existing studio comes back as a match'
 );
-SELECT is((SELECT count(*) FROM public.studios), 2::BIGINT, 'no duplicate rows were written');
+SELECT is((SELECT count(*) FROM public.companies), 2::BIGINT, 'no duplicate rows were written');
 
 -- Scopes: existing tokens are backfilled, trusted-editor tokens are not.
 SELECT lives_ok(
