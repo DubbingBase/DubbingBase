@@ -74,6 +74,7 @@ describe("Game project draft characters", () => {
         language: "fr-FR",
         status: "draft",
         studio_id: null,
+        project_companies: [],
         updated_at: "2026-11-22T00:00:00",
         work: [],
       },

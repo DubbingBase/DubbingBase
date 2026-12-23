@@ -19,14 +19,14 @@ cleanup() {
     psql -X -q -v ON_ERROR_STOP=1 -v studio_id="$studio_id" <<SQL
 SET session_replication_role = replica;
 DELETE FROM public.audit_logs WHERE user_id = '$actor_id';
-DELETE FROM public.studios WHERE id = :studio_id;
+DELETE FROM public.companies WHERE id = :studio_id;
 DELETE FROM auth.users WHERE id = '$actor_id';
 SQL
   else
     psql -X -q -v ON_ERROR_STOP=1 <<SQL
 SET session_replication_role = replica;
 DELETE FROM public.audit_logs WHERE user_id = '$actor_id';
-DELETE FROM public.studios WHERE name = 'Concurrent studio fixture';
+DELETE FROM public.companies WHERE name = 'Concurrent studio fixture';
 DELETE FROM auth.users WHERE id = '$actor_id';
 SQL
   fi
@@ -37,7 +37,7 @@ trap cleanup EXIT
 psql -X -q -v ON_ERROR_STOP=1 <<SQL
 SET session_replication_role = replica;
 DELETE FROM public.audit_logs WHERE user_id = '$actor_id';
-DELETE FROM public.studios WHERE name = 'Concurrent studio fixture';
+DELETE FROM public.companies WHERE name = 'Concurrent studio fixture';
 DELETE FROM auth.users WHERE id = '$actor_id';
 INSERT INTO auth.users (id, raw_app_meta_data, email_confirmed_at)
 VALUES ('$actor_id', '{}'::JSONB, now());
@@ -52,7 +52,7 @@ FROM public.controlled_save_studio(
 SQL
 )"
 expected="$(psql -X -qAt -v ON_ERROR_STOP=1 -v studio_id="$studio_id" <<'SQL'
-SELECT updated_at::TEXT FROM public.studios WHERE id = :studio_id;
+SELECT updated_at::TEXT FROM public.companies WHERE id = :studio_id;
 SQL
 )"
 
@@ -95,7 +95,7 @@ if [[ "$retry_result" != *"|true" ]]; then
 fi
 
 expected="$(psql -X -qAt -v ON_ERROR_STOP=1 -v studio_id="$studio_id" <<'SQL'
-SELECT updated_at::TEXT FROM public.studios WHERE id = :studio_id;
+SELECT updated_at::TEXT FROM public.companies WHERE id = :studio_id;
 SQL
 )"
 ready_file="$scratch_dir/stale-ready"
@@ -140,7 +140,7 @@ if [[ "$loser_status" -eq 0 ]] || ! grep -q '40001' "$scratch_dir/stale-loser.lo
 fi
 
 verification="$(psql -X -qAt -v ON_ERROR_STOP=1 -v studio_id="$studio_id" <<SQL
-SELECT COALESCE((SELECT city FROM public.studios WHERE id = :studio_id), '<missing>') || '|' ||
+SELECT COALESCE((SELECT city FROM public.companies WHERE id = :studio_id), '<missing>') || '|' ||
        (SELECT count(*) FROM public.audit_logs WHERE request_id = '$retry_request_id') || '|' ||
        (SELECT count(*) FROM public.audit_logs WHERE request_id = '$winner_request_id') || '|' ||
        (SELECT count(*) FROM public.audit_logs WHERE request_id = '$loser_request_id');

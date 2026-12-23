@@ -11,7 +11,7 @@ import {
 export type ContributionCategory = "any" | "enrich_voice_actor" | "enrich_studio" | AnswerCategory;
 
 type VoiceActor = Tables<"voice_actors">;
-type Studio = Tables<"studios">;
+type Studio = Tables<"companies">;
 type EnrichCategory = "enrich_voice_actor" | "enrich_studio";
 export type ClaimedCategory = Exclude<ContributionCategory, "any">;
 

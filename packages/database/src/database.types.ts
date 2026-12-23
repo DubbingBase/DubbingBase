@@ -149,6 +149,49 @@ export type Database = {
         };
         Relationships: [];
       };
+      companies: {
+        Row: {
+          city: string | null;
+          country: string | null;
+          created_at: string | null;
+          description: string | null;
+          id: number;
+          logo_url: string | null;
+          name: string;
+          roles: string[];
+          social_media_links: Json | null;
+          updated_at: string;
+          website_url: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          city?: string | null;
+          country?: string | null;
+          created_at?: string | null;
+          description?: string | null;
+          id?: number;
+          logo_url?: string | null;
+          name: string;
+          roles?: string[];
+          social_media_links?: Json | null;
+          updated_at?: string;
+          website_url?: string | null;
+        };
+        Update: {
+          city?: string | null;
+          country?: string | null;
+          created_at?: string | null;
+          description?: string | null;
+          id?: number;
+          logo_url?: string | null;
+          name?: string;
+          roles?: string[];
+          social_media_links?: Json | null;
+          updated_at?: string;
+          website_url?: string | null;
+        };
+        Relationships: [];
+      };
       contribution_decisions: {
         Row: {
           applied: boolean;
@@ -352,6 +395,13 @@ export type Database = {
             columns: ["media_id"];
             isOneToOne: false;
             referencedRelation: "media";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "dubbing_projects_studio_id_fkey";
+            columns: ["studio_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
             referencedColumns: ["id"];
           },
           {
@@ -762,6 +812,53 @@ export type Database = {
           },
         ];
       };
+      project_companies: {
+        Row: {
+          company_id: number;
+          created_at: string;
+          id: number;
+          project_id: number;
+          role: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: number;
+          created_at?: string;
+          id?: never;
+          project_id: number;
+          role: string;
+        };
+        Update: {
+          company_id?: number;
+          created_at?: string;
+          id?: never;
+          project_id?: number;
+          role?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "project_companies_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_companies_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "studios";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_companies_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "dubbing_projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       show_characters: {
         Row: {
           character_id: string | null;
@@ -819,46 +916,6 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
-      };
-      studios: {
-        Row: {
-          city: string | null;
-          country: string | null;
-          created_at: string | null;
-          description: string | null;
-          id: number;
-          logo_url: string | null;
-          name: string;
-          social_media_links: Json | null;
-          updated_at: string;
-          website_url: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          city?: string | null;
-          country?: string | null;
-          created_at?: string | null;
-          description?: string | null;
-          id?: number;
-          logo_url?: string | null;
-          name: string;
-          social_media_links?: Json | null;
-          updated_at?: string;
-          website_url?: string | null;
-        };
-        Update: {
-          city?: string | null;
-          country?: string | null;
-          created_at?: string | null;
-          description?: string | null;
-          id?: number;
-          logo_url?: string | null;
-          name?: string;
-          social_media_links?: Json | null;
-          updated_at?: string;
-          website_url?: string | null;
-        };
-        Relationships: [];
       };
       toy_metadata: {
         Row: {
@@ -1368,7 +1425,49 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      studios: {
+        Row: {
+          city: string | null;
+          country: string | null;
+          created_at: string | null;
+          description: string | null;
+          id: number;
+          logo_url: string | null;
+          name: string;
+          roles: string[];
+          social_media_links: Json | null;
+          updated_at: string;
+          website_url: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          city?: string | null;
+          country?: string | null;
+          created_at?: string | null;
+          description?: string | null;
+          id?: number | null;
+          logo_url?: string | null;
+          name?: string | null;
+          roles?: string[] | null;
+          social_media_links?: Json | null;
+          updated_at?: string | null;
+          website_url?: string | null;
+        };
+        Update: {
+          city?: string | null;
+          country?: string | null;
+          created_at?: string | null;
+          description?: string | null;
+          id?: number | null;
+          logo_url?: string | null;
+          name?: string | null;
+          roles?: string[] | null;
+          social_media_links?: Json | null;
+          updated_at?: string | null;
+          website_url?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
       admin_dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json };

@@ -27,7 +27,13 @@ export type DetailCollectionParams = {
 
 export type DetailCollectionProject = Pick<
   MediaDubbingProject,
-  "id" | "language" | "has_voice_actor" | "voice_actor_count" | "work_count" | "studio_data"
+  | "id"
+  | "language"
+  | "has_voice_actor"
+  | "voice_actor_count"
+  | "work_count"
+  | "studio_data"
+  | "project_companies"
 > & {
   crew?: Array<{
     id: number;

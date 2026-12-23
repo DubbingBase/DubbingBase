@@ -95,7 +95,7 @@ async function contributionProfile(
       };
     }
     const { data, error } = await client
-      .from("studios")
+      .from("companies")
       .select("name,logo_url")
       .eq("id", entityId)
       .maybeSingle();

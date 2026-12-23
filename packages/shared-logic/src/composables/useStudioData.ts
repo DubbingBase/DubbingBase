@@ -1,7 +1,7 @@
 import { ref } from "vue";
 import type { Tables } from "../types";
 
-export type Studio = Omit<Tables<"studios">, "social_media_links">;
+export type Studio = Omit<Tables<"companies">, "social_media_links">;
 
 /** Provider reference of a project (API vocabulary; the database stores `media_id`). */
 export interface ProjectMediaRef {
@@ -11,6 +11,8 @@ export interface ProjectMediaRef {
 
 export type StudioDubbedProject = Pick<Tables<"dubbing_projects">, "id" | "language"> &
   ProjectMediaRef & {
+    /** What the company did on this project. */
+    company_roles?: string[];
     media: {
       title?: string | null;
       name?: string | null;

@@ -40,15 +40,21 @@ export const route = defineApiRoute({
   handler: async ({ event, auth, params, body, idempotencyKey }) => {
     if (idempotencyKey === null)
       throw new ApiError(500, "internal_error", "Internal server error.");
-    const { data, error } = await (event.context.supabaseAdmin || useSupabaseAdmin(event)).rpc(
-      "api_update_studio",
-      {
-        p_actor_id: auth.userId,
-        p_studio_id: params.id,
-        p_request_id: idempotencyKey,
-        p_updates: body,
-      },
-    );
+    const supabase = event.context.supabaseAdmin || useSupabaseAdmin(event);
+    const { data: studio, error: readError } = await supabase
+      .from("companies")
+      .select("id")
+      .eq("id", params.id)
+      .contains("roles", ["studio"])
+      .maybeSingle();
+    if (readError) throw readError;
+    if (!studio) throw new ApiError(404, "not_found", "Studio not found.");
+    const { data, error } = await supabase.rpc("api_update_studio", {
+      p_actor_id: auth.userId,
+      p_studio_id: params.id,
+      p_request_id: idempotencyKey,
+      p_updates: body,
+    });
     if (error) {
       switch (errorCode(error)) {
         case "42501":
@@ -76,7 +82,7 @@ export const route = defineApiRoute({
         {
           duplicates: result.duplicates.map((studio) => ({
             ...studio,
-            path: `/api/v1/studios/${studio.id}`,
+            path: `/api/v1/companies/${studio.id}`,
           })),
         },
       );

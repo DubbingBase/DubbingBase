@@ -52,6 +52,7 @@ const projectRow = {
   id: 71,
   language: "fr-FR",
   studio_id: 9,
+  companies: [{ company_id: 9, role: "studio" }],
   status: "pending",
   media,
 };
@@ -115,7 +116,10 @@ function request(path: string, method: string, body?: unknown): Promise<Response
 describe("API v1 dubbing projects", () => {
   it("accepts a project-only key for POST but not PATCH, and preserves the actor and quota", async () => {
     routeMocks.authenticateApiToken.mockResolvedValue({
-      tokenId: "trusted-token", userId: "trusted-user", scopes: ["projects:create"], trustedIssued: true,
+      tokenId: "trusted-token",
+      userId: "trusted-user",
+      scopes: ["projects:create"],
+      trustedIssued: true,
     });
     routeMocks.rpc.mockResolvedValue({
       data: [{ project_id: 71, language: "fr-FR", audit_log_id: null, replayed: false }],
@@ -123,7 +127,8 @@ describe("API v1 dubbing projects", () => {
     });
     expect((await request("/movies/501/projects", "POST", { language: "fr-FR" })).status).toBe(200);
     expect(routeMocks.rpc).toHaveBeenCalledWith(
-      "api_create_trusted_dubbing_project", expect.objectContaining({ p_actor_id: "trusted-user" }),
+      "api_create_trusted_dubbing_project",
+      expect.objectContaining({ p_actor_id: "trusted-user" }),
     );
     expect((await request("/projects/71", "PATCH", { status: "validated" })).status).toBe(403);
     routeMocks.rpc.mockResolvedValue({ data: null, error: { code: "PT429" } });
@@ -199,6 +204,7 @@ describe("API v1 dubbing projects", () => {
         id: 71,
         language: "fr-FR",
         studio_id: null,
+        companies: [],
         status: "validated",
         media: { kind: "movie", content_id: 501 },
         changed: true,
@@ -227,6 +233,30 @@ describe("API v1 dubbing projects", () => {
       studio_id: null,
       media: { path: "/api/v1/movies/501", type: "movies", id: 501 },
     });
+  });
+
+  it("replaces the companies of a project, instead of studio_id", async () => {
+    const companies = [{ company_id: 5, role: "manufacturer" }];
+    routeMocks.rpc.mockResolvedValue({
+      data: { ...projectRow, studio_id: null, companies, changed: true, replayed: false },
+      error: null,
+    });
+
+    const response = await request("/projects/71", "PATCH", { companies });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ companies, studio_id: null });
+    expect(routeMocks.rpc).toHaveBeenCalledWith(
+      "api_update_dubbing_project",
+      expect.objectContaining({ p_updates: { companies } }),
+    );
+
+    routeMocks.rpc.mockClear();
+    const both = await request("/projects/71", "PATCH", { companies, studio_id: 9 });
+    const unknownRole = await request("/projects/71", "PATCH", {
+      companies: [{ company_id: 5, role: "distributor" }],
+    });
+    expect([both.status, unknownRole.status]).toEqual([400, 400]);
+    expect(routeMocks.rpc).not.toHaveBeenCalled();
   });
 
   it("rejects empty updates and fields outside the project PATCH allowlist", async () => {

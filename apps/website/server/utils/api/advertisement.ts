@@ -14,7 +14,7 @@ export class AdvertisementClient {
       // Search in dubbing projects or custom ads stored in the database
       const search = supabase
         .from("dubbing_projects")
-        .select("media_id, created_at, studios(name), media:media_id!inner(kind)")
+        .select("media_id, created_at, studios:companies(name), media:media_id!inner(kind)")
         .eq("media.kind", "advertisement")
         .limit(limit);
       if (signal) search.abortSignal(signal);
@@ -40,7 +40,7 @@ export class AdvertisementClient {
       const supabase = useSupabaseAdmin();
       const { data: project, error } = await supabase
         .from("dubbing_projects")
-        .select("*, studios(id, name), media:media_id!inner(kind)")
+        .select("*, studios:companies(id, name), media:media_id!inner(kind)")
         .eq("media_id", id)
         .eq("media.kind", "advertisement")
         .order("created_at", { ascending: false, nullsFirst: false })

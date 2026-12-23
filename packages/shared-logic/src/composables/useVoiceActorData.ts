@@ -22,7 +22,14 @@ export async function fetchVoiceActorData(
 }
 
 import { ref, shallowRef, computed, watch, unref, type MaybeRef } from "vue";
-import type { MovieModel, SerieModel, PersonData, Actor, Tables } from "../types";
+import type {
+  MovieModel,
+  SerieModel,
+  PersonData,
+  Actor,
+  Tables,
+  ProjectCompanyLink,
+} from "../types";
 import type { ProjectMediaRef } from "./useStudioData";
 import type { PictureCredit } from "../picture-credit";
 
@@ -47,7 +54,7 @@ type VoiceActorWork = Pick<
   "id" | "actor_id" | "performance" | "reviewed_status" | "status" | "voice_actor_id"
 > & {
   dubbing_projects?: ProjectMediaRef & {
-    studios?: Pick<Tables<"studios">, "id" | "name" | "logo_url"> | null;
+    project_companies?: ProjectCompanyLink[] | null;
   };
 };
 

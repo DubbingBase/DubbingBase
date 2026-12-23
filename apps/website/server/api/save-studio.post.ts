@@ -2,7 +2,7 @@ import type { Json } from "@app/supabase";
 import { defineUserHandler } from "../utils/auth-handlers";
 import { notifyContributionEdit } from "../utils/notifications/contribution";
 import { useSupabaseAdmin } from "../utils/db/client";
-import { isRecord } from "@app/shared-logic";
+import { COMPANY_ROLES, isRecord } from "@app/shared-logic";
 
 const editableFields = new Set([
   "name",
@@ -12,6 +12,7 @@ const editableFields = new Set([
   "website_url",
   "logo_url",
   "social_media_links",
+  "roles",
 ]);
 const socialMediaFields = new Set(["twitter", "instagram", "tiktok", "facebook"]);
 
@@ -75,6 +76,11 @@ function parseUpdates(value: unknown): Record<string, Json> {
       updates.country = parseNullableText(rawValue, 100);
     } else if (field === "city") {
       updates.city = parseNullableText(rawValue, 200);
+    } else if (field === "roles") {
+      if (!Array.isArray(rawValue) || rawValue.length === 0) return invalidRequest();
+      updates.roles = rawValue.map(
+        (entry) => COMPANY_ROLES.find((role) => role === entry) ?? invalidRequest(),
+      );
     } else if (field === "website_url" || field === "logo_url") {
       const url = parseNullableText(rawValue, 2048);
       updates[field] = url === null ? null : parseHttpUrl(url, field);

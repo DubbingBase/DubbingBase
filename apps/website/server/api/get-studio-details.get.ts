@@ -12,6 +12,7 @@ import {
 
 interface StudioProject {
   id: number;
+  company_roles: string[];
   language: string;
   content_type: string;
   content_id: number;
@@ -26,8 +27,9 @@ type StudioMedia = StudioMediaSummary | TmdbMediaDetails;
 
 const loadStudioDirectory = cachePublicData("studio-directory", async () => {
   const { data, count, error } = await useSupabaseAdmin()
-    .from("studios")
+    .from("companies")
     .select("id,name,city,country,logo_url", { count: "exact" })
+    .contains("roles", ["studio"])
     .order("name")
     .range(0, 19);
   if (error) throw error;
@@ -62,8 +64,10 @@ export default defineEventHandler(async (event) => {
       const countOption = { count: countMode };
       let studiosQuery =
         query.view === "directory"
-          ? supabase.from("studios").select("id,name,city,country,logo_url", countOption)
-          : supabase.from("studios").select("*", countOption);
+          ? supabase.from("companies").select("id,name,city,country,logo_url", countOption)
+          : supabase.from("companies").select("*", countOption);
+      // The studios page and pickers; a company without the role keeps its own page.
+      studiosQuery = studiosQuery.contains("roles", ["studio"]);
 
       if (search) {
         const escapedSearch = search.replace(/[%_,()]/g, " ");
@@ -97,15 +101,15 @@ export default defineEventHandler(async (event) => {
     if (!isNaN(Number(studioId))) {
       if (studioPageProjection) {
         const { data, error } = await supabase
-          .from("studios")
-          .select("id,name,city,country,description,logo_url,website_url")
+          .from("companies")
+          .select("id,name,city,country,description,logo_url,website_url,roles")
           .eq("id", Number(studioId))
           .maybeSingle();
         if (error) throw error;
         studio = data;
       } else {
         const { data } = await supabase
-          .from("studios")
+          .from("companies")
           .select("*")
           .eq("id", Number(studioId))
           .maybeSingle();
@@ -114,15 +118,15 @@ export default defineEventHandler(async (event) => {
     } else {
       if (studioPageProjection) {
         const { data, error } = await supabase
-          .from("studios")
-          .select("id,name,city,country,description,logo_url,website_url")
+          .from("companies")
+          .select("id,name,city,country,description,logo_url,website_url,roles")
           .ilike("name", studioId)
           .maybeSingle();
         if (error) throw error;
         studio = data;
       } else {
         const { data } = await supabase
-          .from("studios")
+          .from("companies")
           .select("*")
           .ilike("name", studioId)
           .maybeSingle();
@@ -142,27 +146,40 @@ export default defineEventHandler(async (event) => {
         updated_at: null,
         website_url: null,
         social_media_links: null,
+        roles: [],
       };
     }
 
-    // 2. Fetch dubbed projects by studio_id
+    // 2. Fetch the projects this company takes part in, with its roles on each
     const projectStudioId = studio.id && !isNaN(Number(studio.id)) ? Number(studio.id) : 0;
     const { data: projectRows, error: projectError } = studioPageProjection
       ? await supabase
           .from("dubbing_projects")
-          .select(`id,language,${MEDIA_EMBED}`)
-          .eq("studio_id", projectStudioId)
+          .select(`id,language,project_companies!inner(role),${MEDIA_EMBED}`)
+          .eq("project_companies.company_id", projectStudioId)
       : await supabase
           .from("dubbing_projects")
-          .select(`*,${MEDIA_EMBED}`)
-          .eq("studio_id", projectStudioId);
+          .select(`*,project_companies!inner(role),${MEDIA_EMBED}`)
+          .eq("project_companies.company_id", projectStudioId);
     if (studioPageProjection && projectError) throw projectError;
 
     // Projects reference media by media_id; the API keeps exposing the provider reference.
-    const projects: StudioProject[] = (projectRows ?? []).flatMap(({ media, ...project }) => {
-      const ref = mediaRefFromEmbed(media);
-      return ref ? [{ ...project, content_type: ref.contentType, content_id: ref.contentId }] : [];
-    });
+    const projects: StudioProject[] = (projectRows ?? []).flatMap(
+      ({ media, project_companies, ...project }) => {
+        const ref = mediaRefFromEmbed(media);
+        const company_roles = (project_companies ?? []).map((link) => link.role);
+        return ref
+          ? [
+              {
+                ...project,
+                company_roles,
+                content_type: ref.contentType,
+                content_id: ref.contentId,
+              },
+            ]
+          : [];
+      },
+    );
 
     // 3. Fetch media info for projects (deduplicated & batched)
     const tmdbClient = useTmdbClient();

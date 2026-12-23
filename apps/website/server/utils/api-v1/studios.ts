@@ -1,7 +1,8 @@
 import type { Tables } from "@app/shared-logic";
 import * as v from "valibot";
 
-type StudioRow = Tables<"studios">;
+/** A studio is a company with the role `studio`. */
+type StudioRow = Tables<"companies">;
 
 /** The studios columns the public API exposes; a name that is not a column fails to compile. */
 const STUDIO_FIELDS = [

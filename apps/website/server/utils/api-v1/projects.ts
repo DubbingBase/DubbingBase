@@ -1,14 +1,21 @@
 import type { H3Event } from "h3";
+import { COMPANY_ROLES } from "@app/shared-logic";
 import * as v from "valibot";
 import { ApiError } from "./errors";
 import { apiMediaPath, mediaSegment, segmentOf } from "./media";
 import { useSupabaseAdmin } from "../db/client";
+
+export const CompanyOnProject = v.object({
+  company_id: v.number(),
+  role: v.picklist(COMPANY_ROLES),
+});
 
 export const Project = v.object({
   id: v.number(),
   path: v.string(),
   language: v.string(),
   studio_id: v.nullable(v.number()),
+  companies: v.array(CompanyOnProject),
   status: v.nullable(v.string()),
   media: v.object({ path: v.string(), type: mediaSegment, id: v.number() }),
 });
@@ -19,12 +26,14 @@ export const ProjectSummary = v.object({
   path: v.string(),
 });
 
-export const PROJECT_SELECT = "id, language, studio_id, status, media:media_id(kind, content_id)";
+export const PROJECT_SELECT =
+  "id, language, studio_id, status, companies:project_companies(company_id, role), media:media_id(kind, content_id)";
 
 const ProjectRow = v.object({
   id: v.number(),
   language: v.string(),
   studio_id: v.nullable(v.number()),
+  companies: v.array(CompanyOnProject),
   status: v.nullable(v.string()),
   media: v.nullable(v.object({ kind: v.string(), content_id: v.number() })),
 });
@@ -39,6 +48,7 @@ export function toProject(row: v.InferOutput<typeof ProjectRow>): ProjectOutput 
     path: `/api/v1/projects/${row.id}`,
     language: row.language,
     studio_id: row.studio_id,
+    companies: row.companies,
     status: row.status,
     media: {
       path: apiMediaPath(segment, row.media.content_id),

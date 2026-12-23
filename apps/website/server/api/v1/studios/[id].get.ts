@@ -18,9 +18,10 @@ export const route = defineApiRoute({
   response: StudioDetail,
   handler: async ({ event, params }) => {
     const { data, error } = await useSupabaseAdmin(event)
-      .from("studios")
+      .from("companies")
       .select(STUDIO_DETAIL_COLUMNS)
       .eq("id", params.id)
+      .contains("roles", ["studio"])
       .maybeSingle();
     if (error) throw error;
     if (!data) throw new ApiError(404, "not_found", "Studio not found.");

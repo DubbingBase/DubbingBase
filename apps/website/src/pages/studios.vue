@@ -123,7 +123,7 @@ const { t, locale } = useI18n();
 const searchInput = ref("");
 const debouncedSearch = refDebounced(searchInput, 150);
 
-type Studio = Pick<Tables<"studios">, "id" | "name" | "city" | "country" | "logo_url">;
+type Studio = Pick<Tables<"companies">, "id" | "name" | "city" | "country" | "logo_url">;
 
 interface StudiosPage {
   studios: Studio[];

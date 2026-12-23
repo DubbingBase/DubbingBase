@@ -110,6 +110,7 @@
       "failed": "Could not revert this change."
     },
     "fields": {
+      "roles": "Roles",
       "firstname": "First name",
       "lastname": "Last name",
       "bio": "Biography",
@@ -372,6 +373,7 @@
     "pointsAwarded": "+{pts} pts"
   },
   "voiceActor": {
+    "companies": "Studios and companies",
     "name": "Name",
     "biography": "Biography",
     "works": "Works",
@@ -1560,6 +1562,11 @@
     "lastUpdated": "Last Updated:"
   },
   "projectEditor": {
+    "otherCompanies": "Other companies",
+    "addCompany": "Add a company",
+    "removeCompany": "Remove",
+    "companyRole": "Role on this project",
+    "searchCompany": "Search a company",
     "addLanguage": "+ Add language",
     "addVoiceActor": "+ Add voice actor",
     "backHome": "← Back home",
@@ -1865,7 +1872,6 @@
     "mixing": "Editing / mixing",
     "productName": "Product name / story *",
     "recording": "Sound recording",
-    "studioManufacturer": "Studio / manufacturer",
     "voiceNarrators": "Voices & narrators"
   },
   "podcastEditor": {
@@ -1884,7 +1890,13 @@
     "itunesCollectionId": "iTunes collection ID *",
     "technicalStudio": "Technical team & studio"
   },
+  "companyRole": {
+    "studio": "Dubbing studio",
+    "manufacturer": "Manufacturer",
+    "publisher": "Publisher"
+  },
   "studioEdit": {
+    "roles": "Roles",
     "changeLogo": "Change logo",
     "titleCreate": "Create studio",
     "saving": "Saving…",

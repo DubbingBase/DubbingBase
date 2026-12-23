@@ -110,6 +110,7 @@
       "failed": "この変更を元に戻せませんでした。"
     },
     "fields": {
+      "roles": "役割",
       "firstname": "名",
       "lastname": "姓",
       "bio": "経歴",
@@ -372,6 +373,7 @@
     "pointsAwarded": "+{pts} pt"
   },
   "voiceActor": {
+    "companies": "スタジオ・会社",
     "name": "名前",
     "biography": "略歴",
     "works": "作品",
@@ -1560,6 +1562,11 @@
     "lastUpdated": "最終更新日："
   },
   "projectEditor": {
+    "otherCompanies": "その他の会社",
+    "addCompany": "会社を追加",
+    "removeCompany": "削除",
+    "companyRole": "このプロジェクトでの役割",
+    "searchCompany": "会社を検索",
     "addLanguage": "+ 言語を追加",
     "addVoiceActor": "+ 声優を追加",
     "backHome": "← ホームに戻る",
@@ -1865,7 +1872,6 @@
     "mixing": "編集 / ミキシング",
     "productName": "商品名 / ストーリー *",
     "recording": "録音",
-    "studioManufacturer": "スタジオ / メーカー",
     "voiceNarrators": "声とナレーター"
   },
   "podcastEditor": {
@@ -1884,7 +1890,13 @@
     "itunesCollectionId": "iTunes コレクションID *",
     "technicalStudio": "技術チームとスタジオ"
   },
+  "companyRole": {
+    "studio": "吹き替えスタジオ",
+    "manufacturer": "メーカー",
+    "publisher": "出版・発売元"
+  },
   "studioEdit": {
+    "roles": "役割",
     "changeLogo": "ロゴを変更",
     "titleCreate": "スタジオを作成",
     "saving": "保存中…",

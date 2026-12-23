@@ -39,10 +39,7 @@
       </template>
 
       <template #actions-right>
-        <DetailsStudioLink
-          v-if="activeDubProject?.studio_data"
-          :studio="activeDubProject.studio_data"
-        />
+        <DetailsCompanyLinks :links="activeDubProject?.project_companies" />
 
         <DetailsBackLink
           :to="{
@@ -187,7 +184,7 @@ import { setPublicDetailData } from "../../../../utils/public-page-cache";
 import { resolveMediaImage } from "@app/shared-logic";
 import MediaDetailsLayout from "../../../../components/layout/MediaDetailsLayout.vue";
 import DetailsDubTabs from "../../../../components/layout/details/DetailsDubTabs.vue";
-import DetailsStudioLink from "../../../../components/layout/details/DetailsStudioLink.vue";
+import DetailsCompanyLinks from "../../../../components/layout/details/DetailsCompanyLinks.vue";
 import DetailsEditLink from "../../../../components/layout/details/DetailsEditLink.vue";
 import DetailsReportButton from "../../../../components/layout/details/DetailsReportButton.vue";
 import DetailsBackLink from "../../../../components/layout/details/DetailsBackLink.vue";

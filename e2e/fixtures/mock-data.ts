@@ -461,6 +461,9 @@ export const MOCK_MOVIE = {
         name: "Dubbing Brothers",
         logo_url: null,
       },
+      project_companies: [
+        { role: "studio", company: { id: 10, name: "Dubbing Brothers", logo_url: null } },
+      ],
       work: [
         {
           id: 101,
@@ -635,6 +638,9 @@ export const MOCK_SHOW = {
         name: "Dubbing Brothers",
         logo_url: null,
       },
+      project_companies: [
+        { role: "studio", company: { id: 10, name: "Dubbing Brothers", logo_url: null } },
+      ],
       work: [
         {
           id: 1396001,
@@ -791,6 +797,9 @@ export const MOCK_GAME = {
         name: "Keywords Studios",
         logo_url: null,
       },
+      project_companies: [
+        { role: "studio", company: { id: 12, name: "Keywords Studios", logo_url: null } },
+      ],
       work: [
         {
           id: 1942001,
@@ -879,6 +888,9 @@ export const MOCK_AUDIOBOOK = {
         name: "Lizzie Audiolib",
         logo_url: null,
       },
+      project_companies: [
+        { role: "studio", company: { id: 14, name: "Lizzie Audiolib", logo_url: null } },
+      ],
       work: [
         {
           id: 40101,
@@ -953,6 +965,9 @@ export const MOCK_PODCAST = {
         name: "Binge Audio",
         logo_url: null,
       },
+      project_companies: [
+        { role: "studio", company: { id: 15, name: "Binge Audio", logo_url: null } },
+      ],
       work: [
         {
           id: 50101,

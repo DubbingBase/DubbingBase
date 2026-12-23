@@ -230,7 +230,7 @@ export function tvdbCharacterUrl(id: number | null): string | null {
 const CHARACTER_PAGE_CREDIT_SELECT = `id, game_character_id, movie_character_id, show_character_id, performance, note,
   reviewed_status, character_name,
   voice_actor:voice_actors(id, firstname, lastname, profile_picture),
-  project:dubbing_projects(id, language, studio_data:studios(id, name, logo_url))`;
+  project:dubbing_projects(id, language, studio_data:companies(id, name, logo_url, roles))`;
 
 interface ProviderCharacterDetails {
   image: string | null;

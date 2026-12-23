@@ -2,7 +2,7 @@ import * as v from "valibot";
 import { defineApiRoute } from "../../../utils/api-v1/define";
 import { errorCode, notifyCreditChange } from "../../../utils/api-v1/credits";
 import { ApiError } from "../../../utils/api-v1/errors";
-import { Project, toProject } from "../../../utils/api-v1/projects";
+import { CompanyOnProject, Project, toProject } from "../../../utils/api-v1/projects";
 import { mediaLabel, sitePath } from "../../../utils/api-v1/media";
 import { useSupabaseAdmin } from "../../../utils/db/client";
 import { positiveId } from "../../../utils/api-v1/voice-actors";
@@ -16,14 +16,20 @@ const Update = v.pipe(
         v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(Number.MAX_SAFE_INTEGER)),
       ),
     ),
+    companies: v.optional(v.pipe(v.array(CompanyOnProject), v.maxLength(20))),
   }),
-  v.check((updates) => Object.keys(updates).length > 0, "send status and/or studio_id"),
+  v.check((updates) => Object.keys(updates).length > 0, "send status, studio_id and/or companies"),
+  v.check(
+    (updates) => updates.companies === undefined || updates.studio_id === undefined,
+    "send studio_id or companies, not both",
+  ),
 );
 
 const UpdateResult = v.object({
   id: v.number(),
   language: v.string(),
   studio_id: v.nullable(v.number()),
+  companies: v.array(CompanyOnProject),
   status: v.nullable(v.string()),
   replayed: v.boolean(),
   changed: v.boolean(),
@@ -31,9 +37,9 @@ const UpdateResult = v.object({
 });
 
 export const route = defineApiRoute({
-  summary: "Change a project's status and/or studio",
+  summary: "Change a project's status and/or companies",
   description:
-    "Only status and studio_id are editable. Status accepts validated, pending, or draft; studio_id must name an existing studio or be null. Sending the same values is safe and does not change the project timestamp. Retrying with the same Idempotency-Key replays the audited result; a later project edit makes the retry conflict.",
+    "Only status, studio_id and companies are editable. Status accepts validated, pending, or draft. `companies` replaces the whole list of companies on the project, each with its role there (studio, manufacturer, publisher); the first `studio` becomes `studio_id`. `studio_id` changes the main dubbing studio only and keeps the other companies; it must name an existing company or be null. Send one of the two, not both. Sending the same values is safe and does not change the project timestamp. Retrying with the same Idempotency-Key replays the audited result; a later project edit makes the retry conflict.",
   tags: ["Projects"],
   scope: "credits:update",
   idempotent: true,
@@ -48,6 +54,7 @@ export const route = defineApiRoute({
     const updates = {
       ...(body.status === undefined ? {} : { status: body.status }),
       ...(body.studio_id === undefined ? {} : { studio_id: body.studio_id }),
+      ...(body.companies === undefined ? {} : { companies: body.companies }),
     };
     const { data, error } = await (event.context.supabaseAdmin || useSupabaseAdmin(event)).rpc(
       "api_update_dubbing_project",

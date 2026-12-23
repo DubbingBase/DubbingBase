@@ -212,6 +212,7 @@
     <template #crew>
       <AdminProjectCrewCard
         v-model:studio-id="selectedStudioId"
+        v-model:other-companies="otherCompanies"
         :title="$t('admin.movieEditor.technicalDubbingTeam')"
         :description="$t('admin.movieEditor.crewAttributes')"
         :studio-label="$t('details.dubbingStudio')"
@@ -246,6 +247,11 @@
 </template>
 
 <script setup lang="ts">
+import {
+  otherCompanyRows,
+  projectCompaniesPayload,
+  type ProjectCompanyRow,
+} from "~/utils/project-companies";
 import { MEDIA_EMBED, mediaRefFromEmbed, validateDubbingLanguage } from "@app/shared-logic";
 import { ref, onMounted, computed, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -318,6 +324,7 @@ const dubbingLanguage = ref("");
 const posterUrl = ref("");
 const status = ref<DubbingProjectStatus>("validated");
 const selectedStudioId = ref<number | null>(null);
+const otherCompanies = ref<ProjectCompanyRow[]>([]);
 const projectUpdatedAt = ref<string | null>(null);
 
 // Crew state
@@ -407,6 +414,7 @@ const form = useEditorFormState({
     dubbingLanguage: dubbingLanguage.value,
     status: status.value,
     selectedStudioId: selectedStudioId.value,
+    otherCompanies: otherCompanies.value,
     crew: crewState.snapshot(),
     castRows: castRows.value,
     removedCastRows: removedCastRows.value,
@@ -417,6 +425,7 @@ const form = useEditorFormState({
     dubbingLanguage.value = saved.dubbingLanguage;
     status.value = saved.status;
     selectedStudioId.value = saved.selectedStudioId;
+    otherCompanies.value = saved.otherCompanies;
     crewState.restore(saved.crew);
     castRows.value = saved.castRows;
     removedCastRows.value = saved.removedCastRows;
@@ -779,6 +788,7 @@ const saveGameProject = async () => {
         content_type: "video_game",
         language: validateDubbingLanguage(dubbingLanguage.value),
         studio_id: selectedStudioId.value,
+        companies: projectCompaniesPayload(selectedStudioId.value, otherCompanies.value),
         status: status.value,
       },
       crew,
@@ -847,7 +857,7 @@ const {
       const { data: proj, error: projectError } = await supabase
         .from("dubbing_projects")
         .select(
-          `*, studios(name), work(${EDITOR_CREDIT_SELECT}, voice_actors(firstname, lastname, profile_picture)), ${MEDIA_EMBED}`,
+          `*, studios:companies(name), project_companies(company_id, role, company:companies(name)), work(${EDITOR_CREDIT_SELECT}, voice_actors(firstname, lastname, profile_picture)), ${MEDIA_EMBED}`,
         )
         .eq("id", projectId)
         .single();
@@ -865,7 +875,7 @@ const {
     }
 
     // Pre-fetch initial dropdown options
-    const { data: studiosData } = await supabase.from("studios").select("id, name").limit(10);
+    const { data: studiosData } = await supabase.from("companies").select("id, name").limit(10);
     const initialStudios = studiosData || [];
 
     const { data: vaData } = await supabase
@@ -931,6 +941,13 @@ watch(
         dubbingLanguage.value = data.project.language || "";
         status.value = getEditableDubbingProjectStatus(data.project.status);
         selectedStudioId.value = data.project.studio_id;
+        otherCompanies.value = otherCompanyRows(
+          data.project.studio_id,
+          data.project.project_companies,
+        );
+        for (const link of data.project.project_companies) {
+          lookups.rememberStudio(link.company_id, link.company?.name);
+        }
         projectUpdatedAt.value = data.project.updated_at;
         if (data.studioName && data.project.studio_id !== null) {
           lookups.rememberStudio(data.project.studio_id, data.studioName);

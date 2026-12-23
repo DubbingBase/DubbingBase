@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     limit: vi.fn(),
     gt: vi.fn(),
     ilike: vi.fn(),
+    contains: vi.fn(),
   },
 }));
 
@@ -50,7 +51,7 @@ beforeEach(() => {
     ...builder,
     then: (resolve: (value: unknown) => unknown) => resolve(mocks.result()),
   };
-  for (const name of ["select", "order", "limit", "gt", "ilike"] as const) {
+  for (const name of ["select", "order", "limit", "gt", "ilike", "contains"] as const) {
     builder[name].mockReturnValue(chain);
   }
   mocks.useSupabaseAdmin.mockReturnValue({ from: () => chain });

@@ -44,6 +44,18 @@
             />
           </div>
 
+          <fieldset v-if="canEditStudioLogo">
+            <legend class="text-sm font-semibold mb-2 theme-text-secondary">
+              {{ $t("studioEdit.roles") }}
+            </legend>
+            <div class="flex flex-wrap gap-4">
+              <label v-for="role in COMPANY_ROLES" :key="role" class="flex items-center gap-2">
+                <input v-model="selectedRoles" type="checkbox" :value="role" />
+                {{ $t(`companyRole.${role}`) }}
+              </label>
+            </div>
+          </fieldset>
+
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label class="block text-sm font-semibold mb-2 theme-text-secondary">{{
@@ -145,7 +157,7 @@
         <div class="mt-8 flex justify-end">
           <button
             type="submit"
-            :disabled="isSaving || !form.name"
+            :disabled="isSaving || !form.name || selectedRoles.length === 0"
             class="px-6 py-3 theme-primary-bg theme-hover-primary-bg font-medium rounded-xl transition-colors disabled:opacity-50 flex items-center gap-2"
           >
             <span
@@ -164,7 +176,7 @@
 import StudioLogo from "~/components/studio/StudioLogo.vue";
 import { ref, computed, onMounted } from "vue";
 import imageCompression from "browser-image-compression";
-import { resolveMediaImage } from "@app/shared-logic";
+import { COMPANY_ROLES, resolveMediaImage } from "@app/shared-logic";
 import { useMediaImage } from "~/composables/useMediaImage";
 
 const mediaImage = useMediaImage();
@@ -195,13 +207,14 @@ const form = ref({
   description: "",
 });
 
+const selectedRoles = ref<string[]>(["studio"]);
 const logoFile = ref<File | null>(null);
 const logoPreview = ref<string | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const pendingRequestId = ref<string | null>(null);
 
 watch(
-  form,
+  [form, selectedRoles],
   () => {
     pendingRequestId.value = null;
   },
@@ -254,7 +267,7 @@ const { data: initialStudio } = await useAsyncData(
   async () => {
     if (!isEditMode.value) return null;
     const { data, error } = await supabase
-      .from("studios")
+      .from("companies")
       .select("*")
       .eq("id", Number(studioId))
       .single();
@@ -276,6 +289,7 @@ watch(
         logo_url: data.logo_url || "",
         description: data.description || "",
       };
+      selectedRoles.value = [...data.roles];
     }
   },
   { immediate: true },
@@ -322,6 +336,12 @@ const saveStudio = async () => {
     const shouldUpdateLogo =
       canEditStudioLogo.value && finalLogoUrl !== (initialStudio.value?.logo_url ?? null);
 
+    // Sent only when changed: everyone else edits the profile without touching the roles.
+    const previousRoles = initialStudio.value?.roles ?? ["studio"];
+    const rolesChanged =
+      canEditStudioLogo.value &&
+      [...selectedRoles.value].sort().join() !== [...previousRoles].sort().join();
+
     const payload = {
       id: isEditMode.value ? studioId : null,
       updates: {
@@ -331,6 +351,7 @@ const saveStudio = async () => {
         city: form.value.city.trim() || null,
         website_url: form.value.website_url.trim() || null,
         ...(shouldUpdateLogo ? { logo_url: finalLogoUrl } : {}),
+        ...(rolesChanged ? { roles: selectedRoles.value } : {}),
       },
       expectedUpdatedAt: initialStudio.value?.updated_at ?? null,
       requestId,

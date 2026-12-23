@@ -32,7 +32,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 85,
           content_type: "movie",
-          studios: { id: 10, name: "Dubbing Brothers", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 10, name: "Dubbing Brothers", logo_url: null } },
+          ],
         },
       },
       {
@@ -45,7 +47,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 78,
           content_type: "movie",
-          studios: { id: 10, name: "Dubbing Brothers", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 10, name: "Dubbing Brothers", logo_url: null } },
+          ],
         },
       },
       {
@@ -58,7 +62,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 201,
           content_type: "tv",
-          studios: { id: 10, name: "Dubbing Brothers", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 10, name: "Dubbing Brothers", logo_url: null } },
+          ],
         },
       },
       {
@@ -71,7 +77,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 301,
           content_type: "video_game",
-          studios: { id: 12, name: "Keywords Studios", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 12, name: "Keywords Studios", logo_url: null } },
+          ],
         },
       },
       {
@@ -84,7 +92,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 401,
           content_type: "audiobook",
-          studios: { id: 14, name: "Lizzie Audiolib", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 14, name: "Lizzie Audiolib", logo_url: null } },
+          ],
         },
       },
       {
@@ -97,7 +107,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 501,
           content_type: "podcast",
-          studios: { id: 15, name: "Binge Audio", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 15, name: "Binge Audio", logo_url: null } },
+          ],
         },
       },
       {
@@ -110,7 +122,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 601,
           content_type: "advertisement",
-          studios: { id: 10, name: "Dubbing Brothers", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 10, name: "Dubbing Brothers", logo_url: null } },
+          ],
         },
       },
       {
@@ -123,7 +137,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 701,
           content_type: "toy",
-          studios: { id: 16, name: "Lunii Studio", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 16, name: "Lunii Studio", logo_url: null } },
+          ],
         },
       },
     ],
@@ -144,7 +160,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 85,
           content_type: "movie",
-          studios: { id: 10, name: "Dubbing Brothers", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 10, name: "Dubbing Brothers", logo_url: null } },
+          ],
         },
       },
       data: {
@@ -175,7 +193,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 78,
           content_type: "movie",
-          studios: { id: 10, name: "Dubbing Brothers", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 10, name: "Dubbing Brothers", logo_url: null } },
+          ],
         },
       },
       data: {
@@ -206,7 +226,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 201,
           content_type: "tv",
-          studios: { id: 10, name: "Dubbing Brothers", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 10, name: "Dubbing Brothers", logo_url: null } },
+          ],
         },
       },
       data: {
@@ -237,7 +259,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 301,
           content_type: "video_game",
-          studios: { id: 12, name: "Keywords Studios", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 12, name: "Keywords Studios", logo_url: null } },
+          ],
         },
       },
       data: {
@@ -268,7 +292,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 401,
           content_type: "audiobook",
-          studios: { id: 14, name: "Lizzie Audiolib", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 14, name: "Lizzie Audiolib", logo_url: null } },
+          ],
         },
       },
       data: {
@@ -299,7 +325,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 501,
           content_type: "podcast",
-          studios: { id: 15, name: "Binge Audio", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 15, name: "Binge Audio", logo_url: null } },
+          ],
         },
       },
       data: {
@@ -330,7 +358,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 601,
           content_type: "advertisement",
-          studios: { id: 10, name: "Dubbing Brothers", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 10, name: "Dubbing Brothers", logo_url: null } },
+          ],
         },
       },
       data: {
@@ -361,7 +391,9 @@ export const MOCK_VOICE_ACTOR = {
         dubbing_projects: {
           content_id: 701,
           content_type: "toy",
-          studios: { id: 16, name: "Lunii Studio", logo_url: null },
+          project_companies: [
+            { role: "studio", company: { id: 16, name: "Lunii Studio", logo_url: null } },
+          ],
         },
       },
       data: {
@@ -405,7 +437,7 @@ function createMockVoiceActorWork(
       dubbing_projects: {
         content_id: id,
         content_type: "movie",
-        studios: null,
+        project_companies: [],
       },
     },
     data: {
@@ -442,7 +474,7 @@ const MOCK_VOICE_ACTOR_WITH_UNRESOLVED_WORK = {
         dubbing_projects: {
           content_id: 999,
           content_type: "movie",
-          studios: null,
+          project_companies: [],
         },
       },
       data: {
@@ -519,6 +551,9 @@ export const MOCK_MOVIE = {
         name: "Dubbing Brothers",
         logo_url: null,
       },
+      project_companies: [
+        { role: "studio", company: { id: 10, name: "Dubbing Brothers", logo_url: null } },
+      ],
       work: [
         {
           id: 101,
@@ -695,6 +730,9 @@ export const MOCK_SHOW = {
         name: "Dubbing Brothers",
         logo_url: null,
       },
+      project_companies: [
+        { role: "studio", company: { id: 10, name: "Dubbing Brothers", logo_url: null } },
+      ],
       work: [
         {
           id: 1396001,
@@ -849,6 +887,9 @@ export const MOCK_GAME = {
         name: "Keywords Studios",
         logo_url: null,
       },
+      project_companies: [
+        { role: "studio", company: { id: 12, name: "Keywords Studios", logo_url: null } },
+      ],
       work: [
         {
           id: 1942001,
@@ -935,6 +976,9 @@ export const MOCK_AUDIOBOOK = {
         name: "Lizzie Audiolib",
         logo_url: null,
       },
+      project_companies: [
+        { role: "studio", company: { id: 14, name: "Lizzie Audiolib", logo_url: null } },
+      ],
       work: [
         {
           id: 40101,
@@ -1009,6 +1053,9 @@ export const MOCK_PODCAST = {
         name: "Binge Audio",
         logo_url: null,
       },
+      project_companies: [
+        { role: "studio", company: { id: 15, name: "Binge Audio", logo_url: null } },
+      ],
       work: [
         {
           id: 50101,
@@ -1281,6 +1328,7 @@ export default defineEventHandler(async (event) => {
         name: string;
         logo_url?: string | null;
       } | null;
+      project_companies?: unknown[];
       works: Array<{ voice_actor?: { id: number } | null }>;
     }>,
   ) =>
@@ -1293,6 +1341,7 @@ export default defineEventHandler(async (event) => {
         id: project.id,
         language: project.language,
         studio_data: project.studio_data || null,
+        project_companies: project.project_companies ?? [],
         has_voice_actor: voiceActorIds.size > 0,
         voice_actor_count: voiceActorIds.size,
         work_count: works.length,
@@ -1305,6 +1354,7 @@ export default defineEventHandler(async (event) => {
       id: project.id,
       language: project.language,
       studio_data: project.studio_data || null,
+      project_companies: project.project_companies ?? [],
       workCount: project.works.length,
       voiceActorCount: new Set(
         project.works.flatMap((work) => (work.voice_actor?.id ? [work.voice_actor.id] : [])),
@@ -1410,6 +1460,9 @@ export default defineEventHandler(async (event) => {
         id: 11,
         language: "fr-FR",
         studio_data: { id: 16, name: "Lunii Studio", logo_url: null },
+        project_companies: [
+          { role: "studio", company: { id: 16, name: "Lunii Studio", logo_url: null } },
+        ],
         crew: [
           {
             id: 1,
@@ -1471,6 +1524,7 @@ export default defineEventHandler(async (event) => {
               id: project.id,
               language: project.language,
               studio_data: project.studio_data || null,
+              project_companies: project.project_companies ?? [],
               works: project.works.map((work) => ({
                 id: work.id,
                 actor_id: work.actor_id,
@@ -1497,6 +1551,7 @@ export default defineEventHandler(async (event) => {
               id: project.id,
               language: project.language,
               studio_data: project.studio_data || null,
+              project_companies: project.project_companies ?? [],
               works: project.works.map((work) => ({
                 id: work.id,
                 actor_id: work.actor_id,

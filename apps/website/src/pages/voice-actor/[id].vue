@@ -136,7 +136,7 @@
         <!-- Studios -->
         <div v-if="workedStudios.length > 0" class="mb-12 max-w-4xl">
           <section>
-            <h2 class="text-2xl font-bold mb-4">{{ $t("footer.studios") }}</h2>
+            <h2 class="text-2xl font-bold mb-4">{{ $t("voiceActor.companies") }}</h2>
             <div class="flex flex-wrap gap-4">
               <NuxtLink
                 v-for="studio in workedStudios"
@@ -328,15 +328,16 @@
                           :title="getMediaTitle(item.media)"
                           >{{ getMediaTitle(item.media) }}</span
                         >
-                        <div
-                          v-if="item.work.dubbing_projects?.studios"
-                          class="mt-1 flex min-w-0 overflow-hidden"
-                        >
+                        <div class="mt-1 flex min-w-0 gap-1 overflow-hidden">
                           <span
+                            v-for="company in linkedCompanies(
+                              item.work.dubbing_projects?.project_companies,
+                            )"
+                            :key="`${company.roles[0]}-${company.id}`"
                             class="text-[9px] px-1.5 py-0.5 theme-surface-raised theme-surface-muted theme-text-secondary rounded-md font-medium border theme-border-subtle theme-border truncate min-w-0"
-                            :title="item.work.dubbing_projects.studios.name"
+                            :title="`${company.name} (${$t(`companyRole.${company.roles[0]}`)})`"
                           >
-                            {{ item.work.dubbing_projects.studios.name }}
+                            {{ company.name }}
                           </span>
                         </div>
                       </div>
@@ -551,15 +552,16 @@
                             :title="getMediaTitle(item.media)"
                             >{{ getMediaTitle(item.media) }}</span
                           >
-                          <div
-                            v-if="item.work.dubbing_projects?.studios"
-                            class="mt-1 flex min-w-0 overflow-hidden"
-                          >
+                          <div class="mt-1 flex min-w-0 gap-1 overflow-hidden">
                             <span
+                              v-for="company in linkedCompanies(
+                                item.work.dubbing_projects?.project_companies,
+                              )"
+                              :key="`${company.roles[0]}-${company.id}`"
                               class="text-[9px] px-1.5 py-0.5 theme-surface-raised theme-surface-muted theme-text-secondary rounded-md font-medium border theme-border-subtle theme-border truncate min-w-0"
-                              :title="item.work.dubbing_projects.studios.name"
+                              :title="`${company.name} (${$t(`companyRole.${company.roles[0]}`)})`"
                             >
-                              {{ item.work.dubbing_projects.studios.name }}
+                              {{ company.name }}
                             </span>
                           </div>
                         </div>
@@ -631,6 +633,7 @@
 </template>
 
 <script setup lang="ts">
+import { linkedCompanies } from "~/utils/project-companies";
 import StudioLogo from "~/components/studio/StudioLogo.vue";
 import { setPublicDetailData } from "../../utils/public-page-cache";
 import PersonDetailsLayout from "../../components/layout/PersonDetailsLayout.vue";
@@ -1120,9 +1123,12 @@ watch(categoryTabs, (tabs) => {
 const workedStudios = computed(() => {
   const studiosMap = new Map<number, { id: number; name: string; logo_url: string | null }>();
   for (const item of filteredEnhancedWork.value) {
-    const studio = item.work.dubbing_projects?.studios;
-    if (studio && !studiosMap.has(studio.id)) {
-      studiosMap.set(studio.id, studio);
+    for (const company of linkedCompanies(item.work.dubbing_projects?.project_companies)) {
+      studiosMap.set(company.id, {
+        id: company.id,
+        name: company.name,
+        logo_url: company.logo_url ?? null,
+      });
     }
   }
   return Array.from(studiosMap.values()).sort((a, b) => a.name.localeCompare(b.name));

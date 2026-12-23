@@ -48,7 +48,12 @@ export type EditorProjectRecord = Pick<
 > & {
   /** Embedded `MEDIA_EMBED` of the project. */
   media: MediaEmbed | null;
-  studios: Pick<Tables<"studios">, "name"> | null;
+  studios: Pick<Tables<"companies">, "name"> | null;
+  project_companies: Array<{
+    company_id: number;
+    role: string;
+    company: { name: string | null } | null;
+  }>;
   work: EditorProjectWork[];
 };
 

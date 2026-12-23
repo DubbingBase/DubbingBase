@@ -46,10 +46,7 @@
       </template>
 
       <template #actions-right>
-        <DetailsStudioLink
-          v-if="activeDubProject?.studio_data"
-          :studio="activeDubProject.studio_data"
-        />
+        <DetailsCompanyLinks :links="activeDubProject?.project_companies" />
 
         <ClientOnly>
           <DetailsEditLink
@@ -167,7 +164,7 @@ import MediaSkeleton from "../../components/MediaSkeleton.vue";
 import { toCrewCardMembers } from "../../utils/detail-dub-projects";
 import MediaDetailsLayout from "../../components/layout/MediaDetailsLayout.vue";
 import DetailsDubTabs from "../../components/layout/details/DetailsDubTabs.vue";
-import DetailsStudioLink from "../../components/layout/details/DetailsStudioLink.vue";
+import DetailsCompanyLinks from "../../components/layout/details/DetailsCompanyLinks.vue";
 import DetailsEditLink from "../../components/layout/details/DetailsEditLink.vue";
 import DetailsReportButton from "../../components/layout/details/DetailsReportButton.vue";
 import DetailsMetaChip from "../../components/layout/details/DetailsMetaChip.vue";

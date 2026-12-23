@@ -81,7 +81,8 @@ export async function getDubbingProjects(contentId: number, contentType: string)
   const { data, error } = await eqMediaRef(
     supabase.from("dubbing_projects").select(`id,
        language,
-       studio_data:studios(id, name, logo_url),
+       studio_data:companies(id, name, logo_url, roles),
+       project_companies(role, company:companies(id, name, logo_url)),
        works:work(
          id,
          actor_id,
@@ -118,6 +119,7 @@ export async function getDubbingProjects(contentId: number, contentType: string)
       voice_actor: work.voice_actor ?? null,
     })),
     studio_data: project.studio_data ?? null,
+    project_companies: project.project_companies,
     crew: (project.crew || []).map((member) => ({
       ...member,
       person: member.person ?? null,
@@ -127,7 +129,8 @@ export async function getDubbingProjects(contentId: number, contentType: string)
 
 const MEDIA_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
+  project_companies(role, company:companies(id, name, logo_url)),
   works:work(
     id,
     actor_id,
@@ -169,7 +172,8 @@ function pageCrew<
 
 const MEDIA_DETAIL_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
+  project_companies(role, company:companies(id, name, logo_url)),
   works:work(
     id,
     actor_id,
@@ -206,7 +210,8 @@ export async function getDubbingProjectsForMediaEndpoint(
 
 const ADVERTISEMENT_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
+  project_companies(role, company:companies(id, name, logo_url)),
   works:work(
     id,
     actor_id,
@@ -243,6 +248,7 @@ async function loadAdvertisementPageDubbingProjects(contentId: number) {
       voice_actor: work.voice_actor ?? null,
     })),
     studio_data: project.studio_data ?? null,
+    project_companies: project.project_companies,
     crew: (project.crew || []).map((member) => ({
       ...member,
       person: member.person ?? null,
@@ -280,6 +286,7 @@ async function queryMediaPageDubbingProjectData(contentId: number, contentType: 
     id: project.id,
     language: project.language,
     studio_data: project.studio_data ?? null,
+    project_companies: project.project_companies,
     crew: pageCrew(project.crew),
     works: (project.works || []).map((work) => {
       const voiceActorId = work.voice_actor?.id ?? null;
@@ -394,6 +401,7 @@ async function loadMediaPageDubbingProjects(
       voice_actor: work.voice_actor ?? null,
     })),
     studio_data: project.studio_data ?? null,
+    project_companies: project.project_companies,
     crew: [],
   }));
 }
@@ -412,7 +420,8 @@ async function loadMediaPageDubbingProjectSummaries(contentId: number, contentTy
   const { data, error } = await eqMediaRef(
     supabase.from("dubbing_projects").select(`id,
       language,
-      studio_data:studios(id, name, logo_url),
+      studio_data:companies(id, name, logo_url, roles),
+      project_companies(role, company:companies(id, name, logo_url)),
       works:work(actor_id),
       crew:dubbing_project_crew(
         id,
@@ -436,6 +445,7 @@ async function loadMediaPageDubbingProjectSummaries(contentId: number, contentTy
       id: project.id,
       language: project.language,
       studio_data: project.studio_data ?? null,
+      project_companies: project.project_companies,
       has_voice_actor: voiceActorIds.size > 0,
       voice_actor_count: voiceActorIds.size,
       work_count: project.works?.length || 0,
@@ -455,7 +465,8 @@ export const getMediaPageDubbingProjectSummaries = cachePublicData(
 
 const PODCAST_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
+  project_companies(role, company:companies(id, name, logo_url)),
   works:work(
     id,
     actor_id,
@@ -490,6 +501,7 @@ async function loadPodcastPageDubbingProjects(contentId: number) {
       voice_actor: work.voice_actor ?? null,
     })),
     studio_data: project.studio_data ?? null,
+    project_companies: project.project_companies,
     crew: (project.crew || []).map((member) => ({
       ...member,
       person: member.person ?? null,
@@ -505,7 +517,8 @@ export const getPodcastPageDubbingProjects = cachePublicData(
 
 const TOY_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name),
+  studio_data:companies(id, name),
+  project_companies(role, company:companies(id, name, logo_url)),
   works:work(
     id,
     actor_id,
@@ -540,6 +553,7 @@ async function loadToyPageDubbingProjects(contentId: number): Promise<ToyDubbing
       voice_actor: work.voice_actor ?? null,
     })),
     studio_data: project.studio_data || null,
+    project_companies: project.project_companies,
     crew: (project.crew || []).map((member) => ({
       ...member,
       person: member.person ?? null,
@@ -555,7 +569,8 @@ export const getToyPageDubbingProjects = cachePublicData(
 
 const GAME_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
+  project_companies(role, company:companies(id, name, logo_url)),
   works:work(
     id,
     actor_id,
@@ -587,6 +602,7 @@ async function loadGamePageDubbingProjects(contentId: number) {
       voice_actor: work.voice_actor ?? null,
     })),
     studio_data: project.studio_data ?? null,
+    project_companies: project.project_companies,
     crew: pageCrew(project.crew),
   }));
 }
@@ -599,7 +615,8 @@ export const getGamePageDubbingProjects = cachePublicData(
 
 const EPISODE_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
+  project_companies(role, company:companies(id, name, logo_url)),
   works:work(
     id,
     actor_id,
@@ -661,6 +678,7 @@ async function loadEpisodePageDubbingProjectData(
       };
     }),
     studio_data: project.studio_data ?? null,
+    project_companies: project.project_companies,
   }));
 
   const visibleProjects = projectsWithWorks
@@ -668,6 +686,7 @@ async function loadEpisodePageDubbingProjectData(
       id: project.id,
       language: project.language,
       studio_data: project.studio_data,
+      project_companies: project.project_companies,
       workCount: project.works.length,
       voiceActorCount: new Set(
         project.works.map((work) => work.voice_actor_id).filter((id): id is number => id !== null),
@@ -762,7 +781,8 @@ export const getEpisodePageProjectWorks = cachePublicData(
 
 const SEASON_PAGE_DUBBING_PROJECTS_SELECT = `id,
   language,
-  studio_data:studios(id, name, logo_url),
+  studio_data:companies(id, name, logo_url, roles),
+  project_companies(role, company:companies(id, name, logo_url)),
   works:work(voice_actor:voice_actors(id))`;
 
 async function loadSeasonPageDubbingProjects(contentId: number, contentType: string) {
@@ -796,6 +816,7 @@ async function loadSeasonPageDubbingProjects(contentId: number, contentType: str
       id: project.id,
       language: project.language,
       studio_data: project.studio_data ?? null,
+      project_companies: project.project_companies,
       has_voice_actor: hasVoiceActor,
       voice_actor_count: voiceActorIds.size,
       work_count: works.length,

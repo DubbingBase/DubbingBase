@@ -41,10 +41,7 @@
           <ExternalLinkIcon class="w-3.5 h-3.5 opacity-60" />
         </DetailsActionButton>
 
-        <DetailsStudioLink
-          v-if="activeDubProject?.studio_data"
-          :studio="activeDubProject.studio_data"
-        />
+        <DetailsCompanyLinks :links="activeDubProject?.project_companies" />
 
         <ClientOnly>
           <DetailsEditLink
@@ -129,7 +126,7 @@ import { detailProjectVoiceActorCount, toCrewCardMembers } from "../../utils/det
 import { MEDIA_CAST_PAGE_SIZE } from "../../utils/media-cast";
 import MediaDetailsLayout from "../../components/layout/MediaDetailsLayout.vue";
 import DetailsDubTabs from "../../components/layout/details/DetailsDubTabs.vue";
-import DetailsStudioLink from "../../components/layout/details/DetailsStudioLink.vue";
+import DetailsCompanyLinks from "../../components/layout/details/DetailsCompanyLinks.vue";
 import DetailsActionButton from "../../components/layout/details/DetailsActionButton.vue";
 import DetailsEditLink from "../../components/layout/details/DetailsEditLink.vue";
 import DetailsReportButton from "../../components/layout/details/DetailsReportButton.vue";

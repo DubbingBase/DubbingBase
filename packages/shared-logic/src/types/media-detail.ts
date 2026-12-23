@@ -1,6 +1,7 @@
 import type {
   DubbingProjectCrewMember,
   DubbingProjectStudio,
+  ProjectCompanyLink,
   DubbingProjectVoiceActor,
 } from "./index";
 
@@ -28,6 +29,7 @@ export interface MediaDetailDubbingProject extends Record<string, unknown> {
   id: number;
   language?: string | null;
   studio_data?: MediaDetailStudio | null;
+  project_companies?: ProjectCompanyLink[] | null;
   works?: MediaDetailWork[];
   crew?: DubbingProjectCrewMember[];
 }

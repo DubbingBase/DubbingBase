@@ -13,6 +13,14 @@
         />
       </AdminFormField>
 
+      <AdminProjectCompaniesField
+        v-if="!trustedEditor"
+        v-model="otherCompanies"
+        class="md:col-span-2"
+        :options="studioOptions"
+        :lookups="lookups"
+      />
+
       <AdminFormField v-for="field in fields" :key="field.key" :label="field.label">
         <AdminAsyncAutocomplete
           :model-value="crew[field.key] ?? null"
@@ -39,13 +47,14 @@
 <script setup lang="ts">
 const { trustedEditor } = useClientUser();
 import type { AdminLookupOption, AdminLookups } from "~/composables/useAdminLookups";
+import type { ProjectCompanyRow } from "~/utils/project-companies";
 
 export interface CrewFieldDefinition {
   key: string;
   label: string;
 }
 
-/** Studio plus crew pickers, shared by every project editor. */
+/** Company plus crew pickers, shared by every project editor. */
 defineProps<{
   title: string;
   description?: string;
@@ -63,4 +72,5 @@ const emit = defineEmits<{
   createVoiceActor: [query: string, apply: (id: number) => void];
 }>();
 const studioId = defineModel<number | null>("studioId", { required: true });
+const otherCompanies = defineModel<ProjectCompanyRow[]>("otherCompanies", { required: true });
 </script>

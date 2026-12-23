@@ -1,4 +1,4 @@
-import type { IgdbGame, IgdbMugShot } from "../types";
+import type { IgdbGame, IgdbMugShot, ProjectCompanyLink } from "../types";
 
 interface GamePageCharacter {
   id: number | null;
@@ -31,6 +31,7 @@ interface GamePageDubbingProject {
     name: string | null;
     logo_url: string | null;
   } | null;
+  project_companies?: ProjectCompanyLink[] | null;
 }
 
 interface GamePageData {

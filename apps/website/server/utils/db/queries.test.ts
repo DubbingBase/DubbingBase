@@ -224,7 +224,7 @@ describe("dubbing project detail queries", () => {
     expect(queryMocks.selectedColumns[0]).not.toContain("*");
     expect(queryMocks.selectedColumns[0]).toContain("voice_actor:voice_actors");
     expect(queryMocks.selectedColumns[0]).toContain("crew:dubbing_project_crew");
-    expect(queryMocks.selectedColumns[0]).toContain("studio_data:studios");
+    expect(queryMocks.selectedColumns[0]).toContain("studio_data:companies");
     expect(queryMocks.selectedColumns[0]).not.toContain("performance");
     expect(queryMocks.selectedColumns[0]).not.toContain("voice_actor_name");
     expectInnerMediaJoin(2);
@@ -402,7 +402,7 @@ describe("dubbing project detail queries", () => {
     expectMediaFilter("podcast", 1);
     expect(projects[0]).not.toHaveProperty("media");
     expect(queryMocks.selectedColumns[0]).not.toContain("*");
-    expect(queryMocks.selectedColumns[0]).toContain("studio_data:studios");
+    expect(queryMocks.selectedColumns[0]).toContain("studio_data:companies");
     expect(queryMocks.selectedColumns[0]).toContain("crew:dubbing_project_crew");
     expect(queryMocks.selectedColumns[0]).toContain("voice_actor:voice_actors");
     expect(projects).toMatchObject(rows.map(({ media: _media, ...project }) => project));
@@ -459,7 +459,7 @@ describe("dubbing project detail queries", () => {
     expect(projects).toEqual(rows.map(({ media: _media, ...project }) => project));
     expect(queryMocks.selectedColumns[0]).not.toContain("*");
     expect(queryMocks.selectedColumns[0]).toContain("voice_actor:voice_actors");
-    expect(queryMocks.selectedColumns[0]).toContain("studio_data:studios");
+    expect(queryMocks.selectedColumns[0]).toContain("studio_data:companies");
     expect(queryMocks.selectedColumns[0]).toContain("crew:dubbing_project_crew");
   });
 
@@ -472,7 +472,7 @@ describe("dubbing project detail queries", () => {
     expectMediaFilter("advertisement", 31);
 
     expect(queryMocks.selectedColumns[0]).not.toContain("*");
-    expect(queryMocks.selectedColumns[0]).toContain("studio_data:studios");
+    expect(queryMocks.selectedColumns[0]).toContain("studio_data:companies");
   });
 
   it("keeps public credits and crew when no page projection is requested", async () => {
@@ -545,7 +545,7 @@ describe("dubbing project detail queries", () => {
     expectInnerMediaJoin();
     expectMediaFilter("movie", 1);
     expect(queryMocks.selectedColumns[0]).not.toContain("*");
-    expect(queryMocks.selectedColumns[0]).toContain("studio_data:studios");
+    expect(queryMocks.selectedColumns[0]).toContain("studio_data:companies");
     expect(queryMocks.selectedColumns[0]).toContain("voice_actor:voice_actors");
   });
 
@@ -590,7 +590,7 @@ describe("dubbing project detail queries", () => {
     expect(projects).toMatchObject(rows.map(({ media: _media, ...project }) => project));
     expect(projects[0]?.crew?.[0]?.person).not.toHaveProperty("profile_picture");
     expect(queryMocks.selectedColumns[0]).not.toContain("*");
-    expect(queryMocks.selectedColumns[0]).toContain("studio_data:studios(id, name)");
+    expect(queryMocks.selectedColumns[0]).toContain("studio_data:companies(id, name)");
     expect(queryMocks.selectedColumns[0]).toContain("voice_actor:voice_actors(id");
     expect(queryMocks.selectedColumns[0]).toContain("crew:dubbing_project_crew");
     expect(queryMocks.selectedColumns[0]).toContain("job:jobs(id, name)");
@@ -633,7 +633,9 @@ describe("dubbing project detail queries", () => {
       rows.map(({ media: _media, ...project }) => ({ ...project, crew: [] })),
     );
     expect(queryMocks.selectedColumns[0]).not.toContain("*");
-    expect(queryMocks.selectedColumns[0]).toContain("studio_data:studios(id, name, logo_url)");
+    expect(queryMocks.selectedColumns[0]).toContain(
+      "studio_data:companies(id, name, logo_url, roles)",
+    );
     expect(queryMocks.selectedColumns[0]).toContain("game_character_id");
     expect(queryMocks.selectedColumns[0]).not.toMatch(/(?<![a-z_])character_id/);
     expect(queryMocks.selectedColumns[0]).toContain("voice_actor:voice_actors(id");

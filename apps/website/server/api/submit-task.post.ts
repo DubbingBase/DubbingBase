@@ -281,7 +281,7 @@ export default defineUserHandler(async (event, user) => {
       };
     } else {
       const { data: studio, error: studioError } = await supabaseAdmin
-        .from("studios")
+        .from("companies")
         .select("logo_url, country, city, website_url, social_media_links")
         .eq("id", entityId)
         .maybeSingle();
