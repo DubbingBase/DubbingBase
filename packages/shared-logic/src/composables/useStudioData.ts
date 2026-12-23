@@ -11,6 +11,8 @@ export interface ProjectMediaRef {
 
 export type StudioDubbedProject = Pick<Tables<"dubbing_projects">, "id" | "language"> &
   ProjectMediaRef & {
+    /** What the company did on this project. */
+    company_roles?: string[];
     media: {
       title?: string | null;
       name?: string | null;

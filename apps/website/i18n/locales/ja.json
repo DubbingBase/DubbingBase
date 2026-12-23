@@ -373,6 +373,7 @@
     "pointsAwarded": "+{pts} pt"
   },
   "voiceActor": {
+    "companies": "スタジオ・会社",
     "name": "名前",
     "biography": "略歴",
     "works": "作品",
@@ -1561,6 +1562,11 @@
     "lastUpdated": "最終更新日："
   },
   "projectEditor": {
+    "otherCompanies": "その他の会社",
+    "addCompany": "会社を追加",
+    "removeCompany": "削除",
+    "companyRole": "このプロジェクトでの役割",
+    "searchCompany": "会社を検索",
     "addLanguage": "+ 言語を追加",
     "addVoiceActor": "+ 声優を追加",
     "backHome": "← ホームに戻る",
@@ -1866,7 +1872,6 @@
     "mixing": "編集 / ミキシング",
     "productName": "商品名 / ストーリー *",
     "recording": "録音",
-    "studioManufacturer": "スタジオ / メーカー",
     "voiceNarrators": "声とナレーター"
   },
   "podcastEditor": {

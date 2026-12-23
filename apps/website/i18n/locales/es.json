@@ -373,6 +373,7 @@
     "pointsAwarded": "+{pts} pts"
   },
   "voiceActor": {
+    "companies": "Estudios y empresas",
     "name": "Nombre",
     "biography": "Biografía",
     "works": "Obras",
@@ -1561,6 +1562,11 @@
     "lastUpdated": "Última actualización:"
   },
   "projectEditor": {
+    "otherCompanies": "Otras empresas",
+    "addCompany": "Añadir una empresa",
+    "removeCompany": "Quitar",
+    "companyRole": "Función en este proyecto",
+    "searchCompany": "Buscar una empresa",
     "addLanguage": "+ Añadir idioma",
     "addVoiceActor": "+ Añadir actor de doblaje",
     "backHome": "← Volver al inicio",
@@ -1866,7 +1872,6 @@
     "mixing": "Montaje / mezcla",
     "productName": "Nombre del producto / historia *",
     "recording": "Grabación de sonido",
-    "studioManufacturer": "Estudio / fabricante",
     "voiceNarrators": "Voces y narradores"
   },
   "podcastEditor": {

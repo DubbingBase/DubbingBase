@@ -91,6 +91,7 @@
     <template #crew>
       <AdminProjectCrewCard
         v-model:studio-id="selectedStudioId"
+        v-model:other-companies="otherCompanies"
         :title="$t('advertisementEditor.advertiserStudio')"
         :description="$t('common.production')"
         :studio-label="$t('advertisementEditor.soundStudioAgency')"
@@ -121,6 +122,11 @@
 </template>
 
 <script setup lang="ts">
+import {
+  otherCompanyRows,
+  projectCompaniesPayload,
+  type ProjectCompanyRow,
+} from "~/utils/project-companies";
 import { validateDubbingLanguage } from "@app/shared-logic";
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -174,6 +180,7 @@ const mediaTitle = ref("");
 const dubbingLanguage = ref("");
 const status = ref<DubbingProjectStatus>("validated");
 const selectedStudioId = ref<number | null>(null);
+const otherCompanies = ref<ProjectCompanyRow[]>([]);
 const projectUpdatedAt = ref<string | null>(null);
 const artisticDirectorId = ref<number | null>(null);
 const recordingId = ref<number | null>(null);
@@ -203,6 +210,7 @@ const form = useEditorFormState({
     dubbingLanguage: dubbingLanguage.value,
     status: status.value,
     selectedStudioId: selectedStudioId.value,
+    otherCompanies: otherCompanies.value,
     artisticDirectorId: artisticDirectorId.value,
     recordingId: recordingId.value,
     mixingId: mixingId.value,
@@ -213,6 +221,7 @@ const form = useEditorFormState({
     dubbingLanguage.value = saved.dubbingLanguage;
     status.value = saved.status;
     selectedStudioId.value = saved.selectedStudioId;
+    otherCompanies.value = saved.otherCompanies;
     artisticDirectorId.value = saved.artisticDirectorId;
     recordingId.value = saved.recordingId;
     mixingId.value = saved.mixingId;
@@ -290,7 +299,7 @@ onMounted(async () => {
       const { data: project } = await supabase
         .from("dubbing_projects")
         .select(
-          `*, studios:companies(id, name), work(${EDITOR_CREDIT_SELECT}, voice_actors(id, firstname, lastname, profile_picture))`,
+          `*, studios:companies(id, name), project_companies(company_id, role, company:companies(name)), work(${EDITOR_CREDIT_SELECT}, voice_actors(id, firstname, lastname, profile_picture))`,
         )
         .eq("id", projectId)
         .single();
@@ -299,6 +308,10 @@ onMounted(async () => {
         dubbingLanguage.value = project.language || "";
         status.value = getEditableDubbingProjectStatus(project.status);
         selectedStudioId.value = project.studio_id;
+        otherCompanies.value = otherCompanyRows(project.studio_id, project.project_companies);
+        for (const link of project.project_companies) {
+          lookups.rememberStudio(link.company_id, link.company?.name);
+        }
         projectUpdatedAt.value = project.updated_at;
         if (project.studios) {
           initialStudioOptions.value = [project.studios];
@@ -406,6 +419,7 @@ async function saveAdProject() {
         language: validateDubbingLanguage(dubbingLanguage.value),
         status: status.value,
         studio_id: selectedStudioId.value,
+        companies: projectCompaniesPayload(selectedStudioId.value, otherCompanies.value),
       },
       crew,
       cast,

@@ -812,6 +812,53 @@ export type Database = {
           },
         ];
       };
+      project_companies: {
+        Row: {
+          company_id: number;
+          created_at: string;
+          id: number;
+          project_id: number;
+          role: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: number;
+          created_at?: string;
+          id?: never;
+          project_id: number;
+          role: string;
+        };
+        Update: {
+          company_id?: number;
+          created_at?: string;
+          id?: never;
+          project_id?: number;
+          role?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "project_companies_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_companies_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "studios";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_companies_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "dubbing_projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       show_characters: {
         Row: {
           character_id: string | null;

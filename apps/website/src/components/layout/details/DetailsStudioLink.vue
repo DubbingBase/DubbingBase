@@ -9,6 +9,9 @@
       class="font-medium text-sm theme-hover-primary-text transition-colors truncate max-w-[120px]"
       >{{ studio.name }}</span
     >
+    <span v-if="studio.roles && !studio.roles.includes('studio')" class="text-xs opacity-75">{{
+      title
+    }}</span>
   </DetailsActionButton>
   <div class="h-6 w-px theme-surface-muted"></div>
 </template>

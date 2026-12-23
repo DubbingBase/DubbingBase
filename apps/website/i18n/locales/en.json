@@ -373,6 +373,7 @@
     "pointsAwarded": "+{pts} pts"
   },
   "voiceActor": {
+    "companies": "Studios and companies",
     "name": "Name",
     "biography": "Biography",
     "works": "Works",
@@ -1561,6 +1562,11 @@
     "lastUpdated": "Last Updated:"
   },
   "projectEditor": {
+    "otherCompanies": "Other companies",
+    "addCompany": "Add a company",
+    "removeCompany": "Remove",
+    "companyRole": "Role on this project",
+    "searchCompany": "Search a company",
     "addLanguage": "+ Add language",
     "addVoiceActor": "+ Add voice actor",
     "backHome": "← Back home",
@@ -1866,7 +1872,6 @@
     "mixing": "Editing / mixing",
     "productName": "Product name / story *",
     "recording": "Sound recording",
-    "studioManufacturer": "Studio / manufacturer",
     "voiceNarrators": "Voices & narrators"
   },
   "podcastEditor": {

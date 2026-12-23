@@ -1,3 +1,4 @@
+import type { ProjectCompanyInput } from "./project-companies";
 import type { Tables, TablesInsert } from "@app/supabase/types";
 import { readProperty } from "@app/shared-logic";
 
@@ -118,6 +119,8 @@ export interface DubbingProjectSaveRequest {
     content_type: DubbingProjectMediaType;
     language: string;
     studio_id: number | null;
+    /** The whole list; its first `studio` entry becomes `studio_id`. */
+    companies?: ProjectCompanyInput[];
     status: DubbingProjectStatus;
   };
   crew: DubbingProjectCrewSaveRow[];

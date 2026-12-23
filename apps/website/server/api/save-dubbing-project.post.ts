@@ -1,3 +1,4 @@
+import { isProjectCompanyList } from "../../src/utils/project-companies";
 import type { H3Event as H3EventType } from "h3";
 import { defineUserHandler } from "../utils/auth-handlers";
 import { useSupabaseAdmin } from "../utils/db/client";
@@ -228,6 +229,7 @@ function parseBody(value: unknown): ProjectSaveBody {
       "language",
       "studio_id",
       "status",
+      "companies",
     ]) ||
     !Array.isArray(value.crew) ||
     !Array.isArray(value.cast)
@@ -242,6 +244,7 @@ function parseBody(value: unknown): ProjectSaveBody {
     !isMediaContentId(project.content_id, contentType) ||
     !isText(project.language) ||
     !isOptionalId(project.studio_id) ||
+    !(project.companies === undefined || isProjectCompanyList(project.companies)) ||
     !(project.status === "validated" || project.status === "pending" || project.status === "draft")
   ) {
     throw projectSaveError(400, "Invalid project fields");
@@ -250,6 +253,7 @@ function parseBody(value: unknown): ProjectSaveBody {
   const languageValue = project.language;
   const statusValue = project.status;
   const studioId = project.studio_id;
+  const companies = project.companies;
 
   const crew: CrewSaveRow[] = [];
   const crewJobs = new Set<number>();
@@ -409,6 +413,7 @@ function parseBody(value: unknown): ProjectSaveBody {
       language: requireDubbingLanguage(languageValue),
       studio_id: studioId,
       status: statusValue,
+      ...(companies === undefined ? {} : { companies }),
     },
     crew,
     cast,
@@ -628,7 +633,10 @@ export default defineUserHandler(async (event, user) => {
             return "other";
         }
       })();
-      console.warn("Controlled project save denied", { reason, editor: admin ? "admin" : "trusted" });
+      console.warn("Controlled project save denied", {
+        reason,
+        editor: admin ? "admin" : "trusted",
+      });
       throw projectSaveError(403, "Project save is not authorized");
     }
     if (["55000", "23505", "40001", "PT409", "40P01"].includes(error.code)) {

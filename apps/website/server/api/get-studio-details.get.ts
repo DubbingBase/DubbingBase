@@ -12,6 +12,7 @@ import {
 
 interface StudioProject {
   id: number;
+  company_roles: string[];
   language: string;
   content_type: string;
   content_id: number;
@@ -149,24 +150,36 @@ export default defineEventHandler(async (event) => {
       };
     }
 
-    // 2. Fetch dubbed projects by studio_id
+    // 2. Fetch the projects this company takes part in, with its roles on each
     const projectStudioId = studio.id && !isNaN(Number(studio.id)) ? Number(studio.id) : 0;
     const { data: projectRows, error: projectError } = studioPageProjection
       ? await supabase
           .from("dubbing_projects")
-          .select(`id,language,${MEDIA_EMBED}`)
-          .eq("studio_id", projectStudioId)
+          .select(`id,language,project_companies!inner(role),${MEDIA_EMBED}`)
+          .eq("project_companies.company_id", projectStudioId)
       : await supabase
           .from("dubbing_projects")
-          .select(`*,${MEDIA_EMBED}`)
-          .eq("studio_id", projectStudioId);
+          .select(`*,project_companies!inner(role),${MEDIA_EMBED}`)
+          .eq("project_companies.company_id", projectStudioId);
     if (studioPageProjection && projectError) throw projectError;
 
     // Projects reference media by media_id; the API keeps exposing the provider reference.
-    const projects: StudioProject[] = (projectRows ?? []).flatMap(({ media, ...project }) => {
-      const ref = mediaRefFromEmbed(media);
-      return ref ? [{ ...project, content_type: ref.contentType, content_id: ref.contentId }] : [];
-    });
+    const projects: StudioProject[] = (projectRows ?? []).flatMap(
+      ({ media, project_companies, ...project }) => {
+        const ref = mediaRefFromEmbed(media);
+        const company_roles = (project_companies ?? []).map((link) => link.role);
+        return ref
+          ? [
+              {
+                ...project,
+                company_roles,
+                content_type: ref.contentType,
+                content_id: ref.contentId,
+              },
+            ]
+          : [];
+      },
+    );
 
     // 3. Fetch media info for projects (deduplicated & batched)
     const tmdbClient = useTmdbClient();

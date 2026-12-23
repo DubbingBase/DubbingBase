@@ -176,6 +176,9 @@
               </h3>
               <div class="text-xs theme-text-muted mt-1 uppercase font-bold tracking-wider">
                 {{ getMediaTypeLabel(project.content_type) }}
+                <template v-if="!project.company_roles?.includes('studio')">
+                  · {{ project.company_roles?.map((role) => $t(`companyRole.${role}`)).join(", ") }}
+                </template>
               </div>
             </NuxtLink>
           </template>

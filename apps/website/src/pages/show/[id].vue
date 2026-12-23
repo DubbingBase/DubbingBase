@@ -56,10 +56,7 @@
       </template>
 
       <template #actions-right>
-        <DetailsStudioLink
-          v-if="activeDubProject?.studio_data"
-          :studio="activeDubProject.studio_data"
-        />
+        <DetailsCompanyLinks :links="activeDubProject?.project_companies" />
 
         <DetailsEditLink
           v-if="(isAdmin || (canEditProjects && activeDubId)) && serie?.id && !isOriginalVersion"
@@ -413,7 +410,7 @@ import DetailsSectionTabs from "../../components/layout/details/DetailsSectionTa
 import { useCastCrewTabs } from "~/composables/useCastCrewTabs";
 import MediaDetailsLayout from "../../components/layout/MediaDetailsLayout.vue";
 import DetailsDubTabs from "../../components/layout/details/DetailsDubTabs.vue";
-import DetailsStudioLink from "../../components/layout/details/DetailsStudioLink.vue";
+import DetailsCompanyLinks from "../../components/layout/details/DetailsCompanyLinks.vue";
 import DetailsEditLink from "../../components/layout/details/DetailsEditLink.vue";
 import DetailsReportButton from "../../components/layout/details/DetailsReportButton.vue";
 import DetailsMetaChip from "../../components/layout/details/DetailsMetaChip.vue";

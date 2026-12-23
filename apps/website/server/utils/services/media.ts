@@ -371,7 +371,7 @@ export class MediaService {
     const { data: voiceActor, error: vaError } = await supabase
       .from("voice_actors")
       .select(
-        `*, work(id, actor_id, performance, note, character_name, reviewed_status, dubbing_projects(${MEDIA_EMBED}, studios:companies(id, name, logo_url)))`,
+        `*, work(id, actor_id, performance, note, character_name, reviewed_status, dubbing_projects(${MEDIA_EMBED}, project_companies(role, company:companies(id, name, logo_url))))`,
       )
       .eq("id", voiceActorId)
       .single();

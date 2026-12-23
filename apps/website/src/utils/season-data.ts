@@ -3,7 +3,7 @@ import type { CastActorReference, CastWorkReference } from "./media-cast";
 
 export type SeasonPageDubbingProject = Pick<
   MediaDubbingProject,
-  "id" | "language" | "studio_data"
+  "id" | "language" | "studio_data" | "project_companies"
 > &
   Required<Pick<MediaDubbingProject, "has_voice_actor" | "voice_actor_count" | "work_count">>;
 
@@ -41,6 +41,7 @@ export interface EpisodePageDubbingProject {
   id: number;
   language?: string | null;
   studio_data?: { id: number; name: string; logo_url?: string | null } | null;
+  project_companies?: MediaDubbingProject["project_companies"];
   workCount: number;
   voiceActorCount: number;
 }

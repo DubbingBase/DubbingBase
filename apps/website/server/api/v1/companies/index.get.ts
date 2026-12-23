@@ -10,7 +10,7 @@ export const route = defineApiRoute({
   summary: "List companies",
   description:
     "Dubbing studios, toy makers and publishers, by ascending id; filter with `role`. Use `q` to search by name (every word of it, case-insensitively). " +
-    "Send a company's `id`, whatever its roles, as `studio_id` to `PATCH /projects/{projectId}`.",
+    "Send a company's `id` in `companies` to `PATCH /projects/{projectId}`, with its role on that project.",
   tags: ["Projects"],
   scope: "credits:read",
   params: v.object({}),
