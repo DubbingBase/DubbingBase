@@ -2160,6 +2160,7 @@ export type Database = {
           user_name: string;
         }[];
       };
+      get_recent_wiki_scans: { Args: { p_window?: string }; Returns: Json };
       get_top_contributors: {
         Args: { limit_param?: number };
         Returns: {

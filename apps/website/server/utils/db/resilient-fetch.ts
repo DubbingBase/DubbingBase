@@ -129,6 +129,15 @@ export const resilientSupabaseFetch = createResilientFetch({
   breaker: supabaseBreaker,
 });
 
+/**
+ * For optional reads that a caller can do without. Their slowness or failure must not open the shared
+ * circuit, which would reject sign-in checks and queue work, so they count against their own.
+ */
+export const optionalSupabaseFetch = createResilientFetch({
+  timeoutMs: positiveInteger(process.env.SUPABASE_FETCH_TIMEOUT_MS, 15_000),
+  breaker: new CircuitBreaker({ failureThreshold: 1, openMs: 5 * 60 * 1000 }),
+});
+
 /** Whether Supabase is currently considered unreachable; scheduled work should skip its tick. */
 export function supabaseCircuitOpen(): boolean {
   return supabaseBreaker.isOpen();
