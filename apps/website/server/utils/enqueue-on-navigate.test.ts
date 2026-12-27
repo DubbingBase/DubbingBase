@@ -181,7 +181,9 @@ describe("enqueueOnNavigate", () => {
     scanned.mockResolvedValue(true);
     await visit();
     await visit();
-    expect(scanned).toHaveBeenCalledExactlyOnceWith("movie", 600354, 30 * 24 * 60 * 60 * 1000);
+    // Asked again on the next visit, so the skip never outlives the snapshot.
+    expect(scanned).toHaveBeenCalledTimes(2);
+    expect(scanned).toHaveBeenCalledWith("movie", 600354, 30 * 24 * 60 * 60 * 1000);
     expect(resolveCandidate).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });

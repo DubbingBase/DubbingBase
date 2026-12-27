@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { CircuitBreaker, SupabaseUnavailableError, createResilientFetch } from "./resilient-fetch";
+import {
+  CircuitBreaker,
+  SupabaseUnavailableError,
+  createResilientFetch,
+  optionalSupabaseFetch,
+  supabaseCircuitOpen,
+} from "./resilient-fetch";
 
 function setup(upstream: typeof fetch, timeoutMs = 50) {
   let now = 1_000;
@@ -95,5 +101,20 @@ describe("resilient Supabase fetch", () => {
     for (let i = 0; i < 4; i++) await resilient("https://project.supabase.co/storage/v1/object/x");
     expect(breaker.isOpen()).toBe(false);
     expect(upstream.mock.calls[0]?.[1]).toBeUndefined();
+  });
+});
+
+describe("optionalSupabaseFetch", () => {
+  it("never opens the shared circuit, whatever its own reads do", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 504 })));
+    try {
+      await optionalSupabaseFetch("https://project.example/rest/v1/rpc/optional");
+      await expect(
+        optionalSupabaseFetch("https://project.example/rest/v1/rpc/optional"),
+      ).rejects.toBeInstanceOf(SupabaseUnavailableError);
+      expect(supabaseCircuitOpen()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

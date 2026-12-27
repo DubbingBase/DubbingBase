@@ -3,7 +3,7 @@ import { SimpleCache } from "../cache";
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
 
-vi.mock("./client", () => ({ useSupabaseAdmin: () => ({ rpc: mocks.rpc }) }));
+vi.mock("./client", () => ({ useSupabaseOptionalAdmin: () => ({ rpc: mocks.rpc }) }));
 // No KV binding in tests: SimpleCache then simply runs the fetcher.
 const cache = new SimpleCache(() => null);
 vi.mock("../index", () => ({ useCache: () => cache }));

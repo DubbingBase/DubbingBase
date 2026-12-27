@@ -172,10 +172,8 @@ export function enqueueOnNavigate(event: H3Event, target: EnqueueOnNavigateTarge
     event,
     async () => {
       const cooldown = navigateCooldown(media, mediaType);
-      if (await wasScannedWithin(mediaType, mediaId, COOLDOWN_MS[cooldown])) {
-        rememberHandled(memoryKey, Date.now());
-        return;
-      }
+      // Not remembered: a new hour of memory would outlive the snapshot this answer comes from.
+      if (await wasScannedWithin(mediaType, mediaId, COOLDOWN_MS[cooldown])) return;
 
       let candidate: Awaited<ReturnType<typeof resolveNavigateCandidate>>;
       try {

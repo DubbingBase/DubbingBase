@@ -1,7 +1,8 @@
 import { isRecord } from "@app/shared-logic";
 import { createCacheNamespace } from "../cache";
 import { useCache } from "../index";
-import { useSupabaseAdmin } from "./client";
+import { useSupabaseOptionalAdmin } from "./client";
+import { supabaseCircuitOpen } from "./resilient-fetch";
 
 /**
  * When was each movie or show last scanned?
@@ -35,13 +36,15 @@ function parseSnapshot(value: unknown): Snapshot {
 }
 
 async function fetchSnapshot(): Promise<Snapshot> {
-  const { data, error } = await useSupabaseAdmin().rpc("get_recent_wiki_scans");
+  const { data, error } = await useSupabaseOptionalAdmin().rpc("get_recent_wiki_scans");
   if (error) throw error;
   return parseSnapshot(data);
 }
 
 async function loadSnapshot(): Promise<Snapshot> {
   if (memory && memory.expiresAt > Date.now()) return memory.value;
+  // Do not add an archive-wide read to a project that is already unreachable.
+  if (supabaseCircuitOpen()) return {};
   let value: Snapshot = {};
   try {
     value = parseSnapshot(
