@@ -1,13 +1,20 @@
 import type { H3Event } from "h3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpc, notify, resolveCandidate, pending } = vi.hoisted(() => {
+const { rpc, notify, resolveCandidate, scanned, pending } = vi.hoisted(() => {
   const pending: Promise<unknown>[] = [];
-  return { rpc: vi.fn(), notify: vi.fn(), resolveCandidate: vi.fn(), pending };
+  return {
+    rpc: vi.fn(),
+    notify: vi.fn(),
+    resolveCandidate: vi.fn(),
+    scanned: vi.fn(),
+    pending,
+  };
 });
 
 vi.mock("./db/client", () => ({ useSupabaseAdmin: () => ({ rpc }) }));
 vi.mock("./index", () => ({ useWikipediaCache: () => ({}) }));
+vi.mock("./db/recent-wiki-scans", () => ({ wasScannedWithin: scanned }));
 vi.mock("./navigate-candidate", () => ({ resolveNavigateCandidate: resolveCandidate }));
 vi.mock("./notifications/discord", () => ({ sendDiscordAdminNotification: notify }));
 vi.mock("./background", () => ({
@@ -145,6 +152,8 @@ describe("enqueueOnNavigate", () => {
     rpc.mockReset();
     notify.mockReset();
     resolveCandidate.mockReset();
+    scanned.mockReset();
+    scanned.mockResolvedValue(false);
     resolveCandidate.mockResolvedValue({
       wikiId: "Q1",
       title: "The Father",
@@ -166,6 +175,15 @@ describe("enqueueOnNavigate", () => {
       p_poster_path: "/p.jpg",
     });
     expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls neither Wikidata nor the database for a recently scanned title", async () => {
+    scanned.mockResolvedValue(true);
+    await visit();
+    await visit();
+    expect(scanned).toHaveBeenCalledExactlyOnceWith("movie", 600354, 30 * 24 * 60 * 60 * 1000);
+    expect(resolveCandidate).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("passes the short cooldown for a fresh release", async () => {

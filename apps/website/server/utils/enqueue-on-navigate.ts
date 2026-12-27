@@ -2,6 +2,7 @@ import type { H3Event } from "h3";
 import { readProperty, readPath } from "@app/shared-logic";
 import { scheduleBackgroundTask } from "./background";
 import { useSupabaseAdmin } from "./db/client";
+import { wasScannedWithin } from "./db/recent-wiki-scans";
 import { sendDiscordAdminNotification } from "./notifications/discord";
 import { scheduledTasksDisabled } from "./scheduled-tasks";
 import { useWikipediaCache } from "./index";
@@ -31,7 +32,8 @@ import { resolveNavigateCandidate } from "./navigate-candidate";
  *   does not refetch TMDB. No item or no article: nothing is queued.
  * - A cooldown (enforced in the database from the archive of finished scans), so a title whose
  *   scan found nothing is not scanned again by every later visit. A fresh release retries often,
- *   because its credits arrive over the first weeks; an older title waits a month.
+ *   because its credits arrive over the first weeks; an older title waits a month. A snapshot of
+ *   the recent scans answers most of these visits without reading the archive.
  * - A short per-process memory, so repeat visits within the hour (5 minutes after an error) do not
  *   even call Wikidata or the database.
  *
@@ -50,6 +52,10 @@ const COOLDOWN = "30 days";
 /** A title released less than `FRESH_RELEASE_DAYS` ago keeps the shorter cooldown. */
 const FRESH_RELEASE_DAYS = 60;
 const FRESH_COOLDOWN = "3 days";
+const COOLDOWN_MS = {
+  [COOLDOWN]: 30 * 24 * 60 * 60 * 1000,
+  [FRESH_COOLDOWN]: 3 * 24 * 60 * 60 * 1000,
+};
 /** How long this process remembers having handled a title, so it asks the database once. */
 const HANDLED_MEMORY_MS = 60 * 60 * 1000;
 /** After an error (Wikidata or the database unreachable or rate limiting) wait before asking again. */
@@ -137,7 +143,7 @@ export function navigateCooldown(
   media: unknown,
   mediaType: NavigateMediaType,
   now: Date = new Date(),
-): string {
+): keyof typeof COOLDOWN_MS {
   const released = releaseTime(media, mediaType);
   const isFresh = released !== null && now.getTime() - released < FRESH_RELEASE_DAYS * DAY_MS;
   return isFresh ? FRESH_COOLDOWN : COOLDOWN;
@@ -165,6 +171,12 @@ export function enqueueOnNavigate(event: H3Event, target: EnqueueOnNavigateTarge
   scheduleBackgroundTask(
     event,
     async () => {
+      const cooldown = navigateCooldown(media, mediaType);
+      if (await wasScannedWithin(mediaType, mediaId, COOLDOWN_MS[cooldown])) {
+        rememberHandled(memoryKey, Date.now());
+        return;
+      }
+
       let candidate: Awaited<ReturnType<typeof resolveNavigateCandidate>>;
       try {
         candidate = await resolveNavigateCandidate(media, mediaType, useWikipediaCache());
@@ -183,7 +195,7 @@ export function enqueueOnNavigate(event: H3Event, target: EnqueueOnNavigateTarge
       const { data, error } = await useSupabaseAdmin(event).rpc("enqueue_media_fetch_on_navigate", {
         p_media_type: mediaType,
         p_tmdb_id: mediaId,
-        p_cooldown: navigateCooldown(media, mediaType),
+        p_cooldown: cooldown,
         p_wiki_id: candidate.wikiId,
         p_title: candidate.title,
         ...(candidate.posterPath ? { p_poster_path: candidate.posterPath } : {}),
