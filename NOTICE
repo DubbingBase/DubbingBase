@@ -1,0 +1,38 @@
+DubbingBase
+===========
+
+Code
+----
+The source code in this repository is licensed under the GNU Affero General
+Public License v3.0 only (AGPL-3.0-only). See the LICENSE file.
+Source: https://github.com/DubbingBase/DubbingBase
+
+Not covered by the AGPL
+-----------------------
+The AGPL does not license data, images, logos, trademarks or fonts that come
+from third parties. Each remains subject to its owner's terms. The licence also
+grants no trademark rights in the DubbingBase name or logo.
+
+Third-party data and images
+---------------------------
+- TMDB (The Movie Database): https://www.themoviedb.org/api-terms-of-use
+  This product uses the TMDB API but is not endorsed or certified by TMDB.
+  apps/website/public/tmdb-logo.svg is a TMDB logo and remains TMDB's property.
+- TheTVDB: https://thetvdb.com/api-information
+- IGDB: https://api-docs.igdb.com/ (subject to the Twitch Developer Services
+  Agreement: https://legal.twitch.com/legal/developer-agreement/)
+- Wikipedia: content by Wikipedia contributors, licensed under CC BY-SA 4.0:
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+Fonts
+-----
+- Noto Sans JP: SIL Open Font License 1.1
+  (apps/website/server/og-fonts/NotoSansJP-OFL.txt)
+- Inter: SIL Open Font License 1.1, https://github.com/rsms/inter
+
+Third-party JavaScript
+----------------------
+Notices for packages bundled into the website's browser code are in
+apps/website/public/third-party-notices.txt (served at /third-party-notices.txt).
+That list covers bundled JavaScript modules only: not the Tailwind CSS styles or
+the Workbox service-worker runtime (both MIT).

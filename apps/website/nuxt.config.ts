@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { defineNuxtConfig } from "nuxt/config";
 import { APP_LOCALES, DEFAULT_LOCALE } from "@app/shared-logic";
 import { version as appVersion } from "./package.json";
+import { thirdPartyNotices } from "./scripts/third-party-notices";
 
 function env(name: string): string | undefined {
   return process.env[name] ?? process.env[`NUXT_${name}`];
@@ -267,7 +268,11 @@ export default defineNuxtConfig({
   },
 
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [
+      tailwindcss(),
+      // Rewrites public/third-party-notices.txt before Nitro copies the public directory.
+      thirdPartyNotices(resolve(import.meta.dirname, "public/third-party-notices.txt")),
+    ],
     // Browser routing disables HTTP caching in Playwright. Bundle the icon library once
     // so each new page can hydrate without requesting every individual icon module.
     optimizeDeps: {
