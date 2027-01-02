@@ -134,12 +134,14 @@
     <h2 class="text-2xl font-bold mt-8 mb-4 theme-text">
       {{ $t("legal.terms.section7") }}
     </h2>
-    <p class="mb-6">{{ $t("legal.terms.modifications") }}</p>
+    <p class="mb-4">{{ $t("legal.terms.modifications") }}</p>
+    <p class="mb-6">{{ $t("legal.terms.paidChanges") }}</p>
 
     <h2 class="text-2xl font-bold mt-8 mb-4 theme-text">
       {{ $t("legal.terms.section8") }}
     </h2>
-    <p class="mb-12">{{ $t("legal.terms.lawJurisdiction") }}</p>
+    <p class="mb-4">{{ $t("legal.terms.lawJurisdiction") }}</p>
+    <p class="mb-12">{{ $t("legal.terms.prevailingLanguage") }}</p>
   </div>
 </template>
 

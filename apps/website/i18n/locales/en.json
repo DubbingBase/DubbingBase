@@ -1440,7 +1440,9 @@
       "noGuarantee": "DubbingBase does not guarantee the accuracy, completeness, or relevance\n        of the published information",
       "serviceDescription": "DubbingBase is a collaborative information platform dedicated to the world\n      of voice acting and dubbing. It allows users to consult, add, and correct\n      information relating to audiovisual works and voice actors. The platform\n      is aimed at both enthusiasts (contributors) and industry professionals.",
       "postModerationIntro": "DubbingBase is a collaborative platform operating on a ",
-      "modifications": "DubbingBase reserves the right to modify these ToS at any time. Users will\n      be informed of any substantial modifications. Continued use of the\n      platform after the publication of modifications constitutes acceptance of\n      the new ToS.",
+      "modifications": "We will announce substantial changes to these terms at least 30 days before they take effect by email, in-service notification or banner. Only changes needed for security or to comply with a legal obligation may take effect immediately. If you reject a change, you may export your data and close your account.",
+      "paidChanges": "If we introduce paid services, we will give paying customers at least 30 days’ notice of price or feature changes through the same channels. Customers may terminate before the change takes effect. If we discontinue a paid service, customers may terminate and receive a pro rata refund for the unused prepaid period.",
+      "prevailingLanguage": "If translations differ, the French version prevails.",
       "however": "However",
       "withdrawalRights": "In accordance with data protection regulations (GDPR), the professional\n      has the right to access, rectify, and erase their personal data (e.g.,\n      biography, contact information).",
       "hostingProvider": "In accordance with the Law for Confidence in the Digital Economy (LCEN) in\n      France, DubbingBase acts as a hosting provider for content added by users.\n      As such, we cannot be held liable for information stored at the request of\n      a user, unless we failed to act promptly to remove manifestly illicit\n      information as soon as we became aware of it.",
@@ -1462,7 +1464,7 @@
       "publicDomainVsStructure": "We claim no ownership of individual facts. Where protection applies, extraction or reuse of a substantial part of the database requires permission unless otherwise allowed by law.",
       "imageRightsBody": " You must only upload images that are royalty-free or for which you possess\n      explicit authorization. By uploading an image, you assume full legal\n      responsibility for any copyright claims from studios or rights holders,\n      thereby releasing DubbingBase from any liability. If you notice a\n      copyright infringement, please use the \"Report this page\" button on the\n      relevant page so that we can promptly remove the content.",
       "warranty": "You warrant that you have the necessary rights to submit these\n      Contributions and that they do not violate the intellectual property\n      rights of third parties.",
-      "dataUse": "Use the official API for automated access. Website scraping and harvesting via the API are prohibited. Do not redistribute or resell data or API access without prior written permission. Statutory exceptions and independent rights, including open licenses, remain unaffected.",
+      "dataUse": "Use the official API for automated access. Website scraping and harvesting via the API are prohibited. Do not redistribute or resell data or API access without prior written permission. Do not use the API to build a competing database without prior written agreement. Statutory exceptions and independent rights, including open licenses, remain unaffected.",
       "software": "Covered software is available under BUSL-1.1. Each version changes to Apache-2.0 four years after its first public distribution under BUSL-1.1. Neither license covers the DubbingBase name, logos, brand icons or visual identity. Commercial or promotional branding and confusing uses require prior written consent. Truthful references, attribution and legal exceptions remain permitted.",
       "databaseProtection": "Under EU and French law, substantial investment in obtaining, verifying or presenting database contents may qualify for protection."
     },
@@ -1476,6 +1478,8 @@
       "title": "API terms",
       "section2": "2. Access and data use",
       "section3": "3. Attribution",
+      "section4": "4. Free access and future paid offers",
+      "paidOffers": "We may introduce paid offers for the API or other services. Free access today gives you no right to a permanent free quota. Paid offers are governed by the terms of sale you accept before purchase. We make no service level commitment (SLA) unless explicitly sold as part of your offer.",
       "access": "The API is public. Follow the documentation for each endpoint. Where required, use a confidential Bearer token issued to an eligible account within its authorized scopes. Never share keys or bypass applicable quotas or rate limits. Violations may result in suspension or token revocation."
     },
     "guidelines": {

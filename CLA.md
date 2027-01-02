@@ -1,19 +1,33 @@
-# Draft agreement for future software contributions
+# DubbingBase software contribution conditions, version 1.0
 
-For legal review. No automatic acceptance by opening a pull request.
-This draft does not cover past submissions or website content.
+## Acceptance and scope
 
-For the software changes identified below that I submit after signing,
-I retain ownership. I grant Quentin Goinaud a non-exclusive, worldwide,
-royalty-free, irrevocable license for the duration of copyright to reproduce,
-modify, adapt, display, communicate and distribute my contribution in source
-and binary form, alone or with other work, and to sublicense those rights
-under different terms, including BUSL-1.1, Apache-2.0 and commercial terms,
-for development, publication and operation of DubbingBase.
+I accept these conditions by checking the acceptance box in my GitHub pull request.
+No separate signature is required. Acceptance covers my software contribution in
+the commits submitted for review in that pull request. It does not cover past
+submissions, other pull requests or content submitted through the website.
 
-I confirm I have authority to grant these rights, including necessary employer
-permissions. I identify third-party material and its terms separately and
-exclude it from this grant. Mandatory rights remain unaffected.
+## Ownership and license
 
-Record the contributor's name, specific planned contribution, exclusions,
-agreement version, explicit signature and date privately with the maintainer.
+I retain ownership of my contribution. I grant Quentin Goinaud a non-exclusive,
+worldwide, royalty-free, irrevocable, sublicensable license for the duration of
+copyright to reproduce, modify, adapt, display, communicate to the public and
+distribute my contribution as part of DubbingBase, in source or binary form.
+These rights include publishing and sublicensing it under BUSL-1.1, Apache-2.0
+and commercial licenses, and operating commercial services including a paid API.
+
+## Authority and third-party material
+
+I confirm that I have the right to grant these permissions. If my employer may
+hold rights in my contribution, I must obtain its authorization before accepting.
+I identify third-party code and other third-party material separately in the pull
+request, including its source, license and affected files. Such material is
+excluded from this grant and remains subject to its own terms. Mandatory rights
+remain unaffected.
+
+## Record of acceptance
+
+The maintainer retains the contributor’s GitHub account, pull request number,
+acceptance date, conditions version and accepted commit SHAs. If commits are
+added or replaced after acceptance, I review the updated contribution and
+renew acceptance for the final commits before merge.

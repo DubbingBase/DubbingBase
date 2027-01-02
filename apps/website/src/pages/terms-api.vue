@@ -28,6 +28,14 @@
       }}<strong>{{ $t("legal.termsApi.dataProvided") }}</strong
       >{{ $t("legal.termsApi.linkToSite") }}
     </p>
+
+    <h2 class="text-2xl font-bold mt-8 mb-4 theme-text">
+      {{ $t("legal.termsApi.section4") }}
+    </h2>
+    <p class="mb-4">{{ $t("legal.termsApi.paidOffers") }}</p>
+    <p class="mb-4">{{ $t("legal.terms.modifications") }}</p>
+    <p class="mb-4">{{ $t("legal.terms.paidChanges") }}</p>
+    <p class="mb-4">{{ $t("legal.terms.prevailingLanguage") }}</p>
   </div>
 </template>
 
