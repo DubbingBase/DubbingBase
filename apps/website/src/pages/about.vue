@@ -48,6 +48,18 @@
             <p class="theme-text-secondary theme-text-muted text-sm leading-relaxed">
               {{ t("about.tmdbDescription") }}
             </p>
+            <img
+              src="/tmdb-logo.svg"
+              alt="TMDB"
+              width="123"
+              height="16"
+              loading="lazy"
+              decoding="async"
+              class="mt-4 mb-2"
+            />
+            <p class="theme-text-muted text-xs leading-relaxed">
+              {{ t("about.tmdbNotice") }}
+            </p>
           </a>
 
           <a
@@ -63,6 +75,25 @@
               {{ t("about.igdbDescription") }}
             </p>
           </a>
+
+          <div
+            class="p-6 theme-surface border theme-border-subtle theme-border rounded-xl shadow-sm"
+          >
+            <h3 class="font-semibold theme-text mb-2">
+              {{ t("about.wikipediaTitle") }}
+            </h3>
+            <p class="theme-text-secondary theme-text-muted text-sm leading-relaxed mb-2">
+              {{ t("about.wikipediaDescription") }}
+            </p>
+            <a
+              href="https://creativecommons.org/licenses/by-sa/4.0/"
+              target="_blank"
+              rel="license noopener noreferrer"
+              class="theme-text theme-hover-text text-sm underline"
+            >
+              {{ t("about.wikipediaLicense") }}
+            </a>
+          </div>
         </div>
       </section>
     </div>

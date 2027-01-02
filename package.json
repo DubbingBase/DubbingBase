@@ -1,6 +1,7 @@
 {
   "name": "dubbing-base-monorepo",
   "private": true,
+  "license": "BUSL-1.1",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -17,6 +18,7 @@
     "test:e2e": "playwright test",
     "discover:media": "npx --yes tsx --env-file=.env.development scripts/discover-media.ts",
     "i18n:check": "node scripts/check-i18n.js",
+    "notices": "pnpm --filter @app/website notices",
     "prepare": "husky"
   },
   "devDependencies": {
