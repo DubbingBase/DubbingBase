@@ -61,7 +61,7 @@ const PUBLIC_PAGE_COPY: Record<
     searchTitle: "Search",
     searchDescription: "Search for movies, series, voice actors, and more",
     searchPlaceholder: "Search…",
-    termsTitle: "Terms and Conditions of Sale (API)",
+    termsTitle: "API terms",
     termsDescription: "Read the terms governing use of the DubbingBase API.",
   },
   fr: {
@@ -75,7 +75,7 @@ const PUBLIC_PAGE_COPY: Record<
     searchTitle: "Recherche",
     searchDescription: "Rechercher des films, séries, comédiens et plus",
     searchPlaceholder: "Rechercher…",
-    termsTitle: "Conditions Générales de Vente (API)",
+    termsTitle: "Conditions d’utilisation de l’API",
     termsDescription: "Consultez les conditions régissant l’utilisation de l’API DubbingBase.",
   },
   es: {
@@ -89,7 +89,7 @@ const PUBLIC_PAGE_COPY: Record<
     searchTitle: "Búsqueda",
     searchDescription: "Buscar películas, series, actores de doblaje y más",
     searchPlaceholder: "Buscar…",
-    termsTitle: "Condiciones Generales de Venta (API)",
+    termsTitle: "Condiciones de la API",
     termsDescription: "Consulta las condiciones que rigen el uso de la API de DubbingBase.",
   },
   ja: {
@@ -103,7 +103,7 @@ const PUBLIC_PAGE_COPY: Record<
     searchTitle: "検索",
     searchDescription: "映画、シリーズ、声優などを検索",
     searchPlaceholder: "検索…",
-    termsTitle: "販売条件（API）",
+    termsTitle: "API利用規約",
     termsDescription: "DubbingBase APIの利用条件をご確認ください。",
   },
 };

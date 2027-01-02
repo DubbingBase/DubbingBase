@@ -5,7 +5,7 @@
     </h1>
     <p class="text-sm theme-text-muted mb-8">
       <strong>{{ $t("legal.lastUpdated") }}</strong>
-      {{ formatLegalDate() }}
+      {{ formatLegalDate(new Date("2027-01-02")) }}
     </p>
 
     <p class="mb-6">{{ $t("legal.terms.welcome") }}</p>
@@ -96,11 +96,7 @@
     <h3 class="text-xl font-semibold mt-6 mb-2 theme-text">
       {{ $t("legal.terms.section5_1") }}
     </h3>
-    <p class="mb-4">
-      {{ $t("legal.terms.scrapingIntro")
-      }}<strong>{{ $t("legal.terms.strictlyProhibited") }}</strong
-      >{{ $t("legal.terms.scrapingTail") }}
-    </p>
+    <p class="mb-4">{{ $t("legal.terms.dataUse") }}</p>
 
     <h3 class="text-xl font-semibold mt-6 mb-2 theme-text">
       {{ $t("legal.terms.section5_2") }}
@@ -114,26 +110,21 @@
         {{ $t("legal.terms.apiCreditAn") }}<strong>{{ $t("legal.terms.creditObligation") }}</strong
         >{{ $t("legal.terms.creditTail") }}
       </li>
-      <li>{{ $t("legal.terms.paidPlan") }}</li>
+      <li>{{ $t("legal.termsApi.access") }}</li>
     </ul>
-    <p class="mb-6 italic text-sm">{{ $t("legal.terms.apiDocNote") }}</p>
+    <NuxtLink class="underline" :to="localePath('/terms-api')">{{
+      $t("footer.apiTerms")
+    }}</NuxtLink>
 
     <h2 class="text-2xl font-bold mt-8 mb-4 theme-text">
       {{ $t("legal.terms.section6") }}
     </h2>
-    <p class="mb-4">
-      {{ $t("legal.terms.platformIntro")
-      }}<strong>{{ $t("legal.terms.structureOrganization") }}</strong
-      >{{ $t("legal.terms.propertyTail") }}
-    </p>
+    <p class="mb-4">{{ $t("legal.terms.software") }}</p>
 
     <h3 class="text-xl font-semibold mt-6 mb-2 theme-text">
       {{ $t("legal.terms.section6_1") }}
     </h3>
-    <p class="mb-4">
-      {{ $t("legal.terms.suiGenerisIntro") }}<em>{{ $t("legal.terms.suiGeneris") }}</em
-      >{{ $t("legal.terms.suiGenerisTail") }}
-    </p>
+    <p class="mb-4">{{ $t("legal.terms.databaseProtection") }}</p>
 
     <h3 class="text-xl font-semibold mt-6 mb-2 theme-text">
       {{ $t("legal.terms.section6_2") }}
@@ -143,12 +134,14 @@
     <h2 class="text-2xl font-bold mt-8 mb-4 theme-text">
       {{ $t("legal.terms.section7") }}
     </h2>
-    <p class="mb-6">{{ $t("legal.terms.modifications") }}</p>
+    <p class="mb-4">{{ $t("legal.terms.modifications") }}</p>
+    <p class="mb-6">{{ $t("legal.terms.paidChanges") }}</p>
 
     <h2 class="text-2xl font-bold mt-8 mb-4 theme-text">
       {{ $t("legal.terms.section8") }}
     </h2>
-    <p class="mb-12">{{ $t("legal.terms.lawJurisdiction") }}</p>
+    <p class="mb-4">{{ $t("legal.terms.lawJurisdiction") }}</p>
+    <p class="mb-12">{{ $t("legal.terms.prevailingLanguage") }}</p>
   </div>
 </template>
 
@@ -156,6 +149,7 @@
 import { formatLegalDate } from "~/utils/legal-date";
 
 // Page meta can be added here if needed (e.g., SEO tags)
+const localePath = useLocalePathPrefix();
 const { t } = useI18n();
 
 useHead({

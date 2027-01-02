@@ -1,0 +1,45 @@
+DubbingBase
+===========
+
+Quentin Goinaud licenses the covered software under Business Source License
+1.1 (BUSL-1.1), changing separately for each version to Apache License 2.0.
+See LICENSE and LICENSES/Apache-2.0.txt.
+Source: https://github.com/DubbingBase/DubbingBase
+
+Neither license covers the DubbingBase name, logos, identity icons or visual
+identity (see TRADEMARK.md), hosted services, database contents, submissions
+or provider material. Contributors and providers retain their respective
+rights. Check item credits, source links, applicable licenses and current
+service terms. No ownership of individual facts is asserted.
+
+Third-party code (including upstream portions of patches), dependencies,
+fonts, art and other third-party materials retain their own terms throughout.
+Preserve their copyright and license notices, including on redistribution.
+This inventory is partial.
+
+Third-party data and images
+---------------------------
+- TMDB (The Movie Database): https://www.themoviedb.org/api-terms-of-use
+  This product uses the TMDB API but is not endorsed or certified by TMDB.
+  apps/website/public/tmdb-logo.svg is a TMDB logo and remains TMDB's property.
+- TheTVDB: https://thetvdb.com/api-information
+- IGDB: https://api-docs.igdb.com/ (subject to the Twitch Developer Services
+  Agreement: https://legal.twitch.com/legal/developer-agreement/)
+- Wikipedia: for text by Wikipedia contributors under CC BY-SA 4.0,
+  credit the relevant article and authors via its history, link the license,
+  indicate changes and share adaptations alike. Check media separately.
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+Fonts
+-----
+- Noto Sans JP: SIL Open Font License 1.1
+  (apps/website/server/og-fonts/NotoSansJP-OFL.txt)
+- Inter: SIL Open Font License 1.1, https://github.com/rsms/inter
+  (apps/website/server/og-fonts/Inter-OFL.txt)
+
+Third-party JavaScript
+----------------------
+Notices for packages bundled into the website's browser code are in
+apps/website/public/third-party-notices.txt (served at /third-party-notices.txt).
+That list covers bundled JavaScript modules only: not the Tailwind CSS styles or
+the Workbox service-worker runtime (both MIT).

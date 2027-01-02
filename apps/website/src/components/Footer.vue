@@ -204,8 +204,20 @@
       >
         <p>
           &copy; {{ new Date().getFullYear() }} DubbingBase.
-          {{ t("footer.rights") }}
+          <a
+            class="underline"
+            href="https://github.com/DubbingBase/DubbingBase/blob/main/LICENSE"
+            >{{ t("footer.license") }}</a
+          >
         </p>
+        <a
+          href="https://github.com/DubbingBase/DubbingBase"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="theme-hover-text transition underline"
+        >
+          {{ t("footer.sourceCode") }}
+        </a>
       </div>
     </div>
   </footer>

@@ -4,11 +4,9 @@
       {{ $t("legal.termsApi.title") }}
     </h1>
     <p class="text-sm theme-text-muted mb-8">
-      <strong>{{ $t("legal.termsApi.lastUpdated") }}</strong>
-      {{ formatLegalDate() }}
+      <strong>{{ $t("legal.lastUpdated") }}</strong>
+      {{ formatLegalDate(new Date("2027-01-02")) }}
     </p>
-
-    <p class="mb-6">{{ $t("legal.termsApi.intro") }}</p>
 
     <h2 class="text-2xl font-bold mt-8 mb-4 theme-text">
       {{ $t("legal.termsApi.section1") }}
@@ -18,42 +16,26 @@
     <h2 class="text-2xl font-bold mt-8 mb-4 theme-text">
       {{ $t("legal.termsApi.section2") }}
     </h2>
-    <ul class="list-disc pl-6 mb-6 space-y-2">
-      <li>{{ $t("legal.termsApi.billingBody") }}</li>
-      <li>{{ $t("legal.termsApi.paymentTerms") }}</li>
-    </ul>
+    <p class="mb-4">{{ $t("legal.termsApi.access") }}</p>
+    <p class="mb-4">{{ $t("legal.terms.databaseRightsIntro") }}</p>
+    <p class="mb-4">{{ $t("legal.terms.dataUse") }}</p>
 
     <h2 class="text-2xl font-bold mt-8 mb-4 theme-text">
       {{ $t("legal.termsApi.section3") }}
-    </h2>
-    <p class="mb-4">{{ $t("legal.termsApi.slaAvailability") }}</p>
-    <ul class="list-disc pl-6 mb-6 space-y-2">
-      <li>{{ $t("legal.termsApi.maintenance") }}</li>
-      <li>{{ $t("legal.termsApi.slaCompensation") }}</li>
-    </ul>
-
-    <h2 class="text-2xl font-bold mt-8 mb-4 theme-text">
-      {{ $t("legal.termsApi.section4") }}
-    </h2>
-    <p class="mb-4">
-      {{ $t("legal.termsApi.apiKeyIntro") }}<strong>{{ $t("legal.termsApi.suspendRevoke") }}</strong
-      >{{ $t("legal.termsApi.revocationCases") }}
-    </p>
-    <ul class="list-disc pl-6 mb-6 space-y-2">
-      <li>{{ $t("legal.termsApi.rateLimitsViolation") }}</li>
-      <li>{{ $t("legal.termsApi.competingDatabase") }}</li>
-      <li>{{ $t("legal.termsApi.prolongedNonPayment") }}</li>
-      <li>{{ $t("legal.termsApi.seriousBreach") }}</li>
-    </ul>
-
-    <h2 class="text-2xl font-bold mt-8 mb-4 theme-text">
-      {{ $t("legal.termsApi.section5") }}
     </h2>
     <p class="mb-4">
       {{ $t("legal.termsApi.attributionIntro")
       }}<strong>{{ $t("legal.termsApi.dataProvided") }}</strong
       >{{ $t("legal.termsApi.linkToSite") }}
     </p>
+
+    <h2 class="text-2xl font-bold mt-8 mb-4 theme-text">
+      {{ $t("legal.termsApi.section4") }}
+    </h2>
+    <p class="mb-4">{{ $t("legal.termsApi.paidOffers") }}</p>
+    <p class="mb-4">{{ $t("legal.terms.modifications") }}</p>
+    <p class="mb-4">{{ $t("legal.terms.paidChanges") }}</p>
+    <p class="mb-4">{{ $t("legal.terms.prevailingLanguage") }}</p>
   </div>
 </template>
 
